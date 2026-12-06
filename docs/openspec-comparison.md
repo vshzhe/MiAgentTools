@@ -280,17 +280,26 @@ OpenSpec 的合并是**确定性代码**而非 AI 内联执行，具备：
 
 **iAgent 现状**：依赖模板层"遵循 v1.1.20 specs-apply merge 语义"的 AI 内联合并，无上述程序化保障。
 
-### 6.6 retire capability 机制（OpenSpec #1484）
+### 6.6 retire capability 机制（OpenSpec #1484）—— **已补齐**
 
 - **OpenSpec**：`.openspec.yaml` 声明 `retire_capabilities: true` 时，清空的 capability
   归档可删除主 spec（含 symlink 防攻击、`--no-validate` 永不 retire 等安全约束）
-- **iAgent**：无等价机制
+- **iAgent（2026-12-06 补齐）**：`src/core/spec/retire.ts` + `iagent spec retire --change <n> [--dry-run] [--json]`。
+  四条安全约束逐条落地：① **仅显式授权**（未声明只列候选不删，MUST NOT 从 delta 形状推断）；
+  ② **确实已空**（主规格含任何 requirement 块即拒绝）；③ **路径围栏**（词法 + `realpath` 双重校验，
+  防 `../` 与符号链接逃逸）；④ **只删 `spec.md`，父目录保留**。
+  `spec-archive` Step 4.4 接入（先 dry-run 核对再执行）。
 
-### 6.7 早期同步与格式细节
+### 6.7 早期同步与格式细节 —— **已逐项核实**
 
-OpenSpec 另有一批 iAgent 未对齐的细节修复：双日期前缀防叠加（#1388）、
-`## Requirements` 标题周围空行保留（#1640）、fenced code block 内 Markdown 结构忽略（#1151）、
-unlabeled scenarios 识别（#1521）、任务声明验证方式（#1660）等。
+| 细节 | 状态 |
+|---|---|
+| 双日期前缀防叠加（#1388） | **已有**：`archive.ts:84` 的 `resolveTargetPath` 检测 `^\d{4}-\d{2}-\d{2}-` 不再叠加 |
+| `## Requirements` 标题周围空行保留（#1640） | **已有**：`specs-apply` 重组按 `\n\n` 连接切片，标题行独立保留 |
+| fenced code block 内 Markdown 结构忽略（#1151） | **已补齐**：`markFencedLines()` 单一源，四处消费方统一（详见 P3 3.3） |
+| unlabeled scenarios 识别（#1521） | **已有**：`#### <任意名>` 即视为 Scenario（实测通过） |
+| 任务声明验证方式（#1660） | **已有**：`task-parser` 读取 `验证：` / `Verification` / `Verify` 字段 |
+
 
 ### 6.8 多 schema 支持
 

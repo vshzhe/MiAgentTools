@@ -7,6 +7,23 @@
 
 ## [Unreleased]
 
+## [4.23.0] - 2026-12-06
+
+### Added
+
+- **`iagent spec retire`**（`src/core/spec/retire.ts`）：capability 退休机制，对齐 OpenSpec #1484。
+  `.openspec.yaml` 声明 `retire_capabilities: true` 时，删除**已清空**的主规格；
+  四条安全约束：仅显式授权（未声明只列候选不删）/ 主规格非空拒绝 / 路径词法+realpath 双重围栏
+  （防 `../` 与符号链接逃逸）/ 只删 `spec.md` 保留父目录。支持 `--dry-run` 与 `--json`
+- `test/retire-capability.test.ts`（14 用例，逐条断言安全约束）
+- `spec-archive` 新增 Step 4.4（退休接入，先 dry-run 核对）+ `references/spec-sync-playbook.md`
+  （sync 诊断码逐码修复指引，从主文件下沉以守住体积预算）
+
+### Docs
+
+- `docs/openspec-comparison.md`：6.6 标记已补齐（含安全约束落地细节）；
+  6.7 五条格式细节逐项核实（3 条早已具备、1 条 P3 已补、1 条实测通过）
+
 ## [4.22.1] - 2026-12-06
 
 ### Fixed
@@ -2047,7 +2064,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.1...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.23.0...HEAD
+[4.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.1...v4.23.0
 [4.22.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.0...v4.22.1
 [4.22.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.21.0...v4.22.0
 [4.21.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.20.0...v4.21.0

@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:6469c8575adb05738b24fe0d97ab8e3880ed876aded40688e3f0dc64d35f6beb"
+  generatedFingerprint: "sha256:7bab602fe2bf473be8f2d99d489574fb74d3a61d6e7c23f1e0f66deae79e3937"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -90,11 +90,9 @@ metadata:
    iagent spec sync --change "<name>" --dry-run --json
    ```
    - `ok=true` → 进入 4.2
-   - `ok=false` → **按 `results[].diagnostics` 的 `code` 逐条修正 delta spec 后重跑（≤3 次）**，MUST NOT 手工改 `openspec/specs/` 绕过内核：
-     - `modified-not-found` → 目标名写错或主规格确实没有该块；**MUST NOT 静默按 ADDED 追加** —— 要么修正为精确名，要么把该需求改到 `## ADDED Requirements`
-     - `modified-scenario-drift` → MODIFIED 块丢了主规格已有场景（多重集比较），补齐场景后重跑
-     - `added-near-miss` / `removed-missing-near-miss` / `rename-*-near-miss` → 仅大小写/空白不同，精确对齐头
-     - `conflict-*` / `dup-*` / `unpaired-rename` → delta 自身冲突，按提示重写
+   - `ok=false` → **按 `results[].diagnostics` 的 `code` 逐条修正 delta spec 后重跑（≤3 次）**，
+     MUST NOT 手工改 `openspec/specs/` 绕过内核；逐码修复指引见
+     `Read references/spec-sync-playbook.md`
    - 超限 → 走三出口（手动编辑 / 返回探索 / 查看差异），MUST NOT 跳过同步直接归档
 
    **Step 4.2 执行合并**
@@ -107,6 +105,13 @@ metadata:
    - 写盘成功后再走 4.3 归档；**合并门仍归 `destructive-change`**（见归档合并协议），sync 自身不弹门、不提交
 
    **Step 4.3 收尾**：失败时 MUST NOT 回滚归档动作，仅记录 WARN 并继续归档（归档与合并解耦）。
+
+   **Step 4.4 capability 退休（仅显式授权）**
+   若 `.openspec.yaml` 声明 `retire_capabilities: true` 且本次变更使某 capability 主规格清空：
+   先 `iagent spec retire --change "<name>" --dry-run --json` 核对，再 `iagent spec retire --change "<name>" --json`。
+   - **MUST NOT 从 delta 形状推断授权** —— 未声明时该命令只列候选不删除，MUST 原样转述用户；
+   - 主规格非空时内核拒绝（`skipped` 给出原因），MUST NOT 绕过内核手工 `rm`；
+   - 结果写入归档摘要。细节见 `Read references/spec-sync-playbook.md`。
 
 4.5 **归档前 CONTEXT.md 同步（强制检查点）**
 

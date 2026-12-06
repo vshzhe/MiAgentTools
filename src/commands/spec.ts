@@ -60,6 +60,11 @@ import {
 import { migrateChangeFromJson } from '../core/spec/migration.js';
 import { errorDiagnostic, renderDiagnosticEnvelope } from '../core/spec/diagnostics.js';
 import { runSpecSync, type SyncResult, type SyncDiagnostic } from '../core/spec/specs-apply.js';
+import {
+    findRetireCandidates,
+    runRetireCapabilities,
+    readRetireCapabilities,
+} from '../core/spec/retire.js';
 import { collectRuleSources } from './rules.js';
 import { computeChangeFingerprint, resolveChangeRoot } from '../core/spec/fingerprint.js';
 import type { ParsedChange } from '../core/spec/model/artifact-model.js';
@@ -142,7 +147,7 @@ const SIDECAR_INIT_TYPES: readonly string[] = ['change', 'tasks', 'all'];
 /** spec 全部已注册子命令（未知子命令诊断的候选源，与 CLI 注册一致） */
 const SPEC_SUBCOMMANDS = [
     'new', 'status', 'fingerprint', 'migrate', 'validate',
-    'conformance', 'instructions', 'archive', 'sync', 'render', 'sidecar',
+    'conformance', 'instructions', 'archive', 'sync', 'retire', 'render', 'sidecar',
 ] as const;
 
 /** 按编辑距离取最近子命令（≤2 视为拼写近似；无候选返回 undefined） */
@@ -406,6 +411,51 @@ export function buildSpecCommand(): Command {
             if (!result.ok) process.exitCode = 1;
         });
 
+    spec.command('retire')
+        .description('capability 退休：删除已清空的主规格（需 .openspec.yaml 声明 retire_capabilities: true）')
+        .requiredOption('--change <name>', '变更名称（提供显式授权声明）')
+        .option('--dry-run', '只列出将退休的 capability，不删除')
+        .option('--json', '以 JSON 输出结果（错误走 status 诊断信封）')
+        .action((options: { change: string; dryRun?: boolean; json?: boolean }) => {
+            const projectRoot = process.cwd();
+            const changeDir = path.join(projectRoot, 'openspec', 'changes', options.change);
+            if (!fs.existsSync(changeDir)) {
+                const message = `变更不存在：${options.change}（期望目录 ${changeDir}）`;
+                if (options.json) {
+                    console.log(renderDiagnosticEnvelope([
+                        errorDiagnostic('missing-change', message, { fix: `iagent spec new ${options.change}` }),
+                    ]));
+                } else {
+                    console.error(message);
+                }
+                process.exitCode = 1;
+                return;
+            }
+
+            const authorized = readRetireCapabilities(changeDir);
+            const candidates = findRetireCandidates(projectRoot, options.change);
+            const result = runRetireCapabilities(projectRoot, options.change, { dryRun: options.dryRun === true });
+            const payload = {
+                changeName: options.change,
+                authorized,
+                dryRun: options.dryRun === true,
+                candidates,
+                retired: result.retired,
+                skipped: result.skipped,
+            };
+            if (options.json) {
+                console.log(JSON.stringify(payload, null, 2));
+            } else {
+                for (const line of renderRetireText(payload, projectRoot)) {
+                    console.log(line);
+                }
+            }
+            // 未授权但存在退休候选 → 仅提示，不失败（只报不修）
+            if (!authorized && candidates.length > 0) {
+                process.exitCode = 0;
+            }
+        });
+
     spec.command('render <type>')
         .description('兼容提示：tasks.md 已是任务真源，render 不再生成或覆盖 tasks.md')
         .requiredOption('--change <name>', '变更名称')
@@ -565,8 +615,48 @@ function renderSyncJson(result: SyncResult, projectRoot: string): SyncResult {
     };
 }
 
-/** sync 的文本输出（状态行 + 诊断 + 汇总） */
-function renderSyncText(result: SyncResult, projectRoot: string): string[] {
+/** retire 的文本输出 */
+function renderRetireText(
+    payload: {
+        changeName: string;
+        authorized: boolean;
+        dryRun: boolean;
+        candidates: Array<{ capability: string; requirementCount: number }>;
+        retired: string[];
+        skipped: Array<{ capability: string; reason: string }>;
+    },
+    projectRoot: string,
+): string[] {
+    const lines: string[] = [];
+    if (!payload.authorized) {
+        lines.push(`未授权：.openspec.yaml 未声明 retire_capabilities: true（变更 ${payload.changeName}）`);
+        if (payload.candidates.length > 0) {
+            lines.push(`发现 ${payload.candidates.length} 个已清空的 capability（退休候选，未删除）：`);
+            for (const candidate of payload.candidates) {
+                lines.push(`  · ${candidate.capability}`);
+            }
+            lines.push('如确需退休，请在 .openspec.yaml 声明 retire_capabilities: true 后重跑。');
+        } else {
+            lines.push('无已清空的 capability，无需退休。');
+        }
+        return lines;
+    }
+    if (payload.retired.length === 0) {
+        lines.push('无可退休的 capability（主规格均非空或不存在）。');
+    } else {
+        lines.push(`${payload.dryRun ? '将退休' : '已退休'} ${payload.retired.length} 个 capability：`);
+        for (const capability of payload.retired) {
+            lines.push(`  ✓ ${capability}`);
+        }
+    }
+    for (const item of payload.skipped) {
+        lines.push(`  ⚠ 跳过 ${item.capability}：${item.reason}`);
+    }
+    void projectRoot;
+    return lines;
+}
+
+/** sync 的文本输出（状态行 + 诊断 + 汇总） */function renderSyncText(result: SyncResult, projectRoot: string): string[] {
     const statusLabel: Record<SyncResult['results'][number]['status'], string> = {
         applied: '已写入',
         'would-apply': result.dryRun ? '将写入（dry-run）' : '待写入',
