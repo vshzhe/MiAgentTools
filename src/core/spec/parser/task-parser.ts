@@ -1,4 +1,4 @@
-import { readMarkdownDocument } from './markdown-parser.js';
+import { markFencedLines, readMarkdownDocument } from './markdown-parser.js';
 import { extractNodeRefs, stripNodeRefs } from '../validation/anchors.js';
 import type {
     ArtifactDiagnostic,
@@ -26,9 +26,14 @@ export function parseTasks(filePath: string): ParsedTasks {
     const diagnostics: ArtifactDiagnostic[] = [];
     const tasks: ParsedTask[] = [];
     let currentGroup: string | undefined;
+    // 围栏内的标题与 checkbox 均不参与解析（代码示例里的任务条目不是真实任务）
+    const fenced = markFencedLines(document.lines);
 
     for (let index = 0; index < document.lines.length; index += 1) {
         const line = document.lines[index];
+        if (fenced[index].fenced) {
+            continue;
+        }
         const heading = /^(#{2,6})\s+(.+?)\s*$/.exec(line);
         if (heading !== null) {
             currentGroup = heading[2].trim();

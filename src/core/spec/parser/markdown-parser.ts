@@ -21,34 +21,73 @@ export function normalizeHeading(text: string): string {
     return text.replace(/\s+#+\s*$/, '').trim().replace(/\s+/g, ' ');
 }
 
+/** 带围栏标注的一行（`fenced` = 处于围栏内；`marker` = 该行本身是围栏标记行） */
+export interface FencedLine {
+    text: string;
+    /** 该行是否为围栏标记行（``` 或 ~~~ 起止） */
+    marker: boolean;
+    /** 该行是否处于代码围栏内部（含围栏标记行） */
+    fenced: boolean;
+    /** 该行起始字符偏移（供 section 定位） */
+    offset: number;
+}
+
+/**
+ * 统一围栏状态机（Markdown 解析的单一入口）。
+ *
+ * 规则对齐 CommonMark 的关键约束：
+ *   - 开启标记 ``` 或 ~~~（至多 3 空格缩进）；
+ *   - **关闭标记必须同字符**，且长度不短于开启标记（``` 不会被 ~~~ 关闭）；
+ *   - 围栏内的一切结构（标题 / 任务 checkbox / Requirement 头）均不参与解析。
+ *
+ * 此前 `parseHeadings` 的简易翻转（任一 ``` 或 ~~~ 都切换状态）在混合围栏下会错位，
+ * 导致围栏内标题被误识别；`task-parser` 则完全没有围栏处理。
+ */
+export function markFencedLines(lines: readonly string[]): FencedLine[] {
+    const result: FencedLine[] = [];
+    let open: { char: string; length: number } | null = null;
+    let offset = 0;
+    for (const text of lines) {
+        const match = /^ {0,3}(`{3,}|~{3,})/.exec(text);
+        if (open === null) {
+            if (match !== null) {
+                open = { char: match[1][0], length: match[1].length };
+                result.push({ text, marker: true, fenced: true, offset });
+            } else {
+                result.push({ text, marker: false, fenced: false, offset });
+            }
+        } else if (match !== null && match[1][0] === open.char && match[1].length >= open.length) {
+            open = null;
+            result.push({ text, marker: true, fenced: true, offset });
+        } else {
+            result.push({ text, marker: false, fenced: true, offset });
+        }
+        offset += text.length + 1;
+    }
+    return result;
+}
+
 /**
  * 解析 ATX 标题。
- * 代码围栏内的 # 不被当作标题，避免 Mermaid/代码示例误触发结构解析。
+ *
+ * 围栏状态机由 {@link markFencedLines} 统一维护（关闭标记必须与开启标记同字符且不短于开启长度），
+ * 代码围栏内的 # 不被当作标题，避免 Mermaid / 代码示例误触发结构解析。
  */
 export function parseHeadings(document: MarkdownDocument): MarkdownHeading[] {
     const headings: MarkdownHeading[] = [];
-    let fenced = false;
-    let offset = 0;
-
-    document.lines.forEach((line, index) => {
-        const trimmed = line.trim();
-        if (/^(```|~~~)/.test(trimmed)) {
-            fenced = !fenced;
-            offset += line.length + 1;
+    markFencedLines(document.lines).forEach((line, index) => {
+        if (line.fenced || line.marker) {
             return;
         }
-        if (!fenced) {
-            const match = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
-            if (match !== null) {
-                headings.push({
-                    level: match[1].length,
-                    text: normalizeHeading(match[2]),
-                    line: index + 1,
-                    startOffset: offset,
-                });
-            }
+        const match = /^(#{1,6})\s+(.+?)\s*$/.exec(line.text);
+        if (match !== null) {
+            headings.push({
+                level: match[1].length,
+                text: normalizeHeading(match[2]),
+                line: index + 1,
+                startOffset: line.offset,
+            });
         }
-        offset += line.length + 1;
     });
     return headings;
 }

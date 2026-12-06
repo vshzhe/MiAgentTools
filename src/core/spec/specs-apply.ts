@@ -18,6 +18,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
+import { markFencedLines } from './parser/markdown-parser.js';
 
 /** 诊断严重级别 */
 export type SyncSeverity = 'error' | 'warning' | 'info';
@@ -107,35 +108,17 @@ function normalizeBlockRaw(raw: string): string {
     return raw.replace(/\r\n/g, '\n').trim();
 }
 
-/** 带 fence 状态的行扫描结果 */
-interface ScannedLine {
-    text: string;
-    inFence: boolean;
-}
-
 /**
- * 逐行扫描并标注是否处于代码围栏内（``` / ~~~，至多 3 空格缩进）。
- * 所有结构化识别（段头 / requirement 头 / scenario 头）MUST 走本扫描结果，围栏内不识别。
+ * 逐行扫描并标注是否处于代码围栏内。
+ *
+ * 统一走 `markdown-parser.ts` 的 `markFencedLines`（围栏状态机单一源），
+ * 围栏内不识别段头 / requirement 头 / scenario 头。
  */
-function scanLines(content: string): ScannedLine[] {
-    const lines = content.replace(/\r\n/g, '\n').split('\n');
-    const scanned: ScannedLine[] = [];
-    let fence: string | null = null;
-    for (const text of lines) {
-        const marker = /^ {0,3}(`{3,}|~{3,})/.exec(text)?.[1];
-        if (fence === null && marker !== undefined) {
-            fence = marker[0] === '`' ? '`' : '~';
-            scanned.push({ text, inFence: true });
-            continue;
-        }
-        if (fence !== null && marker !== undefined && marker[0] === fence) {
-            fence = null;
-            scanned.push({ text, inFence: true });
-            continue;
-        }
-        scanned.push({ text, inFence: fence !== null });
-    }
-    return scanned;
+function scanLines(content: string): Array<{ text: string; inFence: boolean }> {
+    return markFencedLines(content.replace(/\r\n/g, '\n').split('\n')).map((line) => ({
+        text: line.text,
+        inFence: line.fenced,
+    }));
 }
 
 /** `## <OP> Requirements` 段头匹配（大小写不敏感，剥尾部闭合 `#` 串） */

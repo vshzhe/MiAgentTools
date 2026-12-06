@@ -7,6 +7,23 @@
 
 ## [Unreleased]
 
+## [4.22.1] - 2026-12-06
+
+### Fixed
+
+- **代码围栏遮蔽（fence-aware）缺陷两处 + 重复实现收敛**：新增 `markFencedLines()`
+  （`src/core/spec/parser/markdown-parser.ts`）作为围栏状态机单一源（对齐 CommonMark：
+  关闭标记必须同字符且不短于开启标记），四类消费方全部改走它：
+  - `parseHeadings`：原简易翻转在混合 ` ``` ` / `~~~` 下错位 → **围栏内 `##` 被误识别为标题**（已修复）
+  - `parseTasks`：原先**完全没有围栏处理** → 代码示例里的 `- [ ]` 被当作真实任务，
+    污染 tasks 进度统计（已修复）
+  - `specs-apply` 段/requirement 扫描、`divergence-check` 段定位：各自实现收敛为同一状态机
+- 保健覆盖：`test/fence-awareness.test.ts`（14 用例）
+
+### Docs
+
+- `docs/openspec-2.3-optimization-plan.md` 3.3 标记为已补全（含缺陷说明与实测影响面）
+
 ## [4.22.0] - 2026-12-06
 
 ### Added
@@ -2030,7 +2047,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.1...HEAD
+[4.22.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.0...v4.22.1
 [4.22.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.21.0...v4.22.0
 [4.21.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.20.0...v4.21.0
 [4.20.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.19.0...v4.20.0

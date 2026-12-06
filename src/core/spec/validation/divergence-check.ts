@@ -9,6 +9,7 @@
  */
 
 import { DIVERGENCE_LABELS, DIVERGENCE_SECTION } from '../../templates/divergence.js';
+import { markFencedLines } from '../parser/markdown-parser.js';
 
 /** 虚线段标题文本（去掉 `## ` 前缀） */
 const SECTION_TITLE = DIVERGENCE_SECTION.replace(/^#+\s*/, '');
@@ -26,25 +27,21 @@ export function escapeRegExp(value: string): string {
  */
 export function extractDivergenceSection(raw: string | undefined): string | null {
     if (raw === undefined) return null;
-    const lines = raw.split(/\r?\n/);
-    let fenced = false;
+    const textLines = raw.split(/\r?\n/);
+    // 围栏状态机统一走 markdown-parser（单一源；围栏内标题不参与结构判定）
+    const lines = markFencedLines(textLines);
     let start = -1;
     for (let i = 0; i < lines.length; i++) {
-        const trimmed = lines[i].trim();
-        if (/^(```|~~~)/.test(trimmed)) {
-            fenced = !fenced;
-            continue;
-        }
-        if (fenced) continue;
-        const match = /^(#{1,6})\s+(.+?)\s*$/.exec(lines[i]);
+        if (lines[i].fenced) continue;
+        const match = /^(#{1,6})\s+(.+?)\s*$/.exec(lines[i].text);
         if (match === null) continue;
         if (start === -1) {
             if (match[1].length === 2 && match[2].trim() === SECTION_TITLE) start = i + 1;
             continue;
         }
-        if (match[1].length <= 2) return lines.slice(start, i).join('\n');
+        if (match[1].length <= 2) return textLines.slice(start, i).join('\n');
     }
-    return start === -1 ? null : lines.slice(start).join('\n');
+    return start === -1 ? null : textLines.slice(start).join('\n');
 }
 
 /**

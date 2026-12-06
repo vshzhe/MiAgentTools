@@ -147,15 +147,22 @@
 - **调整方案**：
   - [ ] `buildSpecCommand`（及 `version` / `git` 组）加组级未知子命令处理：输出 `unknown_subcommand` 诊断 + 最近子命令建议 + `iagent spec --help` 指引，exit 1；`--json` 时走信封。
 
-### 3.3 校验体系补强：fence-aware + 占位符常量 【P2】
+### 3.3 校验体系补强：fence-aware + 占位符常量 【P2 —— 已补全（单一源收敛）】
 
-- **现状**：`src/core/spec/parser/*` **未做代码块遮蔽**（grep 无 fence 处理）——markdown 里 ``` 围栏内的 `## Requirements`、`- [ ]` 等会被误解析；severity 已有 `error|warning|incomplete` 三档（对应 OpenSpec 的 ERROR/WARNING/INFO）。
-- **OpenSpec 做法**：所有 markdown 校验**先遮蔽代码围栏再解析**；占位符常量（`PURPOSE_PLACEHOLDER_*`）只定义一次、写入方与检测方共用。
-- **调整方案**：
-  - [ ] `parser/` 增共享 `stripCodeFences()` / fence-aware 行扫描工具，`proposal-parser` / `spec-parser` / `task-parser` / `divergence-check` 统一前置调用；
-  - [ ] 归档占位符（如 purpose 占位）若存在，常量与写入方（`archive.ts` / 模板）共用单一源；
-  - [ ] 补"围栏内结构不误报"的回归测试。
-- **影响面**：`src/core/spec/parser/*` + 测试；**注意**：`readiness` / `conformance` 判定行为可能因此变严/变松，需跑全量测试核对既有断言。
+- **现状（改造前）**：三处各自实现围栏判断，且**两处有缺陷**：
+  - `parser/markdown-parser.ts` 的 `parseHeadings` 用简易翻转（任一 ``` 或 ~~~ 都切换状态）
+    —— 混合围栏下错位：**围栏内的 `##` 被误识别为标题**；
+  - `parser/task-parser.ts` **完全没有围栏处理** —— 代码示例里的 `- [ ]` 被当作真实任务
+    （直接污染 `parseTaskProgress` 的进度统计）；
+  - `validation/divergence-check.ts` 第三份实现（同样的简易翻转缺陷）。
+- **改造**：新增 `markFencedLines()` 作为**围栏状态机单一源**（对齐 CommonMark：关闭标记必须同字符
+  且不短于开启标记），`parseHeadings` / `parseTasks` / `specs-apply` / `divergence-check` 全部改走它
+  —— 三份重复实现收敛为一份。
+- **覆盖**：`test/fence-awareness.test.ts`（14 用例：状态机边界 / 标题 / 任务 / spec 段 / 发散段 / 合并）。
+- **占位符常量**：本项目主规格 Purpose 占位符已有单一源 `purposePlaceholder(changeName)`
+  （`specs-apply.ts`，写入方与检测方共用）；无第二份手写副本，无需额外改造。
+- **影响面实测**：`readiness` / `conformance` / `status` 既有断言全部通过（1973 用例全绿），
+  围栏遮蔽只减少误报，未改变合规文档的判定结果。
 
 ### 3.4 `spec sidecar init` 补 `--json`、CLI 头注释修正等文档/一致性清理 【P0，低成本】
 
