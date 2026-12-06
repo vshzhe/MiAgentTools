@@ -12,7 +12,10 @@
  *   iagent uninstall  移除 iagent 技能与指令
  *   iagent completion 安装/卸载 shell 补全
  *   iagent version    按实际实现影响面判定版本等级（version / version bump）
- *   iagent spec       规格驱动工作流子命令组（new / status / instructions / archive / validate / migrate / render / sidecar）
+ *   iagent rules      枚举项目规则源（--json --type 供技能三层加载）
+ *   iagent skills     枚举项目技能并校验完整性（--json --phase/--scope）
+ *   iagent git        Git 能力（status / init / branch / merge）
+ *   iagent spec       规格驱动工作流子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar）
  */
 
 import { Argument, Command, Option } from 'commander';

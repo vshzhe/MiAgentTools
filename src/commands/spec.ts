@@ -4,8 +4,14 @@
  * 命令（自研替代 openspec CLI，零外部依赖，ADR-0001）：
  *   iagent spec new "<name>"                          创建变更骨架（.openspec.yaml 兼容元数据）
  *   iagent spec status --change <name> [--json] [--all]  artifact 状态校验（含 skip_specs 语义）
+ *   iagent spec fingerprint --change <name> [--json]  变更制品内容指纹（sourceFingerprint）
+ *   iagent spec migrate --change <name> --from-json   历史 JSON → OpenSpec Markdown 显式迁移
+ *   iagent spec validate --change <name> [--partial|--ready|--conformance] [--json]  结构/就绪门/终检校验
+ *   iagent spec conformance --change <name> [--strict] [--json]  三层一致性矩阵（规划/实现/测试）
  *   iagent spec instructions <artifact-id> --change <name> [--json]  模板分发（artifact-id=apply 返回 apply 阶段上下文）
  *   iagent spec archive <name> [--yes] [--json]       归档移动（spec 合并由 spec-archive 技能执行）
+ *   iagent spec render <type> --change <name>         兼容提示（tasks.md 已是真源，不再写入）
+ *   iagent spec sidecar init --change <name> [--type] [--json]  历史 JSON 骨架创建（@deprecated 兼容层）
  *
  * skip_specs 语义（对齐 OpenSpec v1.1.20）：
  *   .openspec.yaml 声明 skip_specs: true 时，specs artifact 视为 skipped（满足态）；
@@ -51,6 +57,7 @@ import {
     type ConformanceJsonOutput,
 } from '../core/spec/validation/conformance.js';
 import { migrateChangeFromJson } from '../core/spec/migration.js';
+import { errorDiagnostic, renderDiagnosticEnvelope } from '../core/spec/diagnostics.js';
 import { collectRuleSources } from './rules.js';
 import { computeChangeFingerprint, resolveChangeRoot } from '../core/spec/fingerprint.js';
 import type { ParsedChange } from '../core/spec/model/artifact-model.js';
@@ -369,13 +376,21 @@ export function buildSpecCommand(): Command {
         .description('创建空的 JSON 骨架文件（change 仅 change.json；tasks 仅 tasks.json；all 两者）')
         .requiredOption('--change <name>', '变更名称')
         .option('--type <type>', '骨架类型（change/tasks/all，默认 all）', 'all')
-        .action((options: { change: string; type: string }) => {
+        .option('--json', '以 JSON 输出结果（错误走 status 诊断信封）')
+        .action((options: { change: string; type: string; json?: boolean }) => {
             const projectRoot = process.cwd();
             const changeDir = path.join(projectRoot, 'openspec', 'changes', options.change);
 
             // 非法 type：列出合法值并以非零码退出
             if (!SIDECAR_INIT_TYPES.includes(options.type)) {
-                console.error(`非法 sidecar 类型：${options.type}（合法值：${SIDECAR_INIT_TYPES.join(' / ')}）`);
+                const message = `非法 sidecar 类型：${options.type}（合法值：${SIDECAR_INIT_TYPES.join(' / ')}）`;
+                if (options.json) {
+                    console.log(renderDiagnosticEnvelope([
+                        errorDiagnostic('invalid-sidecar-type', message, { fix: `iagent spec sidecar init --change <name> --type all` }),
+                    ]));
+                } else {
+                    console.error(message);
+                }
                 process.exitCode = 1;
                 return;
             }
@@ -394,9 +409,18 @@ export function buildSpecCommand(): Command {
                     initTasksJson(changeDir);
                     created.push('tasks.json');
                 }
-                console.log(`Sidecar 骨架已创建: ${created.join(', ')}`);
+                if (options.json) {
+                    console.log(JSON.stringify({ changeName: options.change, changeDir, created }, null, 2));
+                } else {
+                    console.log(`Sidecar 骨架已创建: ${created.join(', ')}`);
+                }
             } catch (error: unknown) {
-                console.error(`创建失败: ${(error as Error).message}`);
+                const message = `创建失败: ${(error as Error).message}`;
+                if (options.json) {
+                    console.log(renderDiagnosticEnvelope([errorDiagnostic('sidecar-init-failed', message)]));
+                } else {
+                    console.error(message);
+                }
                 process.exitCode = 1;
             }
         });
@@ -442,7 +466,13 @@ export function runSpecStatus(
     const changeRoot = path.join(projectRoot, 'openspec', 'changes', options.change);
     if (!fs.existsSync(changeRoot)) {
         const message = `变更不存在：${options.change}（期望目录 ${changeRoot}）`;
-        return { output: options.json ? JSON.stringify({ error: message }) : message, exitCode: 1 };
+        // 错误路径单文档信封（契约见 docs/agent-contract.md）
+        return {
+            output: options.json
+                ? renderDiagnosticEnvelope([errorDiagnostic('missing-change', message, { fix: `iagent spec new ${options.change}` })])
+                : message,
+            exitCode: 1,
+        };
     }
     const rawStatus = getChangeStatus(projectRoot, options.change, warnings);
     const status = adjustStatusForSkipSpecs(rawStatus, warnings);
@@ -496,7 +526,7 @@ export interface SpecValidateOptions {
     artifact?: string;
     /** 一致性严格模式：未覆盖 Requirement / Scenario 与缺测试任务升级为 error */
     conformance?: boolean;
-    /** 就绪门模式：确定性组合校验（结构 + 覆盖 + 锚点 + 能力对齐）；与 partial 互斥 */
+    /** 就绪门模式：确定性组合校验（结构 + 覆盖 + 锚点 + 能力对齐 + 需求发散）；与 partial 互斥 */
     ready?: boolean;
 }
 

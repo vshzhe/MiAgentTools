@@ -1,0 +1,109 @@
+# iagent Agent Contract —— CLI 与宿主 agent 的字段级协作契约
+
+> 本文件是 **agent 调用 iagent CLI 的唯一权威契约**：`--json` 输出形状、诊断信封、exit code、诊断码目录、以及"何时调哪条命令"。
+> 字段定义与发码源（`src/commands/*.ts` / `src/core/spec/*.ts`）一一对应；**改动任何 `--json` 形状必须同步本文件**。
+> 对标 OpenSpec 2.3.0 `docs/agent-contract.md` 的契约方法论（本项目对应资产）。
+
+---
+
+## 1. 总则
+
+1. **`--json` 模式 stdout 恰好一份 JSON**（2 空格缩进）；人类可读文案、警告 emoji（`⚠`）一律走 stderr 或非 `--json` 输出。
+2. **成功 payload 不带 `status` 字段；错误路径输出单文档信封** `{ "status": [SpecDiagnostic, ...] }` 并 `exit 1`（见 §2）。
+3. **键名风格**：workflow / spec 家族一律 camelCase（`changeName` / `changeRoot` / `isPlanningComplete`）。
+4. **可选键省略而非 null**（少数历史形状逐条注明的除外，如 `sha256: null`）。
+5. **只报不修**：所有诊断（含 `fix` 提示）均为只读发现；CLI 不执行任何修复动作。
+6. **退出码**：
+
+   | exit | 含义 |
+   |---|---|
+   | 0 | 成功（含"有 warning 但 valid=true"的健康发现） |
+   | 1 | 校验失败 / 资源不存在 / 参数非法（`--json` 时以信封输出） |
+   | 130 | 交互取消（预留，当前仅 `config` 交互路径） |
+
+## 2. 诊断信封（单一源：`src/core/spec/diagnostics.ts`）
+
+```ts
+interface SpecDiagnostic {
+    severity: 'error' | 'warning' | 'info';
+    code: string;        // snake_case，目录见 §6
+    message: string;
+    filePath?: string;   // 相关文件（相对项目根，正斜杠）
+    line?: number;       // 1-based
+    fix?: string;        // 一句话可粘贴修复命令（可选）
+}
+interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
+```
+
+- **payload 内诊断**（如 `validate --json` 的 `diagnostics[]`）与信封共用 `SpecDiagnostic` 形状（历史字段 `filePath`/`line` 在 payload 内为必填，信封内可选）。
+- **agent 分流规则**：收到信封 → 按 `code` 查 §5；`fix` 存在且用户同意后由 agent 执行，CLI 自身永不自动执行。
+
+## 3. 逐命令 `--json` 形状
+
+### 3.1 `iagent spec` 组
+
+| 命令 | 成功形状 | 失败 |
+|---|---|---|
+| `new <name> --json` | `{ changeName, changeDir, metadataPath }` | 非法名 / 已存在 → 非零 + stderr 文本 |
+| `status --change <n> --json` | `ChangeStatusResult`：`{ changeName, changeRoot, artifacts[{id,status,path,...}], applyRequires[], isPlanningComplete, planningHome, artifactPaths, warnings[] }`（`status ∈ done\|ready\|blocked\|invalid\|optional\|skipped\|conflict`） | 变更不存在 → 信封 `missing-change`（`fix: iagent spec new <n>`），exit 1 |
+| `status --all --json` / 无参 | `{ changes: ChangeStatusResult[], root, warnings[] }`；无活跃变更 → `{ changes: [], root }` exit 0 | — |
+| `fingerprint --change <n> --json` | `{ changeName, changeRoot, fingerprint, artifacts[{path,size,sha256}] }` | 变更不存在 → 非零 |
+| `migrate --change <n> --from-json --json` | `{ changeName, changeDir, created, sourceFiles, deletedLegacy, warnings[] }` | 缺 `--from-json` / 目标已存在 → 非零（迁移失败自动回滚删除） |
+| `validate --change <n> [--partial\|--ready\|--conformance] --json` | `{ changeName, changeRoot, mode:'strict'\|'partial'\|'ready', artifactId, valid, diagnostics[], checks?[{id,label,status,skipReason?}], skipped?[], legacyWarnings?[] }` | `--ready` 与 `--partial` 同开 → `conflicting-validate-modes` 非零；`valid=false` → exit 1 |
+| `conformance --change <n> [--strict] --json` | `{ changeName, changeRoot, mode:'report'\|'strict', valid, matrix[], findings[], notices[], requirements, scenarios }` | `--strict` 且 invalid → exit 1 |
+| `instructions <id> --change <n> --json` | `ArtifactInstructions`：`{ changeName, artifactId, schemaName, changeDir, outputPath, resolvedOutputPath, description, instruction, template, dependencies[{id,done,optional,path,description}], unlocks[] }`；`specs` 附 `skipped/conflict/warning` | 未知 id → 抛错列出全部合法 id，非零 |
+| `instructions apply --change <n> --json` | `ApplyInstructionsResult`：`{ changeName, changeRoot, contextFiles{proposal,specs,design,tasks}, progress{total,complete,remaining}, taskList[{text,checked,indent}], instruction{state:'blocked'\|'ready'\|'all_done',text,missingDeps?}, artifacts[], applyRequires[], isPlanningComplete, planningHome, artifactPaths }` | 变更不存在 → 抛错"变更不存在"，非零（stderr，不输出 JSON 主体） |
+| `archive <name> [--yes] --json` | 无 `--yes`（预览）：`{ changeName, changeRoot, targetPath, artifactsIncomplete[], tasksRemaining, warnings[], confirmed:false }` exit 1；有 `--yes`：`{ changeName, archivedPath, archived:true }` | 变更不存在 → 抛错，非零 |
+| `render <type> --change <n>` | 兼容提示（无 JSON 输出；tasks.md 已是唯一真源，不写文件） | 非法 type → 非零 |
+| `sidecar init --change <n> [--type] --json` | `{ changeName, changeDir, created[] }` | 非法 type → 信封 `invalid-sidecar-type` exit 1；创建失败 → 信封 `sidecar-init-failed` exit 1 |
+
+> **约定（逐步归一）**：新/改命令的错误路径一律走 §2 信封；存量 `{ error }` 形状（如 `instructions` 抛错路径的文本）在后续批次归一。
+
+### 3.2 `iagent rules` / `iagent skills` / `iagent git`
+
+| 命令 | 成功形状 |
+|---|---|
+| `rules [--json] [--type <t>]` | `{ sources: [{path,kind:'config'\|'rule-file'\|'claude-md'\|'agents-md',exists,bytes,sha256\|null,lines,rules?}], classification?{type,always[],phase[],onDemand[],fallback,fallbackReason?}, classifications?[] }`（单 `--type` → `classification`；多类型 → `classifications`） |
+| `skills [--json] [--phase <p>] [--scope <s>]` | `ProjectSkillsOutput`（`src/core/project-skills.ts:81`）：技能条目 + 完整性校验；`--json` 是项目技能枚举与完整性校验的**单一来源** |
+| `git status --json` | `{ installed, version?, isRepo, parentRepo, installers[{name,display}] }`（纯只读） |
+| `git init --json` | `{ action:'created'\|'skipped'\|'failed', reason? }`（幂等） |
+| `git branch --json` | `{ action:'created'\|'reused'\|'skipped'\|'deleted'\|'failed', branch, baseBranch?, reason? }` |
+| `git merge --json` | `{ ok, merged, conflicts[], detail? }` |
+
+## 4. 协作流程：何时调哪条命令
+
+```text
+写制品前    → instructions <artifact> --json      （拿 template + dependencies + unlocks）
+起草中每次  → validate --change <n> --partial     （逐制品结构校验，不因缺制品判失败）
+定稿终检    → validate --ready → validate（strict）→ conformance --strict
+              （固定顺序 partial → ready → strict → handoff 包，MUST NOT 重排）
+进入实现前  → instructions apply --json           （state=ready 且 isPlanningComplete=true 才推进）
+实现完成    → conformance --json                  （报告落盘 pipeline 工作区）
+归档前      → archive <name> --json（先预览）→ 归档技能执行 delta→主规格合并 → archive --yes
+状态问询    → status --change <n> --json          （artifacts 拓扑序；首个 ready 即下一个制品）
+```
+
+- **规划边界**：propose / validate / instructions 为只读或规划写入；**MUST NOT** 由此触发代码写操作。
+- **root 约定**：全部命令以 cwd 为项目根，作用点恒为 `<cwd>/openspec/`；**agent MUST NOT 在非目标仓库把 `openspec/` 当副作用建出来**（先 `status` 确认，缺失时问用户是否 `spec new`）。
+
+## 5. 诊断码目录（snake_case，持续登记）
+
+| code | 严重级别 | 触发命令 | fix 示例 |
+|---|---|---|---|
+| `missing-change` | error | status / （validate 走 payload `missing-change`） | `iagent spec new <name>` |
+| `invalid-sidecar-type` | error | sidecar init | `--type all` |
+| `sidecar-init-failed` | error | sidecar init | 检查文件系统权限 |
+| `conflicting-validate-modes` | error | validate | 二选一：`--ready` 或 `--partial` |
+| `missing-section` 等结构码 | error/warning | validate payload `diagnostics[]` | 按 `filePath:line` 补章节 |
+| `requirement-without-task` / `untested-scenario` / `missing-implementation-evidence` / `rules-not-read` | finding | conformance `findings[]` | 补任务 / 补测试 / 读规则 |
+| `divergence-incomplete` | error（新变更） | validate --ready 第 5 判定 | 补 `## 需求发散` 五维段 |
+| `capability-without-spec` / `spec-without-capability` | error | validate --ready 第 4 判定 | proposal 与 `specs/<capability>/` 双向对齐 |
+
+> 新增诊断码必须：① snake_case；② 在本表登记；③ `--json` 输出走 §2 `SpecDiagnostic`。
+
+## 6. 变更元数据与状态语义（速查）
+
+- **`.openspec.yaml`**：`schema` / `created` / `goal`（`skip_specs` 语义见 `spec status`）。
+- **制品状态**：`done`（文件存在）/ `ready`（依赖满足）/ `blocked`（缺依赖，见 `missingDeps`）/ `invalid` / `optional`（可选依赖缺失）/ `skipped`（skip_specs）/ `conflict`（skip_specs 与实际文件并存）。
+- **就绪门五判定**（固定顺序，`src/core/spec/validation/readiness.ts`）：`structure → coverage → anchors → capabilities → divergence`；`skipped` 不计失败不进分母；存量变更（`created` 早于 `READINESS_EFFECTIVE_DATE`）缺项降级 WARN。
+- **指纹**：`sourceFingerprint` 覆盖 proposal + design(可选) + `specs/**` + tasks（不含 exploration / attachments / `.openspec.yaml`），算法见 `src/core/spec/fingerprint.ts`。

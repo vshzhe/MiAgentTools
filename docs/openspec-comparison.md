@@ -1,8 +1,10 @@
-# iAgent spec 工作流 vs OpenSpec v1.12.0 对比分析
+# iAgent spec 工作流 vs OpenSpec 对比分析
 
-> 对比基准：`E:\github\OpenSpec_v1120`（@fission-ai/openspec v1.12.0）
+> **对比基准（2026-12-06 刷新）**：主体分析基于 `@fission-ai/openspec v1.12.0`（2026-09-15）；
+> **OpenSpec 2.3.0 增量对照与反向差距状态刷新见 [§8](#8-openspec-230-增量对照与状态刷新-2026-12-06)**，
+> 总体优化设计见 [openspec-2.3-optimization-plan.md](openspec-2.3-optimization-plan.md)，
+> agent 协作契约见 [agent-contract.md](agent-contract.md)。
 > 对比对象：本项目 `iagent_spec_explore / iagent_spec_propose / iagent_spec_apply / iagent_spec_archive` 四个核心技能
-> 文档日期：2026-09-15
 > 配套文档：[skills-manual.md](skills-manual.md)（技能使用说明书）
 
 ---
@@ -16,6 +18,7 @@
 5. [archive：增强功能点](#5-archive增强功能点)
 6. [反向差距：OpenSpec 有而 iAgent 缺失的机制](#6-反向差距openspec-有而-iagent-缺失的机制)
 7. [增强点总表](#7-增强点总表)
+8. [OpenSpec 2.3.0 增量对照与状态刷新](#8-openspec-230-增量对照与状态刷新-2026-12-06)
 
 ---
 
@@ -94,7 +97,7 @@
 ### 3.2 Phase 3 提案验证门（核心增强，OpenSpec 完全没有）
 
 - **iAgent**：制品生成后**强制**调用 `iagent_spec_verify_proposal`——
-  - D1-D5 核心维度 + D6-D9 条件维度量化评分（技术栈检测后按需启用技术特定检查）
+  - D1-D5 核心维度 + D6-D10 条件维度量化评分（技术栈检测后按需启用技术特定检查）
   - 统一 90% 阈值，独立只读 review sub-agent 执行（防自评偏差）
   - FAIL → 自动修复→重跑→仍 FAIL 提供人工路径，**无 skip-to-apply 逃生门**
 - **OpenSpec**：propose 生成制品后直接结束，无任何量化验证环节
@@ -232,8 +235,11 @@
 
 ## 6. 反向差距：OpenSpec 有而 iAgent 缺失的机制
 
-> 以下为对比中发现的上游优势能力。其中 6.1–6.3 已被进行中变更
-> `refactor-spec-workflow-template-single-source` 列入回填计划。
+> **状态刷新（2026-12-06，对照 OpenSpec 2.3.0）**：
+> 6.1–6.3 已随 `refactor-spec-workflow-template-single-source`（2026-09-16 归档）回填 ——
+> `spec-apply` Guardrails「范围蔓延护栏」、`spec-propose` 规划边界硬停止、`spec-explore`「写操作确认限定范围且须显式」；
+> 6.4 已补齐（`iagent spec instructions apply`）；**6.5 承接于优化方案 P1（`iagent spec sync` + `specs-apply.ts` 确定性合并）**；
+> 6.6 未承接（无 retire 需求）；6.7 部分承接（fence-aware → P2，其余未逐项对齐）；6.8 有意取舍（ADR-0001）。
 
 ### 6.1 apply 阶段的 scope-creep 防护（OpenSpec #1530）
 
@@ -303,7 +309,7 @@ unlabeled scenarios 识别（#1521）、任务声明验证方式（#1660）等�
 | 3 | ai-coding.md 零猜测护栏（[待确认]） | 全部 | ✗（仅 config rules） |
 | 4 | 探索记忆体系（explorations/ + 能力级记忆） | explore / propose / archive | ✗ |
 | 5 | 强制命名规范（prefix-module-feature + 优先级表） | propose | 部分（仅 kebab-case） |
-| 6 | Phase 3 提案验证门（D1-D9 量化评分 90% 阈值） | propose | ✗ |
+| 6 | Phase 3 提案验证门（D1-D10 量化评分 90% 阈值） | propose | ✗ |
 | 7 | 独立 review sub-agent 评分（防自评偏差） | propose | ✗ |
 | 8 | 探索文件关联 + 定向内容传递 | propose | ✗ |
 | 9 | 并行 delta spec 生成 | propose | ✗ |
@@ -331,5 +337,34 @@ unlabeled scenarios 识别（#1521）、任务声明验证方式（#1660）等�
 
 ---
 
-*对比依据：两项目 `skills/*/SKILL.md` 静态快照、OpenSpec `src/core/{archive,specs-apply}.ts` 源码、
-两项目 CHANGELOG.md 及 `openspec/changes/` 演进记录。*
+## 8. OpenSpec 2.3.0 增量对照与状态刷新（2026-12-06）
+
+> 基线：OpenSpec 2.3.0 源码（skills-only → router → lifecycle 三阶段演进）。本节只记 **1.12.0 之后的增量**；
+> 完整承接设计见 [openspec-2.3-optimization-plan.md](openspec-2.3-optimization-plan.md)。
+
+### 8.1 2.x 新增能力与本项目承接状态
+
+| OpenSpec 2.x 能力 | 说明 | 本项目状态 |
+| :--- | :--- | :--- |
+| artifact-graph（YAML schema 驱动 DAG） | 制品依赖图外置 schema.yaml + 文件存在性判定 + 声明顺序 tie-break | **有意取舍**（ADR-0001 内置依赖图）；仅承接派生面补齐（blocked/unlocks/nextSteps，优化方案 1.1） |
+| router 唯一入口技能（2.2） | 零步骤路由表 + `references/` 按需加载 | **不新增**（已有 workflow/auto-workflow 入口；仅借鉴 references 下沉） |
+| lifecycle 钩子（2.3） | config 声明动作、CLI 只解析不执行、回执携带 lifecycle 字段 | 远期可选（优化方案 1.5，当前无需求） |
+| `openspec sync` 独立命令 + specs-apply 确定性合并 | delta→主规格合并的程序化保障（幂等/漂移/防 stale） | **P1 承接**（反向差距 6.5，`iagent spec sync`） |
+| doctor / context / relationship-health | 只读体检 + 诊断信封 + `fix` 提示，只报不修 | **P2 承接**（`iagent doctor`）+ P0 已承接诊断信封（`src/core/spec/diagnostics.ts` + [agent-contract.md](agent-contract.md)） |
+| agent-contract.md 字段级契约 | 单 JSON 文档 / exit code 表 / 诊断码目录 | **P0 已承接**（[agent-contract.md](agent-contract.md)） |
+| continue 的 partial-artifact 补齐 | glob 制品 done 但缺文件时的重入修复 | P2 承接（优化方案 2.2） |
+| store / workset / 多仓库规划 | 独立规划仓 + 个人本地视图 | **不实施**（无多仓库需求） |
+| 40+ 工具适配器 | Content/Adapter/调用形态三层解耦 | **不实施**（三宿主定位；扩工具时按同构三层加） |
+| fence-aware 校验（#1151） | 先遮蔽代码围栏再解析 Markdown | **P2 承接**（优化方案 3.3；本项目 parser 现无围栏遮蔽） |
+| CLI 懒加载 / 全局技能 scope | `await import()` 启动优化、global/project 安装域 | 不实施（规模未到） |
+
+### 8.2 本项目领先面（2.3.0 仍无对应物，保留）
+
+就绪门五判定（含 divergence + 存量生效日期分界）、D1-D10/B1-B7 90% 评分门、handoff 包六节 + 硬约束、
+回执台账 + `evaluatePhaseTransition`（能力→门→回执→执行方式）、分支隔离与合并门、需求发散五维、
+规则三层加载（always/phase/on-demand）、auto-workflow 全自动流水线、ARCHIVE-INDEX 分片归档索引。
+
+---
+
+*对比依据：两项目 `skills/*/SKILL.md` 静态快照、OpenSpec `src/core/{archive,specs-apply,artifact-graph}.ts` 与
+`docs/agent-contract.md` 源码、两项目 CHANGELOG.md 及 `openspec/changes/` 演进记录。*

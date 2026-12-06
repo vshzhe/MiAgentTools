@@ -9,7 +9,6 @@ import { DYNAMIC_RULE_LOADING_FULL } from '../rule-loading-protocol.js';
 import {
     BRANCH_ISOLATION_FULL,
     renderApplyBranchAdmission,
-    renderApplyBranchCommit,
     renderBranchStateSection,
 } from '../branch-isolation.js';
 import {

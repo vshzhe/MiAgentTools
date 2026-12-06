@@ -7,6 +7,30 @@
 
 ## [Unreleased]
 
+## [4.19.0] - 2026-12-06
+
+### Added
+
+- `docs/agent-contract.md`（agent 协作契约单一源）：`--json` 字段级形状（spec 10 子命令 + rules/skills/git）、
+  诊断信封 `{status:[SpecDiagnostic]}`、exit code 表、诊断码目录、"何时调哪条命令"协作流程
+- `src/core/spec/diagnostics.ts`：spec 统一诊断类型 `SpecDiagnostic {severity, code, message, filePath?, line?, fix?}` 与信封渲染
+- `iagent spec sidecar init --json`：成功输出 `{changeName, changeDir, created}`，错误走诊断信封
+- `docs/openspec-2.3-optimization-plan.md`：OpenSpec 2.3.0 对标优化方案（设计/流程/功能三层 + P0-P3 实施批次）
+
+### Changed
+
+- `docs/openspec-comparison.md` 基线刷新：反向差距 6.1–6.4 状态标注（已回填/已补齐）、6.5 承接于 P1、
+  新增 §8「OpenSpec 2.3.0 增量对照」；总表 D1-D9 → D1-D10
+- `spec status --json` 变更不存在时的错误输出归一为诊断信封（`missing-change`，附 `fix: iagent spec new <name>`）
+- 模板文案滞后修正：`spec-propose` / `debug` 就绪门「四类判定」→「五类判定（+ 需求发散）」；
+  `src/cli/index.ts` 与 `src/commands/spec.ts` 头注释补齐 rules/skills/git 与 spec 全部 10 个子命令
+
+### Fixed
+
+- `RULE_CONSTANT_LINES.spec` 补三行协议要点（验证锚点产出 / 就绪门 / partial→ready→strict→handoff 终检顺序），
+  修复 `test/proposal-readiness-chain.test.ts`「规则源文件同步」断言（本地 dogfood 规则文件重建后丢失要点）
+- `spec-apply` 移除未使用的 `renderApplyBranchCommit` 导入（lint error；实现期提交全文已由 `BRANCH_ISOLATION_FULL` 承载）
+
 ## [4.18.0] - 2026-11-23
 
 ### Added
@@ -1948,7 +1972,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.18.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.19.0...HEAD
+[4.19.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.18.0...v4.19.0
 [4.18.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.17.0...v4.18.0
 [4.17.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.16.0...v4.17.0
 [4.16.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.15.0...v4.16.0

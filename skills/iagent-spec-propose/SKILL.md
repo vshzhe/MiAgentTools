@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:9a511c1a63d38a9ed96769f088327672c6b2d9d74d26280f58e25f75e94ffc56"
+  generatedFingerprint: "sha256:829e35dabac90e70855333a8b31946f080df9c4917b8f8c2d1888aa2f1757ca0"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -238,7 +238,7 @@ metadata:
    ```bash
    iagent spec validate --change "<name>" --ready
    ```
-   - 四类判定：结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐；FAIL 时诊断逐条给出 `filePath:line` 与缺失项，按诊断就地修复后重跑（≤3 次）
+   - 五类判定：结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 需求发散；FAIL 时诊断逐条给出 `filePath:line` 与缺失项，按诊断就地修复后重跑（≤3 次）
    - 超限 → 走既有三出口（手动编辑 / 返回探索 / 查看差异），MUST NOT 新增确认门
    - 与 `--partial` 互斥：就绪门 MUST NOT 在起草期模式下调
 
