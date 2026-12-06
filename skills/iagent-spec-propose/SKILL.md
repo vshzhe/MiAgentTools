@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:400058a891fde17fa6676901cc9c0511ac4a8993cc1039ac494782274c2bda0a"
+  generatedFingerprint: "sha256:c9c6c36ff1cfaf0105503100c1976b0456b15bcd5d70de6daa61bc672ca902f5"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -65,58 +65,33 @@ metadata:
 
 在创建变更前，MUST 扫描并关联探索文件：
 
-0.1. **能力级探索记忆检测**
-   - 从用户描述/变更名推断涉及的能力（参照命名规范的模块识别：Glob `openspec/specs/` 匹配模块关键词）
-   - 对每个涉及的能力，检测 `openspec/specs/<capability>/explorations.md` 是否存在
-   - 存在：读取该文件，将历史 Decisions、术语、边界场景注入探索与提案生成上下文
-     - 标注「已过时（由 <change-name> 取代）」的分节仅作历史参考，以取代变更的决策为准
-   - 不存在：记录 "无能力级探索记忆 — 全新探索"，正常流程
+0.1. **能力级探索记忆检测**：对涉及的能力（Glob `openspec/specs/` 匹配模块）检测
+   `openspec/specs/<capability>/explorations.md`，存在则读取并把历史 Decisions / 术语 /
+   边界场景注入上下文（标注「已过时」的分节仅作参考）；不存在则记「无能力级探索记忆 — 全新探索」。
 
-0.2. **扫描探索文件目录**
-   - MUST 使用 Glob 工具扫描 `openspec/explorations/*.md`
-   - 获取所有探索文件列表
+0.2. **扫描探索文件目录**：Glob `openspec/explorations/*.md` 获取列表。
 
-0.3. **判断探索文件状态**
-   - 如果无探索文件：继续正常流程，记录为 "无探索上下文"
-   - 如果有探索文件：MUST 提示用户选择（不允许静默跳过）
+0.3. **判断探索文件状态**：无探索文件 → 记「无探索上下文」继续；有探索文件 → MUST 提示用户选择
+   （**不允许静默跳过**）。
 
-0.4. **提示用户（当存在探索文件时）**
-   > 检测到探索文件:
-   > - {filename-1} (修改时间: {time})
-   > - {filename-2} (修改时间: {time})
-   >
-   > 是否关联探索文件到此变更？
-   > [关联选择的文件] [跳过]
+0.4. **提示用户（当存在探索文件时）**：列出探索文件与修改时间，询问「是否关联探索文件到此变更？」
+   （关联 / 跳过）。
 
-0.5. **CONTEXT.md 检查（强制检查点）**
-   - 如果用户选择关联探索文件，在迁移前检查 `openspec/CONTEXT.md`
-   - 如果 CONTEXT.md 存在：
-     - 写入前 MUST 先读 CONTEXT.md；同名术语定义不一致时 MUST 显式裁决（更新定义，或保留旧定义并标注「已过时（由 <change-name> 取代）」）；MUST NOT 静默追加第二条同义条目
-     - 验证所有探索文件术语表条目已写入
-     - 如果缺失，自动同步
-   - 如果 CONTEXT.md 不存在：
-     - 从探索文件术语表自动生成初始 CONTEXT.md
-   - 如果无探索文件：跳过检查，记录 "无探索上下文，跳过 CONTEXT.md 检查"
-   - 日志：记录 CONTEXT.md 状态
+0.5. **CONTEXT.md 检查（强制检查点）**：关联时迁移前检查 `openspec/CONTEXT.md`；存在则写入前
+   MUST 先读、同名术语定义不一致时 MUST 显式裁决（更新定义，或保留旧定义并标注
+   「已过时（由 <change-name> 取代）」）、MUST NOT 静默追加同义条目；不存在则从探索
+   术语表生成；无探索文件则跳过并记「无探索上下文，跳过 CONTEXT.md 检查」。
 
 0.6. **用户选择处理**
-   - **关联**：将探索文件**移动**到变更目录（不留原件）
-     - 源路径: `openspec/explorations/{filename}`
-     - 目标路径: `openspec/changes/{change-name}/exploration.md`
-     - 使用 `path.join()` 确保跨平台兼容
-     - **成功后删除源文件**：移动成功且目标文件校验通过后，MUST 删除 `openspec/explorations/` 下的源文件，使同一探索内容只保留变更目录内的一份
-     - **失败时保留源文件**：移动失败或目标文件校验未通过时，MUST 保留源文件并报告错误原因（"不留原件"只适用于成功路径）
-     - **只作用于本次**：MUST NOT 追溯搬迁或删除 `openspec/explorations/` 下的既有历史文件（本规则生效前产生的探索文件保留原位以供溯源）
-     - 迁移后读取探索内容作为提案生成的上下文
-   - **跳过**：继续正常流程，记录为 "无探索上下文"
+   - **关联**：将探索文件**移动**到变更目录（不留原件）：`openspec/explorations/{filename}` →
+     `openspec/changes/{change-name}/exploration.md`，使用 `path.join()` 确保跨平台兼容
+   - **成功后删除源文件**：移动成功且目标文件校验通过后，MUST 删除源文件，使同一探索内容只保留一份
+   - **失败时保留源文件**：移动失败或目标文件校验未通过时 MUST 保留源文件并报告原因
+   - **只作用于本次**：MUST NOT 追溯搬迁或删除 `openspec/explorations/` 下的既有历史文件
+   - **跳过**：继续正常流程，记「无探索上下文」
 
-0.7. **探索内容传递给提案生成**
-   - 如果用户选择关联探索文件：
-     - 读取 `exploration.md` 中的 Decisions 章节 → 生成 proposal.md/design.md
-     - 读取 Analysis 章节 → 生成 design.md
-     - 读取 Questions 章节 → 生成 specs/<capability>/spec.md
-     - 读取 Codebase Findings 章节 → 生成 tasks.md
-
+0.7. **探索内容传递给提案生成**：Decisions → proposal/design；Analysis → design；Questions →
+   specs；Codebase Findings → tasks。
 1. **若未提供清晰输入，询问用户想构建什么**
 
    使用 **用户提问 tool**（开放式、不预设选项）提问：
@@ -169,6 +144,12 @@ metadata:
    iagent spec new "<name>"
    ```
    这会在 CLI 依据 `.openspec.yaml` 解析出的 planning home 中创建脚手架化变更。
+
+   **仓库根护栏（强制）**：创建前 MUST 先确认当前工作目录确实是目标项目的根（项目里存在
+   `.iagent/`、`openspec/` 或用户明确指定了目标仓库）。
+   - 若根目录不可确认（如用户只是询问概念、或在无关仓库里触发了本技能）→ **先询问用户**
+     是否在此仓库初始化规格工作流（`iagent init` / 继续 / 取消），**MUST NOT 静默创建 `openspec/`**；
+   - MUST NOT 把 `openspec/` 当作技能的副作用目录建出来（误初始化会污染业务仓库）。
 
    **按项目侧制品协议 `.iagent/rules/spec.md` 执行制品生成。** 该文件缺失时以本章内联要点为准并记 WARN，MUST NOT 阻断生成。
 

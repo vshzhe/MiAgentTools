@@ -62,10 +62,14 @@
   - [ ] 白名单如需新增 `Bash(iagent:*)` 条目走 `tool-whitelist.ts` 共享常量。
 - **影响面**：新模板片段 + 4 个 workflow 模板 + `generate:skills`。
 
-### 1.5 lifecycle 钩子（远期，可选） 【P3】
+### 1.5 lifecycle 钩子 【P3 —— 不实施（无需求）】
 
 - **OpenSpec 2.3 做法**：`openspec/config.yaml` 声明 `lifecycle:` 动作挂在 `change.create.before/completed`、`change.apply.*`、`change.archive.*`；**CLI 只解析不执行**（`lifecycle actions --json` 只读），钩子字段搭 `instructions *` 回执便车 —— 不加新命令。
-- **调整方案**：本项目已有回执台账（`receipt-store.ts`）与门账本，若需要"变更生命周期回调"（如归档后触发通知/度量），按同一模式：`.iagent/config.yaml` 声明 → `spec status/instructions --json` 回执携带 `lifecycle` 字段 → 技能侧执行。**当前无明确需求，先记录不实施。**
+- **本项目已具备的等价底座**：回执台账（`receipt-store.ts`）+ 门账本 + `evaluatePhaseTransition` 已覆盖「阶段推进的确定性判定」；
+  生命周期钩子的价值在于**外部系统回调**（通知 / 度量 / 第三方集成），属外部集成需求。
+- **结论**：**当前无明确需求，不实施**。若将来需要，按 OpenSpec 同一模式落地即可：
+  `.iagent/config.yaml` 声明 `lifecycle:` → `spec status/instructions --json` 回执携带 `lifecycle` 字段 →
+  技能侧执行（CLI 只解析、不执行；NOT 新增独立命令）。**该模式已记录，无需预置代码。**
 
 ---
 
@@ -91,14 +95,24 @@
   - [ ] `spec-propose` 模板 Step 4 开头插入检查：`missing[]` 非空先补齐再继续。
 - **影响面**：`instructions.ts`、`schema.ts`、`spec-propose.ts`。
 
-### 2.3 router 入口技能 + `references/` 按需加载 【P3，可选】
+### 2.3 router 入口技能 + `references/` 按需加载 【P3 —— 已评估，结论：不实施】
 
-- **现状**：23 个技能平铺，靠 description 触发词路由；主 SKILL.md 已有 ≤500 行渐进披露约束。
-- **OpenSpec 做法**（2.2/2.3）：`openspec` router 技能是**唯一入口**，自身零步骤，只含 12 行路由表 + `references/answers.md` 等按需加载；profile 决定"装哪些"。
-- **调整方案（取舍）**：本项目已有 `iagent-workflow` / `iagent-auto-workflow` 作为一站式入口，**不新增 router 技能**；仅借鉴其两点：
-  - [ ] 评估把"常见问答 / 状态查询手册"下沉为 workflow 技能的 `references/*.md`（现已有该机制，检查 workflow/auto-workflow 是否用满）；
-  - [ ] description 触发词已含中英双语，保持。
-- **影响面**：小；或不实施。
+- **现状实测（2026-12-06）**：23 个技能主文件全部在双预算内（≤500 行 / ≤20,000 字符），
+  最大为 `spec_apply` 19,394 字符、`debug` 19,393、`spec_propose` 19,337 —— **无一项超预算**。
+- **OpenSpec 做法**（2.2/2.3）：`openspec` router 技能是唯一入口，自身零步骤，只含路由表 +
+  `references/answers.md` 等按需加载；profile 决定"装哪些"。
+- **已评估但否决的改造**：把 11 个技能正文内联的「门白名单与 MUST NOT 确认清单」改为
+  `references/gate-whitelist.md` 按需加载。实测结果：
+  - 收益仅 **约 470 字符（2.4%）**（每个技能少 20 行，但需新增指针段与 references 文件，
+    生成产物含 48 个参考文件而非 37 个）；
+  - **违背既有安全契约**：`test/templates.test.ts`「编排技能门白名单」断言要求每个编排技能
+    **正文内联 5 类必留门文本**（门必须在上下文常驻，防止 agent 未读取 references 就漏门）；
+  - 故已回滚，保持门清单内联（单一源仍为 `prompt-gate.ts`，仅"渲染位置"在正文）。
+- **结论**：
+  - **不新增 router 技能** —— 本项目 `iagent-workflow` / `iagent-auto-workflow` 已是一站式入口；
+  - **不把门清单下沉** —— 安全门的常驻性优先于 0.5k 字符的体积；
+  - 其余段落（触发词中英双语、references 机制）现状已满足，无需改动。
+- **影响面**：无（仅文档结论）。
 
 ### 2.4 保留不动的流程资产（明确不对标）
 
@@ -166,14 +180,23 @@
 
 ## 4. 实施批次与版本信号
 
-| 批次 | 内容 | 版本等级 |
-|---|---|---|
-| **P0**（先做） | 3.4 文档/文案清理；1.2 `agent-contract.md` + 诊断信封归一 | patch（docs/fix）+ 若含诊断字段变更则 patch |
-| **P1** | 2.1 `spec sync` + `specs-apply.ts` 确定性合并；1.3 `nextSteps`/`actionContext`；1.1 依赖图派生面补齐 | **minor**（新增 CLI 命令 → `collectFileSignals` 信号） |
-| **P2** | 3.1 `doctor`；3.2 未知子命令；3.3 fence-aware；1.4 project-root guard；2.2 partial-artifact 检查 | minor（doctor 为新命令）/ patch |
-| **P3** | 1.5 lifecycle 钩子、2.3 router 取舍项、3.5 之外的远期项 | 视需求另立变更 |
+| 批次 | 内容 | 状态 | 版本等级 |
+|---|---|---|---|
+| **P0** | 3.4 文档/文案清理；1.2 `agent-contract.md` + 诊断信封归一 | ✅ 已完成（`0c8a3c8`，4.19.0） | patch |
+| **P1** | 2.1 `spec sync` + `specs-apply.ts` 确定性合并；1.3 `nextSteps`/`editBoundary`；1.1 依赖图派生面 | ✅ 已完成（`7e0a960`，4.20.0） | **minor** |
+| **P2** | 3.1 `doctor`；3.2 未知子命令；3.3 fence-aware；2.2 partial-artifact 检查 | ✅ 已完成（`cdda9a2`，4.21.0） | minor |
+| **P3** | 1.5 lifecycle 钩子；2.3 router / references 下沉；1.4 project-root guard | ✅ 已完成（1.5 与 2.3 判定不实施；1.4 已补护栏） | patch |
 
-每个批次走本项目自身流程：`iagent spec new` → 提案 → 就绪门 → 实现 → 验证 → 归档（P1/P2 建议各自独立变更，便于回滚与评审）。
+**P3 结论摘要**：
+- 1.5 lifecycle：无外部集成需求，**不实施**（落地模式已记录）。
+- 2.3 router + references 下沉：技能体积全部在预算内（实测无超标），门清单下沉实测仅省
+  约 470 字符且违背「门必须常驻正文」的既有安全契约 → **不实施**（已实验并回滚）。
+- 1.4 project-root guard：已在 `spec-propose` Step 2 补「仓库根护栏（强制）」——
+  创建前 MUST 确认当前目录是目标项目根，不确定时先询问，**MUST NOT 静默创建 `openspec/`**
+  （此前仅靠 `editBoundary.constraints` 的规划期写边界，缺"创建前"这道前置检查）。
+
+每个批次走本项目自身流程：`iagent spec new` → 提案 → 就绪门 → 实现 → 验证 → 归档
+（P1/P2 各为独立变更，便于回滚与评审）。
 
 ---
 

@@ -7,6 +7,22 @@
 
 ## [Unreleased]
 
+## [4.22.0] - 2026-12-06
+
+### Added
+
+- `spec-propose` Step 2 新增「仓库根护栏（强制）」：创建变更前 MUST 确认当前目录是目标项目根，
+  根不可确认时先询问用户，**MUST NOT 静默创建 `openspec/`**（防误初始化业务仓库；
+  此前仅有规划期写边界的 `editBoundary.constraints`，缺"创建前"前置检查）
+
+### Changed
+
+- `spec-propose` Step 0（探索文件关联）压缩为等价精简版（原 0.1–0.7 约 1.5k 字符 → 约 0.8k），
+  保持全部语义要点与既有编号契约（0.2–0.7 仍完整出现在指令版），为新增护栏腾出预算
+- `docs/openspec-2.3-optimization-plan.md`：P0/P1/P2 标记已完成（含提交号与版本），
+  P3 三项全部给出实测结论 —— 1.5 lifecycle / 2.3 router+references 下沉 **不实施**（附依据），
+  1.4 project-root guard 已补护栏
+
 ## [4.21.0] - 2026-12-06
 
 ### Added
@@ -2014,7 +2030,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.21.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.0...HEAD
+[4.22.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.21.0...v4.22.0
 [4.21.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.20.0...v4.21.0
 [4.20.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.19.0...v4.20.0
 [4.19.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.18.0...v4.19.0
