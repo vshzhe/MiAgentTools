@@ -7,6 +7,24 @@
 
 ## [Unreleased]
 
+## [4.21.0] - 2026-12-06
+
+### Added
+
+- `iagent doctor`（`src/core/doctor.ts` + `src/commands/doctor.ts`）：项目只读体检 ——
+  config / 变更制品 / 项目技能 / 孤立产物 / Git / 依赖六个检查面，每条发现带 snake_case `code`
+  与可粘贴 `fix`；**只报不修**（不修改任何文件），有 error 时 exit 1
+- `instructions <id> --json` 新增 `partialArtifact{expectedPattern,existing[],partial}`：
+  中断续写的部分完成检查（glob 制品已有部分输出时提示先补齐）
+- spec 未知 / 缺失子命令统一诊断：`unknown-subcommand` / `missing-subcommand` + 最近候选（编辑距离 ≤2）
+  + `iagent spec --help` 指引，`--json` 走诊断信封
+
+### Changed
+
+- `spec-propose` 起草步骤新增「中断续写检查（强制）」：`partialArtifact.partial=true` →
+  先补齐缺失 capability 的 delta spec 再继续
+- `docs/agent-contract.md` 与 `AGENTS.md` 同步 doctor / partialArtifact / 未知子命令契约
+
 ## [4.20.0] - 2026-12-06
 
 ### Added
@@ -1996,7 +2014,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.20.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.21.0...HEAD
+[4.21.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.20.0...v4.21.0
 [4.20.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.19.0...v4.20.0
 [4.19.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.18.0...v4.19.0
 [4.18.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.17.0...v4.18.0

@@ -51,7 +51,7 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 | `migrate --change <n> --from-json --json` | `{ changeName, changeDir, created, sourceFiles, deletedLegacy, warnings[] }` | 缺 `--from-json` / 目标已存在 → 非零（迁移失败自动回滚删除） |
 | `validate --change <n> [--partial\|--ready\|--conformance] --json` | `{ changeName, changeRoot, mode:'strict'\|'partial'\|'ready', artifactId, valid, diagnostics[], checks?[{id,label,status,skipReason?}], skipped?[], legacyWarnings?[] }` | `--ready` 与 `--partial` 同开 → `conflicting-validate-modes` 非零；`valid=false` → exit 1 |
 | `conformance --change <n> [--strict] --json` | `{ changeName, changeRoot, mode:'report'\|'strict', valid, matrix[], findings[], notices[], requirements, scenarios }` | `--strict` 且 invalid → exit 1 |
-| `instructions <id> --change <n> --json` | `ArtifactInstructions`：`{ changeName, artifactId, schemaName, changeDir, outputPath, resolvedOutputPath, description, instruction, template, dependencies[{id,done,optional,path,description}], unlocks[] }`；`specs` 附 `skipped/conflict/warning` | 未知 id → 抛错列出全部合法 id，非零 |
+| `instructions <id> --change <n> --json` | `ArtifactInstructions`：`{ changeName, artifactId, schemaName, changeDir, outputPath, resolvedOutputPath, description, instruction, template, dependencies[{id,done,optional,path,description}], unlocks[], partialArtifact{expectedPattern,existing[],partial} }`；`specs` 附 `skipped/conflict/warning` | 未知 id → 抛错列出全部合法 id，非零 |
 | `instructions apply --change <n> --json` | `ApplyInstructionsResult`：`{ changeName, changeRoot, contextFiles{proposal,specs,design,tasks}, progress{total,complete,remaining}, taskList[{text,checked,indent}], instruction{state:'blocked'\|'ready'\|'all_done',text,missingDeps?}, artifacts[], applyRequires[], isPlanningComplete, planningHome, artifactPaths }` | 变更不存在 → 抛错"变更不存在"，非零（stderr，不输出 JSON 主体） |
 | `archive <name> [--yes] --json` | 无 `--yes`（预览）：`{ changeName, changeRoot, targetPath, artifactsIncomplete[], tasksRemaining, warnings[], confirmed:false }` exit 1；有 `--yes`：`{ changeName, archivedPath, archived:true }` | 变更不存在 → 抛错，非零 |
 | `sync --change <n> [--dry-run] --json` | `{ changeName, dryRun, ok, totals{added,modified,removed,renamed}, changedFiles[], diagnostics[], results[{capability,targetPath,targetExists,status:'applied'\|'in-sync'\|'would-apply'\|'failed',counts,diagnostics[],unaccountedContent[],noRequirementBlocks}] }`（filePath / targetPath / changedFiles 均为**项目相对 posix**） | 变更不存在 → 信封 `missing-change` exit 1；任一 capability error → `ok=false`、**一个字节不写**、exit 1 |
@@ -71,10 +71,12 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 | `git branch --json` | `{ action:'created'\|'reused'\|'skipped'\|'deleted'\|'failed', branch, baseBranch?, reason? }` |
 | `git merge --json` | `{ ok, merged, conflicts[], detail? }` |
 
+| `doctor --json` | `{ projectRoot, findings[{area,severity,code,message,fix?,path?}], summary{error,warning,info,ok}, ok }`（**只报不修**：不改任何文件；`ok=false` 仅当有 error，exit 1） |
+
 ## 4. 协作流程：何时调哪条命令
 
 ```text
-写制品前    → instructions <artifact> --json      （拿 template + dependencies + unlocks）
+写制品前    → instructions <artifact> --json      （拿 template + dependencies + unlocks；partialArtifact.partial=true 先补齐）
 起草中每次  → validate --change <n> --partial     （逐制品结构校验，不因缺制品判失败）
 定稿终检    → validate --ready → validate（strict）→ conformance --strict
               （固定顺序 partial → ready → strict → handoff 包，MUST NOT 重排）

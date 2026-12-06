@@ -15,6 +15,7 @@
  *   iagent rules      枚举项目规则源（--json --type 供技能三层加载）
  *   iagent skills     枚举项目技能并校验完整性（--json --phase/--scope）
  *   iagent git        Git 能力（status / init / branch / merge）
+ *   iagent doctor     项目只读体检（配置 / 变更制品 / 技能 / 孤立产物 / Git / 依赖，只报不修）
  *   iagent spec       规格驱动工作流子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar）
  */
 
@@ -36,6 +37,7 @@ import { buildSpecCommand } from '../commands/spec.js';
 import { buildRulesCommand } from '../commands/rules.js';
 import { buildSkillsCommand } from '../commands/skills.js';
 import { buildGitCommand } from '../commands/git.js';
+import { buildDoctorCommand } from '../commands/doctor.js';
 import { ensureDependencies, renderDependencyReport } from '../core/dependencies.js';
 import { renderScanReport } from '../core/project-scan.js';
 import { AI_TOOLS, SKILL_TYPES } from '../core/config.js';
@@ -450,6 +452,7 @@ export function buildProgram(): Command {
     program.addCommand(buildRulesCommand());
     program.addCommand(buildGitCommand());
     program.addCommand(buildSkillsCommand());
+    program.addCommand(buildDoctorCommand());
 
     return program;
 }

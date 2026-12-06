@@ -1,0 +1,303 @@
+/**
+ * `iagent doctor` 只读体检内核（诊断与修复彻底分离）。
+ *
+ * 原则（对齐 OpenSpec 2.3.0 的 relationship-health）：
+ *   - **Nothing here clones, syncs, or repairs** —— 每条发现只报不修；
+ *   - 每条发现带 snake_case `code` 与一句话可粘贴 `fix`；
+ *   - `severity`：error（必须处理）/ warning（建议处理）/ info（信息）。
+ *
+ * 检查面：
+ *   config      .iagent/config.yaml 存在性与规则文件缺失
+ *   changes     openspec/changes 下变更的制品完整性（经 status 单一源）
+ *   skills      项目技能声明与实际文件（iagent projects skills 单一源）
+ *   orphans     已装但不在生效 workflow 集的产物（reconcile 单一源）
+ *   git         Git 可用性与仓库状态（git-capability 单一源，无则判但我）。
+ *   deps        外部 CLI 依赖（codegraph）
+ */
+
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { readProjectConfig, resolveActiveTools } from './project-config.js';
+import { getChangeStatus } from './spec/status.js';
+import { collectProjectSkills } from './project-skills.js';
+import { scanReconcileOrphans } from './reconcile.js';
+import { detectGit } from './git-capability.js';
+import { AI_TOOLS } from './config.js';
+
+/** 体检严重级别 */
+export type DoctorSeverity = 'error' | 'warning' | 'info';
+
+/** 单条体检发现 */
+export interface DoctorFinding {
+    /** 检查面：config / changes / skills / orphans / git / deps */
+    area: string;
+    severity: DoctorSeverity;
+    /** snake_case 诊断码 */
+    code: string;
+    message: string;
+    /** 一句话可粘贴修复命令（只报不修） */
+    fix?: string;
+    /** 相关路径（项目相对 posix） */
+    path?: string;
+}
+
+/** 体检报告 */
+export interface DoctorReport {
+    projectRoot: string;
+    findings: DoctorFinding[];
+    /** 按严重级别统计 */
+    summary: { error: number; warning: number; info: number; ok: number };
+    /** 无 error（warning 不阻断） */
+    ok: boolean;
+}
+
+/** 体检选项（测试注入外部探针） */
+export interface DoctorOptions {
+    /** Git 检测（默认走 git-capability 的真实 CLI 检测） */
+    detectGit?: () => { installed: boolean; version?: string };
+    /** 外部 CLI 可用性探针（默认不探测；提供 false 表示不可用） */
+    checkCli?: (command: string) => boolean;
+}
+
+function toPosix(target: string): string {
+    return target.replaceAll('\\', '/');
+}
+
+/** 相对项目根的 posix 路径（越界时保留原样） */
+function rel(projectRoot: string, target: string): string {
+    const relative = path.relative(projectRoot, target);
+    return toPosix(relative.startsWith('..') ? target : relative);
+}
+
+/** 列出活跃变更名（排除 archive/） */
+function listActiveChanges(projectRoot: string): string[] {
+    const changesDir = path.join(projectRoot, 'openspec', 'changes');
+    if (!fs.existsSync(changesDir)) return [];
+    return fs
+        .readdirSync(changesDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && entry.name !== 'archive' && !entry.name.startsWith('.'))
+        .map((entry) => entry.name)
+        .sort();
+}
+
+/**
+ * 执行只读体检。
+ *
+ * @param projectRoot - 项目根目录
+ * @param options - 注入探针（测试用）
+ */
+export function runDoctor(projectRoot: string, options: DoctorOptions = {}): DoctorReport {
+    const findings: DoctorFinding[] = [];
+    const add = (finding: DoctorFinding): void => {
+        findings.push(finding);
+    };
+
+    // —— config ——
+    const config = readProjectConfig(projectRoot);
+    if (config === null) {
+        add({
+            area: 'config',
+            severity: 'warning',
+            code: 'no-project-config',
+            message: '未找到 .iagent/config.yaml：技能将按默认规则集运行（规则三层加载的 always/phase 层退化为缺省）',
+            fix: 'iagent init',
+            path: '.iagent/config.yaml',
+        });
+    } else {
+        for (const missing of config.missingRuleFiles ?? []) {
+            add({
+                area: 'config',
+                severity: 'warning',
+                code: 'missing-rule-file',
+                message: `config.yaml 声明的规则文件不存在：${missing}（该类型规则层将为空）`,
+                fix: 'iagent init',
+                path: toPosix(missing),
+            });
+        }
+    }
+
+    // —— changes（制品完整性）——
+    const changesRoot = path.join(projectRoot, 'openspec', 'changes');
+    if (!fs.existsSync(changesRoot)) {
+        add({
+            area: 'changes',
+            severity: 'info',
+            code: 'no-openspec-root',
+            message: '未找到 openspec/changes：规格驱动工作流尚未初始化',
+            fix: 'iagent spec new <name>',
+            path: 'openspec/changes',
+        });
+    } else {
+        for (const changeName of listActiveChanges(projectRoot)) {
+            const warnings: string[] = [];
+            const status = getChangeStatus(projectRoot, changeName, warnings);
+            for (const artifact of status.artifacts) {
+                if (artifact.status === 'invalid') {
+                    add({
+                        area: 'changes',
+                        severity: 'error',
+                        code: 'invalid-artifact',
+                        message: `变更 ${changeName} 的制品 ${artifact.id} 结构非法（${(artifact.diagnostics ?? []).length} 条诊断）`,
+                        fix: `iagent spec validate --change ${changeName} --artifact ${artifact.id} --json`,
+                        path: rel(projectRoot, status.changeRoot),
+                    });
+                }
+            }
+            for (const warning of warnings) {
+                add({
+                    area: 'changes',
+                    severity: 'warning',
+                    code: 'artifact-warning',
+                    message: `变更 ${changeName}：${warning}`,
+                    fix: `iagent spec validate --change ${changeName} --json`,
+                    path: rel(projectRoot, status.changeRoot),
+                });
+            }
+        }
+    }
+
+    // —— skills（项目技能声明与实际文件）——
+    if (config?.skills !== undefined && config.skills.length > 0) {
+        const skills = collectProjectSkills(projectRoot);
+        for (const group of skills.groups) {
+            for (const entry of group.entries) {
+                if (!entry.exists) {
+                    add({
+                        area: 'skills',
+                        severity: 'warning',
+                        code: 'missing-project-skill',
+                        message: `config.yaml 声明的项目技能 ${entry.name} 文件缺失（该技能不会被加载）`,
+                        fix: 'iagent skills --json',
+                        path: entry.path === null ? undefined : toPosix(entry.path),
+                    });
+                    continue;
+                }
+                const issues: string[] = [];
+                for (const issue of entry.validation?.missingSections ?? []) {
+                    issues.push(`缺少章节 ${issue}`);
+                }
+                for (const issue of entry.validation?.emptySections ?? []) {
+                    issues.push(`空章节 ${issue}`);
+                }
+                for (const issue of entry.validation?.placeholders ?? []) {
+                    issues.push(`占位符 ${issue}`);
+                }
+                if (entry.validation?.nameMismatch === true) {
+                    issues.push('frontmatter name 与文件名主干不一致');
+                }
+                for (const issue of issues) {
+                    add({
+                        area: 'skills',
+                        severity: 'warning',
+                        code: 'skill-incomplete',
+                        message: `项目技能 ${entry.name} 不完整：${issue}`,
+                        fix: 'iagent skills --json',
+                        path: entry.path === null ? undefined : toPosix(entry.path),
+                    });
+                }
+            }
+        }
+    }
+
+    // —— orphans（已装但不在生效集）——
+    try {
+        const effective = resolveActiveTools(undefined, config?.tools, AI_TOOLS).map((tool) => tool.value);
+        const orphans = scanReconcileOrphans(projectRoot, effective);
+        const total = orphans.skills.length + orphans.commands.length + orphans.agents.length;
+        if (total > 0) {
+            const sample = [...orphans.skills, ...orphans.commands, ...orphans.agents].slice(0, 3).map(toPosix);
+            add({
+                area: 'orphans',
+                severity: 'info',
+                code: 'orphan-artifacts',
+                message: `发现 ${total} 个已安装但不在生效 workflow 集的产物（如 ${sample.join(', ')}）`,
+                fix: 'iagent update',
+            });
+        }
+    } catch {
+        // reconcile 是只读提示，失败不阻断体检
+    }
+
+    // —— git ——
+    const detect = options.detectGit ?? (() => detectGit());
+    let git: { installed: boolean; version?: string };
+    try {
+        git = detect();
+    } catch {
+        git = { installed: false };
+    }
+    if (!git.installed) {
+        add({
+            area: 'git',
+            severity: 'info',
+            code: 'git-not-installed',
+            message: '未检测到 Git CLI：分支隔离与归档自动提交将降级为 branchMode=none（实现与归档照常）',
+            fix: 'iagent git status --json',
+        });
+    } else if (!fs.existsSync(path.join(projectRoot, '.git'))) {
+        add({
+            area: 'git',
+            severity: 'warning',
+            code: 'not-a-git-repo',
+            message: '当前目录不是 Git 仓库：分支隔离不可用（branchMode=none）',
+            fix: 'iagent git init',
+        });
+    } else {
+        add({
+            area: 'git',
+            severity: 'info',
+            code: 'git-ready',
+            message: `Git 可用${git.version !== undefined ? `（${git.version}）` : ''}，仓库已初始化`,
+        });
+    }
+
+    // —— deps ——
+    const checkCli = options.checkCli;
+    if (checkCli !== undefined && !checkCli('codegraph')) {
+        add({
+            area: 'deps',
+            severity: 'warning',
+            code: 'codegraph-unavailable',
+            message: '未检测到 codegraph CLI/MCP：技能将回退到 Glob/Grep 检索（精度下降）',
+            fix: 'iagent init',
+        });
+    }
+
+    const summary = { error: 0, warning: 0, info: 0, ok: 0 };
+    for (const finding of findings) {
+        summary[finding.severity] += 1;
+    }
+    summary.ok = findings.length === 0 ? 1 : 0;
+
+    findings.sort((left, right) => {
+        const order: Record<DoctorSeverity, number> = { error: 0, warning: 1, info: 2 };
+        return order[left.severity] - order[right.severity] || left.area.localeCompare(right.area);
+    });
+
+    return {
+        projectRoot,
+        findings,
+        summary,
+        ok: summary.error === 0,
+    };
+}
+
+/** 渲染 doctor 文本报告 */
+export function renderDoctorText(report: DoctorReport): string {
+    if (report.findings.length === 0) {
+        return '✓ 体检通过：未发现问题。';
+    }
+    const marker: Record<DoctorSeverity, string> = { error: '✗', warning: '⚠', info: '·' };
+    const lines = report.findings.map((finding) => {
+        const location = finding.path !== undefined ? `（${finding.path}）` : '';
+        const fix = finding.fix !== undefined ? `\n    修复：${finding.fix}` : '';
+        return `${marker[finding.severity]} [${finding.area}/${finding.code}] ${finding.message}${location}${fix}`;
+    });
+    lines.push(
+        `\n合计：${report.summary.error} error / ${report.summary.warning} warning / ${report.summary.info} info`,
+    );
+    if (!report.ok) {
+        lines.push('体检未通过：存在 error。doctor 只报不修，请按上述修复提示处理。');
+    }
+    return lines.join('\n');
+}

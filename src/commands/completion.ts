@@ -101,6 +101,11 @@ const IAGENT_COMMANDS: {
         flags: ['--json', '--create', '--delete', '--base', '--into'],
         subcommands: ['status', 'init', 'branch', 'merge'],
     },
+    {
+        name: 'doctor',
+        description: '项目只读体检（配置 / 变更制品 / 技能 / 孤立产物 / Git / 依赖，只报不修）',
+        flags: ['--json'],
+    },
 ];
 
 /** 校验 shell 参数 */

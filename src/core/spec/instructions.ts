@@ -14,6 +14,7 @@ import {
     isValidArtifactId,
 } from './schema.js';
 import { detectCompleted, resolveWritablePath } from './status.js';
+import { findMarkdownFiles } from './parser/markdown-parser.js';
 import {
     DESIGN_TEMPLATE,
     PROPOSAL_TEMPLATE,
@@ -49,6 +50,15 @@ export interface ArtifactInstructions {
     dependencies: ArtifactDependency[];
     /** 依赖本 artifact 的后续 artifact id 列表 */
     unlocks: string[];
+    /** 部分完成检查（中断续写：glob 制品已有部分输出时提示补齐） */
+    partialArtifact?: {
+        /** 期望输出模式（声明路径，如 specs/**\/*.md） */
+        expectedPattern: string;
+        /** 已存在的输出文件（绝对路径） */
+        existing: string[];
+        /** glob 制品已有部分输出（重入时应先补齐） */
+        partial: boolean;
+    };
 }
 
 /** artifact id → 内置模板映射 */
@@ -115,6 +125,31 @@ export function getArtifactInstructions(
         template: TEMPLATES[artifactId] ?? '',
         dependencies,
         unlocks,
+        partialArtifact: inspectPartialArtifact(changeDir, artifact),
+    };
+}
+
+/**
+ * 部分完成制品检查（中断续写用）。
+ *
+ * `done` 判定只看"是否存在任一输出文件"；glob 制品（specs/**）被中断时可能只写了部分
+ * capability —— 这里给出「已存在的输出 + 期望目录」，供技能在重入时先补齐再继续。
+ * 非 glob 制品缺失时 `missing` 为空（正常待生成，不算部分完成）。
+ */
+function inspectPartialArtifact(
+    changeDir: string,
+    artifact: { id: string; outputPath: string },
+): { expectedPattern: string; existing: string[]; partial: boolean } {
+    const isGlob = artifact.outputPath.includes('*');
+    const resolved = resolveWritablePath(changeDir, artifact.outputPath);
+    const existing = isGlob
+        ? (fs.existsSync(resolved) ? findMarkdownFiles(resolved) : [])
+        : (fs.existsSync(resolved) ? [resolved] : []);
+    return {
+        expectedPattern: artifact.outputPath,
+        existing,
+        // 仅 glob 制品的"已存在部分输出"算部分完成信号（单文件制品存在即完整）
+        partial: isGlob && existing.length > 0,
     };
 }
 

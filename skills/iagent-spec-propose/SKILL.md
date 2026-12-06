@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:829e35dabac90e70855333a8b31946f080df9c4917b8f8c2d1888aa2f1757ca0"
+  generatedFingerprint: "sha256:400058a891fde17fa6676901cc9c0511ac4a8993cc1039ac494782274c2bda0a"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -197,6 +197,7 @@ metadata:
    b. **proposal 完成后，`specs` / `design` / `tasks` 可并行起草**：
       - proposal 的 Capabilities 清单稳定后，三者之间再无必需依赖（`tasks.requires = ["specs", "design?"]`，design 为可选），可由主 agent 在同一回合按能力并行**读取**、按依赖序**生成** delta spec（MUST NOT 派发子代理）
       - 每个制品都用 `iagent spec instructions <artifact-id> --change "<name>" --json` 取模板与 `resolvedOutputPath`（MUST NOT 每制品重复调用 `status --json`）
+      - **中断续写检查（强制）**：读取 `partialArtifact`：`partial=true` 表示该 glob 制品已有部分输出（如 `specs/` 下只写了部分 capability）—— MUST 先按 `existing` 清单补齐缺失 capability 的 delta spec，再继续其它制品；MUST NOT 假定「已有输出即完成」
       - **每次写入后**运行 `iagent spec validate --change "<name>" --partial`：`incomplete` 表示「还没写」，不是错误；已存在但 `invalid` 的制品 MUST 修复而非直接覆盖
       - 并行读取失败时：串行重试该制品的生成
 

@@ -139,6 +139,38 @@ const RENDER_TYPES: readonly RenderType[] = ['tasks'];
 /** sidecar init 合法类型清单 */
 const SIDECAR_INIT_TYPES: readonly string[] = ['change', 'tasks', 'all'];
 
+/** spec 全部已注册子命令（未知子命令诊断的候选源，与 CLI 注册一致） */
+const SPEC_SUBCOMMANDS = [
+    'new', 'status', 'fingerprint', 'migrate', 'validate',
+    'conformance', 'instructions', 'archive', 'sync', 'render', 'sidecar',
+] as const;
+
+/** 按编辑距离取最近子命令（≤2 视为拼写近似；无候选返回 undefined） */
+function suggestSubcommand(input: string): string | undefined {
+    const distance = (left: string, right: string): number => {
+        const rows = left.length + 1;
+        const cols = right.length + 1;
+        const table: number[][] = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
+        for (let i = 0; i < rows; i++) table[i][0] = i;
+        for (let j = 0; j < cols; j++) table[0][j] = j;
+        for (let i = 1; i < rows; i++) {
+            for (let j = 1; j < cols; j++) {
+                const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+                table[i][j] = Math.min(table[i - 1][j] + 1, table[i][j - 1] + 1, table[i - 1][j - 1] + cost);
+            }
+        }
+        return table[rows - 1][cols - 1];
+    };
+    let best: { name: string; score: number } | undefined;
+    for (const name of SPEC_SUBCOMMANDS) {
+        const score = distance(input.toLowerCase(), name);
+        if (score <= 2 && (best === undefined || score < best.score)) {
+            best = { name, score };
+        }
+    }
+    return best?.name;
+}
+
 /** 构造 spec 子命令组（挂到主 program 上） */
 export function buildSpecCommand(): Command {
     const spec = new Command('spec');
@@ -458,6 +490,48 @@ export function buildSpecCommand(): Command {
                 process.exitCode = 1;
             }
         });
+
+    // 组级兜底：未知 / 缺失子命令 → 统一诊断（带最近候选与 --help 指引），而非 Commander 裸报错。
+    // 注意：allowUnknownOption 会让 Commander 把未知子命令当作多余参数吞掉，因此两层都要接：
+    //   ① 'command:*' 事件接未知子命令；② 组自身 action 接「无子命令 / 被吞掉的未知子命令」。
+    const reportUnknownSubcommand = (candidate: string | undefined, rawArgs: readonly string[]): void => {
+        const json = rawArgs.includes('--json');
+        const suggestion = candidate === undefined ? undefined : suggestSubcommand(candidate);
+        const message = candidate === undefined
+            ? `缺少子命令；合法值：${SPEC_SUBCOMMANDS.join(' / ')}`
+            : `unknown command '${candidate}'：未知子命令${suggestion !== undefined ? `（是否想用 "${suggestion}"？）` : ''}；合法值：${SPEC_SUBCOMMANDS.join(' / ')}`;
+        if (json) {
+            console.log(renderDiagnosticEnvelope([
+                errorDiagnostic(
+                    candidate === undefined ? 'missing-subcommand' : 'unknown-subcommand',
+                    message,
+                    { fix: suggestion !== undefined ? `iagent spec ${suggestion} --help` : 'iagent spec --help' },
+                ),
+            ]));
+        } else {
+            console.error(message);
+            console.error('查看帮助：iagent spec --help');
+        }
+        process.exitCode = 1;
+    };
+
+    spec.allowUnknownOption(true).allowExcessArguments(true);
+    /** 取完整 argv：组级 rawArgs 为空时回退到父命令（Commander 内部字段，未在公开类型中声明） */
+    const rawArgsOf = (command: Command): readonly string[] => {
+        const own = (command as unknown as { rawArgs?: string[] }).rawArgs ?? [];
+        if (own.length > 0) return own;
+        const parent = (command as unknown as { parent?: { rawArgs?: string[] } }).parent;
+        return parent?.rawArgs ?? [];
+    };
+    spec.on('command:*', function (this: Command, operands: string[]) {
+        reportUnknownSubcommand(operands[0], rawArgsOf(this));
+    });
+    spec.action((_options: unknown, command: Command) => {
+        // allowUnknownOption 下 Commander 把未知子命令塞进 args（不触发 'command:*'）；
+        // args 里可能混入被吞掉的选项（如 --json），取首个非选项 token
+        const candidate = command.args.find((arg) => !arg.startsWith('-'));
+        reportUnknownSubcommand(candidate, rawArgsOf(command));
+    });
 
     return spec;
 }

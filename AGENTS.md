@@ -27,6 +27,7 @@ src/
 │   ├── rules.ts                      iagent rules（项目规则源枚举）
 │   ├── onboarding.ts                 init 后的引导提示
 │   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar / sync）
+│   ├── doctor.ts                     iagent doctor（只读体检：配置/制品/技能/孤立产物/Git/依赖）
 │   ├── config.ts                     iagent config（交互式 workflow 配置）
 │   └── version.ts                    iagent version（按实现影响面判定并递增版本）
 ├── core/
@@ -97,6 +98,7 @@ src/
 │   ├── dependencies.ts              依赖检测（codegraph / openspec）
 │   ├── child-process.ts             子进程执行（Windows shell 兼容 + Node DEP0190 规避）
 │   ├── project-scan.ts              项目预扫描（scan-baseline.json v2：无上限 + 忽略规则 + 软超时）
+│   ├── doctor.ts                    项目只读体检内核（config/changes/skills/orphans/git/deps，只报不修）
 │   ├── scan-ignore.ts               忽略规则解析（固定清单 + .gitignore/自定义 ignore，fail-open）
 │   ├── reconcile.ts                 孤立产物协调
 │   ├── version-bump.ts              版本递增判定（SemVer + 实现影响面信号，纯函数）
@@ -125,6 +127,8 @@ pnpm generate:skills    # 重新生成 skills/ 快照（改模板后必须运行
 node bin/iagent.js <cmd> # 直接运行 CLI
 node bin/iagent.js skills        # 枚举项目技能并校验完整性（--json 供程序处理）
 node bin/iagent.js rules         # 枚举项目规则源（config.yaml / rules/*.md / CLAUDE.md / AGENTS.md）
+node bin/iagent.js doctor        # 项目只读体检（只报不修；--json 供程序处理）
+node bin/iagent.js spec sync --change <name> --dry-run   # delta→主规格合并预检（会拒绝的 delta 此刻暴露）
 node bin/iagent.js version       # 查看版本判定（只读）
 node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELOG / README
 ```
