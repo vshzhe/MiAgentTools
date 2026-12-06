@@ -7,6 +7,30 @@
 
 ## [Unreleased]
 
+## [4.20.0] - 2026-12-06
+
+### Added
+
+- `src/core/spec/specs-apply.ts`：delta spec → 主规格**确定性合并内核**（对齐 OpenSpec 2.3.0 `specs-apply.ts` 语义）——
+  主匹配精确（大小写敏感）、fold 仅用于 near-miss、MODIFIED 不新建块、场景多重集防漂移、
+  early-sync 幂等（ADDED 同内容 / REMOVED 源缺失 / RENAMED 源缺目标在 / MODIFIED 内容相等 → no-op）、
+  保序重组（RENAMED 原地改键、ADDED 追加尾部）、全量构建 → 校验 → 指纹复核 → 才写
+- `iagent spec sync --change <name> [--dry-run] [--json]`：CLI 入口；任一 capability 有 error 则
+  `ok=false` + 一个字节不写 + exit 1；`--json` 路径字段归一为项目相对 posix
+- `status --json` 新增 `nextSteps[{command,sentence}]`（同一函数构造，双表面永不指认不同步骤）与
+  `editBoundary{allowedEditRoots,constraints}`（可编辑边界契约）
+- `test/specs-apply.test.ts`（27 用例）+ `test/spec-sync-cli.test.ts`（5 用例 e2e）
+
+### Changed
+
+- `spec-archive` Step 4 改为「确定性内核优先」：先 `sync --dry-run` 预检 → 按诊断 `code` 修正 delta →
+  `sync` 执行；**MODIFIED 目标缺失 MUST NOT 静默按 ADDED 追加**（改为内核报 `modified-not-found`），
+  撤销原「按 ADDED 追加并告警」语义（与 OpenSpec 2.3.0 对齐）
+- `spec-bulk-archive` 同步采用同一内核（逐变更 dry-run 预检 + 执行）
+- `status` 的 `nextSteps`/`editBoundary` 与 `agent-contract.md` §3.1/§4 契约同步；新增 §5.1 sync 诊断码目录
+- `AGENTS.md` 新增守则 10.7（主规格合并确定性内核：MUST 经 sync，MUST NOT 手工改写 `openspec/specs/`）
+- 补全表 `IAGENT_COMMANDS` 增加 `spec sync` 子命令与 `--change/--dry-run/--json` 标志
+
 ## [4.19.0] - 2026-12-06
 
 ### Added
@@ -1972,7 +1996,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.19.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.20.0...HEAD
+[4.20.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.19.0...v4.20.0
 [4.19.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.18.0...v4.19.0
 [4.18.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.17.0...v4.18.0
 [4.17.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.16.0...v4.17.0

@@ -75,10 +75,11 @@ const IAGENT_COMMANDS: {
     },
     {
         name: 'spec',
-        description: '规格驱动工作流（new/status/migrate/validate/conformance/instructions/archive/render/sidecar/fingerprint）',
+        description: '规格驱动工作流（new/status/migrate/validate/conformance/instructions/archive/render/sidecar/fingerprint/sync）',
         flags: [],
-        subcommands: ['new', 'status', 'migrate', 'validate', 'conformance', 'instructions', 'archive', 'render', 'sidecar', 'fingerprint'],
+        subcommands: ['new', 'status', 'migrate', 'validate', 'conformance', 'instructions', 'archive', 'render', 'sidecar', 'fingerprint', 'sync'],
         subcommandFlags: {
+            sync: ['--change', '--dry-run', '--json'],
             fingerprint: ['--change', '--json'],
             conformance: ['--change', '--strict', '--rules-read', '--rules-skip', '--json'],
             validate: ['--change', '--partial', '--artifact', '--conformance', '--ready', '--json'],

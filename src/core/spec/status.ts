@@ -49,6 +49,22 @@ export interface TaskProgress {
     remaining: number;
 }
 
+/** 下一动作（`command` 与 `sentence` 同一函数构造，双表面永不指认不同步骤；见 docs/agent-contract.md） */
+export interface NextStep {
+    /** 可直接执行的 CLI 命令 */
+    command: string;
+    /** 面向 agent/用户的动作描述 */
+    sentence: string;
+}
+
+/** 可编辑边界契约（规划期允许写入的根 + 硬约束，供 handoff 包与回执引用） */
+export interface EditBoundary {
+    /** 允许写入的根（项目相对 posix 路径） */
+    allowedEditRoots: string[];
+    /** 硬约束（每条一句，MUST 语义） */
+    constraints: string[];
+}
+
 export interface ChangeStatusResult {
     changeName: string;
     changeRoot: string;
@@ -61,6 +77,10 @@ export interface ChangeStatusResult {
     planningHome: string;
     /** artifact id → 路径字段（消费方 MUST NOT 自行拼接路径） */
     artifactPaths: ArtifactPathMap;
+    /** 下一步动作（按依赖序由制品状态单点派生；见 buildNextSteps） */
+    nextSteps: NextStep[];
+    /** 可编辑边界契约 */
+    editBoundary: EditBoundary;
     warnings: string[];
 }
 
@@ -153,6 +173,75 @@ export function parseTaskProgress(changeRoot: string): TaskProgress | null {
     return { total, complete, remaining: total - complete };
 }
 
+/**
+ * 由制品状态单点派生「下一步动作」（command 与 sentence 同源构造）。
+ *
+ * - 规划未完成：按声明序取首个未完成的必需制品 → 起草 / 修诊断 / 等前置，附起草期校验循环；
+ * - 规划完成：固定推进链 就绪门 → conformance → apply 准入 → 归档前 sync 预检。
+ */
+export function buildNextSteps(
+    changeName: string,
+    artifacts: readonly ArtifactStatus[],
+    isPlanningComplete: boolean,
+): NextStep[] {
+    if (!isPlanningComplete) {
+        const next = artifacts.find((artifact) => artifact.status !== 'done' && artifact.status !== 'optional');
+        if (next === undefined) return [];
+        const steps: NextStep[] = [];
+        if (next.status === 'invalid') {
+            steps.push({
+                command: `iagent spec validate --change ${changeName} --artifact ${next.id} --json`,
+                sentence: `制品 ${next.id} 结构诊断为 invalid：按 diagnostics 的 filePath:line 就地修复`,
+            });
+        } else if (next.status === 'ready') {
+            steps.push({
+                command: `iagent spec instructions ${next.id} --change ${changeName} --json`,
+                sentence: `起草下一个制品 ${next.id}（取模板与依赖清单）`,
+            });
+        } else {
+            steps.push({
+                command: `iagent spec status --change ${changeName} --json`,
+                sentence: `制品 ${next.id} 被 ${(next.missingDeps ?? []).join(' / ')} 阻塞：先完成前置制品`,
+            });
+        }
+        steps.push({
+            command: `iagent spec validate --change ${changeName} --partial --json`,
+            sentence: '每次写入后跑起草期校验循环（缺制品不判失败）',
+        });
+        return steps;
+    }
+    return [
+        {
+            command: `iagent spec validate --change ${changeName} --ready --json`,
+            sentence: '过就绪门（结构 / 覆盖 / 锚点 / 能力对齐 / 需求发散五判定）',
+        },
+        {
+            command: `iagent spec conformance --change ${changeName} --strict --json`,
+            sentence: '三层一致性严格校验（规划 / 实现 / 测试）',
+        },
+        {
+            command: `iagent spec instructions apply --change ${changeName} --json`,
+            sentence: '复核实现准入（state=ready 且 isPlanningComplete 才推进）',
+        },
+        {
+            command: `iagent spec sync --change ${changeName} --dry-run --json`,
+            sentence: '归档前预检 delta → 主规格合并（确定性内核，幂等可重放）',
+        },
+    ];
+}
+
+/** 规划期可编辑边界契约（allowedEditRoots + 硬约束） */
+export function buildEditBoundary(changeName: string): EditBoundary {
+    return {
+        allowedEditRoots: [`openspec/changes/${changeName}`],
+        constraints: [
+            '规划阶段只允许写变更目录 openspec/changes/<name>/，MUST NOT 修改实现代码',
+            'MUST NOT 直接编辑 openspec/specs/ 主规格；delta → 主规格同步走 iagent spec sync',
+            'MUST NOT 自动 git commit（归档窄通道除外）',
+        ],
+    };
+}
+
 export function getChangeStatus(projectRoot: string, changeName: string, warnings: string[] = []): ChangeStatusResult {
     const changeRoot = path.join(projectRoot, 'openspec', 'changes', changeName);
     const completed = detectCompleted(changeRoot);
@@ -218,6 +307,7 @@ export function getChangeStatus(projectRoot: string, changeName: string, warning
         }
     }
 
+    const isPlanningComplete = requiredClosure(SPEC_DRIVEN_SCHEMA.apply.requires).every((id) => completed.has(id));
     return {
         changeName,
         changeRoot,
@@ -225,9 +315,11 @@ export function getChangeStatus(projectRoot: string, changeName: string, warning
         artifacts,
         applyRequires: SPEC_DRIVEN_SCHEMA.apply.requires,
         progress: parseTaskProgress(changeRoot),
-        isPlanningComplete: requiredClosure(SPEC_DRIVEN_SCHEMA.apply.requires).every((id) => completed.has(id)),
+        isPlanningComplete,
         planningHome: path.join(projectRoot, 'openspec'),
         artifactPaths: getArtifactPaths(changeRoot),
+        nextSteps: buildNextSteps(changeName, artifacts, isPlanningComplete),
+        editBoundary: buildEditBoundary(changeName),
         warnings,
     };
 }

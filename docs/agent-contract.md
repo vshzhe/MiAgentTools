@@ -45,7 +45,7 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 | 命令 | 成功形状 | 失败 |
 |---|---|---|
 | `new <name> --json` | `{ changeName, changeDir, metadataPath }` | 非法名 / 已存在 → 非零 + stderr 文本 |
-| `status --change <n> --json` | `ChangeStatusResult`：`{ changeName, changeRoot, artifacts[{id,status,path,...}], applyRequires[], isPlanningComplete, planningHome, artifactPaths, warnings[] }`（`status ∈ done\|ready\|blocked\|invalid\|optional\|skipped\|conflict`） | 变更不存在 → 信封 `missing-change`（`fix: iagent spec new <n>`），exit 1 |
+| `status --change <n> --json` | `ChangeStatusResult`：`{ changeName, changeRoot, artifacts[{id,status,path,...}], applyRequires[], isPlanningComplete, planningHome, artifactPaths, nextSteps[{command,sentence}], editBoundary{allowedEditRoots,constraints}, warnings[] }`（`status ∈ done\|ready\|blocked\|invalid\|optional\|skipped\|conflict`） | 变更不存在 → 信封 `missing-change`（`fix: iagent spec new <n>`），exit 1 |
 | `status --all --json` / 无参 | `{ changes: ChangeStatusResult[], root, warnings[] }`；无活跃变更 → `{ changes: [], root }` exit 0 | — |
 | `fingerprint --change <n> --json` | `{ changeName, changeRoot, fingerprint, artifacts[{path,size,sha256}] }` | 变更不存在 → 非零 |
 | `migrate --change <n> --from-json --json` | `{ changeName, changeDir, created, sourceFiles, deletedLegacy, warnings[] }` | 缺 `--from-json` / 目标已存在 → 非零（迁移失败自动回滚删除） |
@@ -54,6 +54,7 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 | `instructions <id> --change <n> --json` | `ArtifactInstructions`：`{ changeName, artifactId, schemaName, changeDir, outputPath, resolvedOutputPath, description, instruction, template, dependencies[{id,done,optional,path,description}], unlocks[] }`；`specs` 附 `skipped/conflict/warning` | 未知 id → 抛错列出全部合法 id，非零 |
 | `instructions apply --change <n> --json` | `ApplyInstructionsResult`：`{ changeName, changeRoot, contextFiles{proposal,specs,design,tasks}, progress{total,complete,remaining}, taskList[{text,checked,indent}], instruction{state:'blocked'\|'ready'\|'all_done',text,missingDeps?}, artifacts[], applyRequires[], isPlanningComplete, planningHome, artifactPaths }` | 变更不存在 → 抛错"变更不存在"，非零（stderr，不输出 JSON 主体） |
 | `archive <name> [--yes] --json` | 无 `--yes`（预览）：`{ changeName, changeRoot, targetPath, artifactsIncomplete[], tasksRemaining, warnings[], confirmed:false }` exit 1；有 `--yes`：`{ changeName, archivedPath, archived:true }` | 变更不存在 → 抛错，非零 |
+| `sync --change <n> [--dry-run] --json` | `{ changeName, dryRun, ok, totals{added,modified,removed,renamed}, changedFiles[], diagnostics[], results[{capability,targetPath,targetExists,status:'applied'\|'in-sync'\|'would-apply'\|'failed',counts,diagnostics[],unaccountedContent[],noRequirementBlocks}] }`（filePath / targetPath / changedFiles 均为**项目相对 posix**） | 变更不存在 → 信封 `missing-change` exit 1；任一 capability error → `ok=false`、**一个字节不写**、exit 1 |
 | `render <type> --change <n>` | 兼容提示（无 JSON 输出；tasks.md 已是唯一真源，不写文件） | 非法 type → 非零 |
 | `sidecar init --change <n> [--type] --json` | `{ changeName, changeDir, created[] }` | 非法 type → 信封 `invalid-sidecar-type` exit 1；创建失败 → 信封 `sidecar-init-failed` exit 1 |
 
@@ -79,8 +80,10 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
               （固定顺序 partial → ready → strict → handoff 包，MUST NOT 重排）
 进入实现前  → instructions apply --json           （state=ready 且 isPlanningComplete=true 才推进）
 实现完成    → conformance --json                  （报告落盘 pipeline 工作区）
-归档前      → archive <name> --json（先预览）→ 归档技能执行 delta→主规格合并 → archive --yes
-状态问询    → status --change <n> --json          （artifacts 拓扑序；首个 ready 即下一个制品）
+归档前      → sync --change <n> --dry-run --json  （确定性预检：会拒绝的 delta 此刻暴露）
+            → sync --change <n> --json            （执行 delta→主规格合并，幂等可重放）
+            → archive <name> --json（预览）→ archive --yes
+状态问询    → status --change <n> --json          （first ready = 下一个制品；含 nextSteps / editBoundary）
 ```
 
 - **规划边界**：propose / validate / instructions 为只读或规划写入；**MUST NOT** 由此触发代码写操作。
@@ -98,6 +101,34 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 | `requirement-without-task` / `untested-scenario` / `missing-implementation-evidence` / `rules-not-read` | finding | conformance `findings[]` | 补任务 / 补测试 / 读规则 |
 | `divergence-incomplete` | error（新变更） | validate --ready 第 5 判定 | 补 `## 需求发散` 五维段 |
 | `capability-without-spec` / `spec-without-capability` | error | validate --ready 第 4 判定 | proposal 与 `specs/<capability>/` 双向对齐 |
+
+### 5.1 `spec sync` 诊断码（确定性合并内核，单一源 `src/core/spec/specs-apply.ts`）
+
+| code | 级别 | 含义 |
+|---|---|---|
+| `no-delta-specs` | error | 变更下无 `specs/<capability>/spec.md` |
+| `no-operations` | error | delta 未解析出任何四类操作 |
+| `unpaired-rename` | error | RENAMED 的 FROM/TO 未配对（不猜配对） |
+| `orphan-in-delta-like-section` | error | requirement 块位于非四段的 `* Requirements` 段下 |
+| `orphan-outside-delta` | warning | requirement 块位于 delta 段外，未被应用 |
+| `frontmatter-ignored` / `unapplied-content` | warning | frontmatter / 段前散文不带入主规格 |
+| `dup-added` / `dup-modified` / `dup-removed` / `dup-rename-from` / `dup-rename-to` | error | 段内重名 |
+| `conflict-cross-section` / `conflict-renamed-removed` / `conflict-added-rename-to` / `modified-references-from` | error | 跨段冲突 |
+| `target-missing-modified-renamed` | error | 新规格只允许 ADDED |
+| `removed-on-new-spec` | warning | 新规格的 REMOVED 被忽略 |
+| `target-structurally-invalid` | error | 主规格混入 delta 头 / requirement 头在 `## Requirements` 外 / 段内重名 |
+| `rename-source-missing` / `rename-source-near-miss` / `rename-target-exists` / `rename-target-near-miss` | error | 改名源/目标问题（near-miss = 仅大小写或空白不同） |
+| `removed-missing-near-miss` | error | REMOVED 名拼写不精确（near-miss） |
+| `removed-already-synced` | warning | REMOVED 源已不存在，视为已删除（early-sync） |
+| `modified-not-found` / `modified-header-mismatch` | error | MODIFIED 必须命中已有块，且不新建 |
+| `modified-scenario-drift` | error | MODIFIED 丢了主规格已有场景（多重集比较） |
+| `added-conflict` / `added-near-miss` | error | ADDED 同名不同内容 / 仅大小写空白不同 |
+| `no-requirement-blocks` | info | 合并后无 requirement 块（退休候选信号） |
+| `target-changed` | error | 同步期间主规格被外部修改 → 中止（不写盘） |
+| `purpose-conflict` / `purpose-too-brief` | warning | 携带 Purpose 与主规格冲突 / 少于 50 字符 |
+
+**early-sync 幂等**：ADDED 同内容 / REMOVED 源不存在 / RENAMED 源缺失目标在 / MODIFIED 内容相等 → no-op 不计数；`totals` 全 0 即 `in-sync`，不写文件。
+
 
 > 新增诊断码必须：① snake_case；② 在本表登记；③ `--json` 输出走 §2 `SpecDiagnostic`。
 

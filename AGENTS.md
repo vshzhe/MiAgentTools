@@ -26,7 +26,7 @@ src/
 │   ├── git.ts                        iagent git（status / init / branch / merge）
 │   ├── rules.ts                      iagent rules（项目规则源枚举）
 │   ├── onboarding.ts                 init 后的引导提示
-│   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar）
+│   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar / sync）
 │   ├── config.ts                     iagent config（交互式 workflow 配置）
 │   └── version.ts                    iagent version（按实现影响面判定并递增版本）
 ├── core/
@@ -90,6 +90,7 @@ src/
 │   │   ├── fingerprint.ts          变更制品内容指纹（sourceFingerprint）
 │   │   ├── legacy-artifacts.ts     历史 JSON 只读兼容边界
 │   │   ├── sidecar-schema.ts       历史 JSON schema（@deprecated，仅兼容读取）
+│   │   ├── specs-apply.ts          delta → 主规格确定性合并内核（spec sync 单一实现）
 │   │   ├── sidecar-writer.ts       历史 JSON 读写 / tasks.md 渲染（@deprecated，仅兼容）
 │   │   └── templates/index.ts      规格模板
 │   ├── profiles.ts                  框架档案
@@ -220,6 +221,13 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
     `src/core/templates/divergence.ts`），proposal 产出 `### 需求发散承接` 表；就绪门第 5 判定
     `divergence`（`divergence-check.ts`，纯函数、无 AI 语义）校验段与五维非空。MUST NOT 改变
     D1-D10 维度编号、90% 阈值或总分公式；`skip_specs` / `legacyJson` 不豁免本判定。
+10.7 **主规格合并确定性内核**：delta → 主规格合并 MUST 经 `iagent spec sync`
+    （`src/core/spec/specs-apply.ts` 单一实现），MUST NOT 由技能手工改写 `openspec/specs/`：
+    - 归档前先 `sync --dry-run` 预检（会拒绝的 delta 此刻暴露），归档技能只处理确定性内核报出的冲突；
+    - **主匹配永远精确**（大小写敏感）；fold（lower + 空白折叠）只用于 near-miss 检测；
+    - **MODIFIED 不新建块**、**场景比较是多重集**（防静默丢场景）、**ADDED 同内容为 early-sync no-op**；
+    - **全量构建 → 校验 → 指纹复核 → 才写**；任一 capability 有 error 则一个字节不写（exit 1）；
+    - 合并门仍归 `destructive-change`（rule 10.5 ② 不变），sync 本身不弹门、不提交。
 11. **版本号更新**：完成功能变更时同步更新版本号与变更日志，二者**随本次功能提交一并提交**
    （不再单独提交 `chore: 版本号`）。以 `package.json` 当前 `version` 为基线，用
    `node bin/iagent.js version` 只读判定、`node bin/iagent.js version bump` 写回；

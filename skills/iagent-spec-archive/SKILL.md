@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:3d6206142e585302f9be7913e192580ce045e82b8fa5b09899f34854c8aa6524"
+  generatedFingerprint: "sha256:6469c8575adb05738b24fe0d97ab8e3880ed876aded40688e3f0dc64d35f6beb"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -81,32 +81,32 @@ metadata:
 
    **若不存在任务文件：** 继续，不做任务相关告警。
 
-4. **评估 delta spec 同步状态并执行 AI 合并**
+4. **delta → 主规格同步（确定性内核优先）**
 
-   **Markdown 源**：读取 `<changeRoot>/specs/<capability>/spec.md` 下的每个 delta spec 并直接应用其操作。按章节标题 `## ADDED Requirements` / `## MODIFIED Requirements` / `## REMOVED Requirements` / `## RENAMED Requirements` 对操作分类；REMOVED 携带 Reason/Migration，RENAMED 携带 FROM/TO。不得读取 JSON 镜像。
+   **Markdown 源**：`<changeRoot>/specs/<capability>/spec.md` 下的每个 delta spec 是唯一真源，不得读取 JSON 镜像。
 
-   **历史 JSON 降级（WARN）**：若 delta spec Markdown 缺失、只存在历史 `change.json`，记录 WARN（"delta spec Markdown 缺失 —— 降级到历史 JSON 的 specs 段"）并只读其 `specs` 段。主 Markdown 路径把每个 delta spec（`specs/<capability>/spec.md`）与主规格 `openspec/specs/<capability>/spec.md` 比对，并按类型分类操作：
-     - **ADDED**：delta 中新增、主规格中不存在的需求/Scenario
-     - **MODIFIED**：delta 中文本/细节已变更的需求或 Scenario
-     - **REMOVED**：delta 中已删除的需求/Scenario
-     - **RENAMED**：delta 中已改名的需求标识
+   **Step 4.1 预检（MUST 先做）**
+   ```bash
+   iagent spec sync --change "<name>" --dry-run --json
+   ```
+   - `ok=true` → 进入 4.2
+   - `ok=false` → **按 `results[].diagnostics` 的 `code` 逐条修正 delta spec 后重跑（≤3 次）**，MUST NOT 手工改 `openspec/specs/` 绕过内核：
+     - `modified-not-found` → 目标名写错或主规格确实没有该块；**MUST NOT 静默按 ADDED 追加** —— 要么修正为精确名，要么把该需求改到 `## ADDED Requirements`
+     - `modified-scenario-drift` → MODIFIED 块丢了主规格已有场景（多重集比较），补齐场景后重跑
+     - `added-near-miss` / `removed-missing-near-miss` / `rename-*-near-miss` → 仅大小写/空白不同，精确对齐头
+     - `conflict-*` / `dup-*` / `unpaired-rename` → delta 自身冲突，按提示重写
+   - 超限 → 走三出口（手动编辑 / 返回探索 / 查看差异），MUST NOT 跳过同步直接归档
 
-   **若两个来源都没有 delta spec**：不做同步继续。
+   **Step 4.2 执行合并**
+   ```bash
+   iagent spec sync --change "<name>" --json
+   ```
+   - 内核语义（单一源 `src/core/spec/specs-apply.ts`）：主匹配精确（大小写敏感）、MODIFIED 不新建块、场景多重集防漂移、early-sync 幂等；**全量构建 → 校验 → 指纹复核 → 才写**，任一 capability 失败则一个字节不写且 exit 1
+   - `totals` 全 0（`in-sync`）→ 跳过写作，记日志「主规格已是最新」
+   - 成功 → 记日志「delta specs 已合并 —— +A ~M -R →N」（取自 `totals`）
+   - 写盘成功后再走 4.3 归档；**合并门仍归 `destructive-change`**（见归档合并协议），sync 自身不弹门、不提交
 
-   **若存在 delta spec：**
-   - 展示将要应用的合并摘要（ADDED/MODIFIED/REMOVED/RENAMED 各自计数）
-   - 直接执行 AI 合并 —— 不提示同步选项（"Sync now" 即默认行为）
-   - **内联 AI 合并流程**（不单独调用技能）：对每个 capability，把操作直接应用到主规格 `openspec/specs/<capability>/spec.md`：
-     - ADDED → 在主规格的正确章节追加新需求（描述 + Scenario）
-     - MODIFIED → 在主规格中就地替换对应的需求/Scenario；**目标需求标识在主 spec 中缺失**时按 ADDED 追加该需求（描述 + Scenario），并在归档摘要中列出「MODIFIED 目标缺失（已追加）」告警后继续归档 —— MUST NOT 中止归档、MUST NOT 丢弃该需求
-     - REMOVED → 从主规格中删除对应需求（`reason` / `migration` 值可在归档摘要中引用）
-     - RENAMED → 更新主规格中的需求标识及所有交叉引用
-   - 冲突解决与章节放置遵循 v1.1.20 specs-apply 合并语义
-   - 记录日志："delta specs 已合并 —— 应用 <N> 个操作（A 新增 / M 修改 / R 删除 / N 重命名）"（附加 `[source: delta spec Markdown]` 或 `[source: legacy JSON fallback]` 以便追溯）
-
-   **若已同步**：跳过同步并继续归档。
-
-   **若同步失败**：记录告警并继续归档（非阻塞）。
+   **Step 4.3 收尾**：失败时 MUST NOT 回滚归档动作，仅记录 WARN 并继续归档（归档与合并解耦）。
 
 4.5 **归档前 CONTEXT.md 同步（强制检查点）**
 

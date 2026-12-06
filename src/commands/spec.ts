@@ -10,6 +10,7 @@
  *   iagent spec conformance --change <name> [--strict] [--json]  三层一致性矩阵（规划/实现/测试）
  *   iagent spec instructions <artifact-id> --change <name> [--json]  模板分发（artifact-id=apply 返回 apply 阶段上下文）
  *   iagent spec archive <name> [--yes] [--json]       归档移动（spec 合并由 spec-archive 技能执行）
+ *   iagent spec sync --change <name> [--dry-run] [--json]  delta → 主规格确定性合并（幂等，失败不写盘）
  *   iagent spec render <type> --change <name>         兼容提示（tasks.md 已是真源，不再写入）
  *   iagent spec sidecar init --change <name> [--type] [--json]  历史 JSON 骨架创建（@deprecated 兼容层）
  *
@@ -58,6 +59,7 @@ import {
 } from '../core/spec/validation/conformance.js';
 import { migrateChangeFromJson } from '../core/spec/migration.js';
 import { errorDiagnostic, renderDiagnosticEnvelope } from '../core/spec/diagnostics.js';
+import { runSpecSync, type SyncResult, type SyncDiagnostic } from '../core/spec/specs-apply.js';
 import { collectRuleSources } from './rules.js';
 import { computeChangeFingerprint, resolveChangeRoot } from '../core/spec/fingerprint.js';
 import type { ParsedChange } from '../core/spec/model/artifact-model.js';
@@ -340,6 +342,38 @@ export function buildSpecCommand(): Command {
             console.log(`  位置：${path.relative(process.cwd(), result.archivedPath)}`);
         });
 
+    spec.command('sync')
+        .description('delta spec → 主规格确定性合并（归档前用 --dry-run 预检；幂等可重放）')
+        .requiredOption('--change <name>', '变更名称')
+        .option('--dry-run', '只预检不写盘（状态 would-apply / failed）')
+        .option('--json', '以 JSON 输出结果（错误走 status 诊断信封）')
+        .action((options: { change: string; dryRun?: boolean; json?: boolean }) => {
+            const projectRoot = process.cwd();
+            const changeDir = path.join(projectRoot, 'openspec', 'changes', options.change);
+            if (!fs.existsSync(changeDir)) {
+                const message = `变更不存在：${options.change}（期望目录 ${changeDir}）`;
+                if (options.json) {
+                    console.log(renderDiagnosticEnvelope([
+                        errorDiagnostic('missing-change', message, { fix: `iagent spec new ${options.change}` }),
+                    ]));
+                } else {
+                    console.error(message);
+                }
+                process.exitCode = 1;
+                return;
+            }
+
+            const result = runSpecSync(projectRoot, options.change, { dryRun: options.dryRun === true });
+            if (options.json) {
+                console.log(JSON.stringify(renderSyncJson(result, projectRoot), null, 2));
+            } else {
+                for (const line of renderSyncText(result, projectRoot)) {
+                    console.log(line);
+                }
+            }
+            if (!result.ok) process.exitCode = 1;
+        });
+
     spec.command('render <type>')
         .description('兼容提示：tasks.md 已是任务真源，render 不再生成或覆盖 tasks.md')
         .requiredOption('--change <name>', '变更名称')
@@ -431,6 +465,66 @@ export function buildSpecCommand(): Command {
 /** 校验渲染类型合法性（类型守卫，供 render 命令收窄 type） */
 function isRenderType(value: string): value is RenderType {
     return (RENDER_TYPES as readonly string[]).includes(value);
+}
+
+/** 路径转项目相对 posix（契约：诊断 filePath 为相对项目根、正斜杠；越界时保留绝对 posix） */
+function toRelativePosix(projectRoot: string, target: string): string {
+    const relative = path.relative(projectRoot, target);
+    return (relative.startsWith('..') ? target : relative).replaceAll('\\', '/');
+}
+
+/** sync 的 `--json` 输出（路径与诊断 filePath 归一为项目相对 posix，形状见 docs/agent-contract.md） */
+function renderSyncJson(result: SyncResult, projectRoot: string): SyncResult {
+    const mapDiagnostic = (diagnostic: SyncDiagnostic): SyncDiagnostic => ({
+        ...diagnostic,
+        filePath: toRelativePosix(projectRoot, diagnostic.filePath),
+    });
+    return {
+        ...result,
+        changedFiles: result.changedFiles.map((file) => toRelativePosix(projectRoot, file)),
+        diagnostics: result.diagnostics.map(mapDiagnostic),
+        results: result.results.map((entry) => ({
+            ...entry,
+            targetPath: toRelativePosix(projectRoot, entry.targetPath),
+            diagnostics: entry.diagnostics.map(mapDiagnostic),
+        })),
+    };
+}
+
+/** sync 的文本输出（状态行 + 诊断 + 汇总） */
+function renderSyncText(result: SyncResult, projectRoot: string): string[] {
+    const statusLabel: Record<SyncResult['results'][number]['status'], string> = {
+        applied: '已写入',
+        'would-apply': result.dryRun ? '将写入（dry-run）' : '待写入',
+        'in-sync': '已是最新',
+        failed: '失败',
+    };
+    const lines: string[] = [];
+    for (const entry of result.results) {
+        const counts = entry.counts;
+        lines.push(
+            `[${statusLabel[entry.status]}] ${entry.capability} +${counts.added} ~${counts.modified} -${counts.removed} →${counts.renamed}`,
+        );
+        for (const diagnostic of entry.diagnostics) {
+            const location = `${toRelativePosix(projectRoot, diagnostic.filePath)}${diagnostic.line !== undefined ? `:${diagnostic.line}` : ''}`;
+            const marker = diagnostic.severity === 'error' ? '✗' : diagnostic.severity === 'warning' ? '⚠' : '·';
+            lines.push(`  ${marker} [${diagnostic.code}] ${diagnostic.message}（${location}）`);
+        }
+    }
+    for (const diagnostic of result.diagnostics) {
+        const location = toRelativePosix(projectRoot, diagnostic.filePath);
+        lines.push(`✗ [${diagnostic.code}] ${diagnostic.message}（${location}）`);
+    }
+    const totals = result.totals;
+    lines.push(`合计：+${totals.added} ~${totals.modified} -${totals.removed} →${totals.renamed}`);
+    if (!result.ok) {
+        lines.push('同步中止：未写入任何文件。');
+    } else if (result.changedFiles.length > 0) {
+        lines.push(`已更新 ${result.changedFiles.length} 个主规格。`);
+    } else {
+        lines.push('主规格已是最新，未写入任何文件。');
+    }
+    return lines;
 }
 
 /**

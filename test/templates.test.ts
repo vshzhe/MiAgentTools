@@ -610,12 +610,11 @@ describe('4.7 spec-archive 归档只读与只读报告', () => {
         expect(archive).toContain('delta specs 已合并');
     });
 
-    it('MODIFIED 目标在主 spec 缺失时按 ADDED 追加并告警（不中止、不丢弃）', () => {
-        expect(archive).toContain('目标需求标识在主 spec 中缺失');
-        expect(archive).toContain('按 ADDED 追加该需求');
-        expect(archive).toContain('MODIFIED 目标缺失（已追加）');
-        expect(archive).toContain('MUST NOT 中止归档');
-        expect(archive).toContain('MUST NOT 丢弃该需求');
+    it('MODIFIED 目标在主 spec 缺失时 MUST NOT 静默按 ADDED 追加（改由 sync 内核报 modified-not-found）', () => {
+        expect(archive).toContain('iagent spec sync --change "<name>" --dry-run --json');
+        expect(archive).toContain('modified-not-found');
+        expect(archive).toContain('MUST NOT 静默按 ADDED 追加');
+        expect(archive).toContain('specs-apply.ts');
     });
 
     it('归档收尾清理流程级工作区（phase=archive 之后，失败仅 WARN）', () => {
@@ -1019,12 +1018,12 @@ describe('5.6 spec-bulk-archive 归档只读', () => {
         expect(bulk).toContain('MUST NOT 静默忽略');
     });
 
-    it('MODIFIED 目标在主 spec 缺失时按 ADDED 追加并告警（与单变更同义）', () => {
-        expect(bulk).toContain('目标需求标识在主 spec 中缺失');
-        expect(bulk).toContain('按 ADDED 追加该需求');
-        expect(bulk).toContain('MODIFIED 目标缺失（已追加）');
+    it('MODIFIED 目标在主 spec 缺失时 MUST NOT 按 ADDED 追加（与单变更同义，走 sync 内核）', () => {
+        expect(bulk).toContain('iagent spec sync --change "<name>" --dry-run --json');
+        expect(bulk).toContain('modified-not-found');
+        expect(bulk).toContain('MUST NOT 静默按 ADDED 追加');
+        expect(bulk).toContain('specs-apply.ts');
         expect(bulk).toContain('MUST NOT 中止该变更单元或整批');
-        expect(bulk).toContain('MUST NOT 丢弃该需求');
     });
 
     it('摘要模板含只读校验与清理结果', () => {

@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:6c8426e31f0818a8655bf9354294b277b1faf53c95ea682bb5bcb5ce865e7fac"
+  generatedFingerprint: "sha256:6a4ca73520ed712aab2a7b2cf6dff08f7104414c8e2ed8ce03079018c378a757"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -184,16 +184,14 @@ metadata:
         - **REMOVED**：delta 中已删除的需求/Scenario
         - **RENAMED**：delta 中已改名的需求标识
       - 若两个来源都没有 delta spec：不做同步继续
-      - 展示将要应用的合并摘要（ADDED/MODIFIED/REMOVED/RENAMED 各自计数）
-      - 直接执行 AI 合并（不提示同步选项）
-      - **内联 AI 合并流程**：对每个 capability，把操作直接应用到主规格 `openspec/specs/<capability>/spec.md`：
-        - ADDED → 在主规格的正确章节追加新需求（描述 + Scenario）
-        - MODIFIED → 在主规格中就地替换对应的需求/Scenario；**目标需求标识在主 spec 中缺失**时按 ADDED 追加该需求（描述 + Scenario），并在该变更摘要中列出「MODIFIED 目标缺失（已追加）」告警后继续归档 —— MUST NOT 中止该变更单元或整批、MUST NOT 丢弃该需求
-        - REMOVED → 从主规格中删除对应需求（`reason` / `migration` 值可在归档摘要中引用）
-        - RENAMED → 更新主规格中的需求标识及所有交叉引用
-      - 冲突解决与章节放置遵循 v1.1.20 specs-apply 合并语义
-      - 存在冲突时，按已解决的顺序应用（Step 5 的解决方案）
-      - 记录日志："delta specs 已合并 —— 应用 <N> 个操作（A 新增 / M 修改 / R 删除 / N 重命名）"（附加 `[source: delta spec Markdown]` 或 `[source: legacy JSON fallback]` 以便追溯）
+      - **Step 4.1 预检**：逐变更运行 `iagent spec sync --change "<name>" --dry-run --json`；`ok=false` 的单元按 `results[].diagnostics` 的 `code` 修正 delta 后重跑（≤3 次），MUST NOT 手工改 `openspec/specs/` 绕过内核
+      - **Step 4.2 执行**：运行 `iagent spec sync --change "<name>" --json`（确定性内核 `src/core/spec/specs-apply.ts`，全量构建→校验→指纹复核→才写）
+        - **主匹配精确（大小写敏感）**；MODIFIED 必须命中已有块，**MUST NOT 静默按 ADDED 追加**（内核报 `modified-not-found`，修正 delta 或改用 `## ADDED Requirements`）
+        - **场景比较是多重集**：MODIFIED 丢主规格已有场景 → `modified-scenario-drift`，补齐后重跑
+        - early-sync 幂等：`totals` 全 0（`in-sync`）→ 该单元跳过写作并继续
+        - 存在冲突时，先按 Step 5 的解决方案修正 delta 再重跑
+        - MUST NOT 中止该变更单元或整批、MUST NOT 丢弃需求
+      - 记录日志："delta specs 已合并 —— +A ~M -R →N"（取自 `totals`）
       - 记录同步是否已执行
 
    a.5 **CONTEXT.md 同步（强制检查点，归档前）**：
@@ -418,7 +416,7 @@ then add-graphql specs (chronological order, newer takes precedence).
 - 始终提示选择，绝不自动选择
 - 尽早检测规格冲突，并通过检查代码库来解决
 - 两个变更都已实现时，按时间顺序应用规格
-- 仅在实现缺失时跳过规格同步（告警用户）；MODIFIED 目标在主 spec 缺失时按 ADDED 追加并记「MODIFIED 目标缺失（已追加）」告警，MUST NOT 中止该单元或丢弃需求
+- 仅在实现缺失时跳过规格同步（告警用户）；主规格合并 MUST 走 `iagent spec sync` 确定性内核，MODIFIED 目标缺失由内核报 `modified-not-found`（MUST NOT 静默按 ADDED 追加），MUST NOT 中止该单元或丢弃需求
 - 执行前清晰展示每个变更的状态
 - 记录并报告全部结果（成功/跳过/失败）
 - 按变更同步探索记忆（步骤 b.5）；某个变更失败只记录告警，绝不中止整批
