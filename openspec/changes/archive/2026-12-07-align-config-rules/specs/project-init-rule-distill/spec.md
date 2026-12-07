@@ -27,6 +27,8 @@
 - **WHEN** config.yaml 只读导致对齐写入失败
 - **THEN** 技能 SHALL 记 WARN 并继续 Step 11，MUST NOT 中断初始化流程
 
+## MODIFIED Requirements
+
 ### Requirement: 规则蒸馏步骤（文档完成时点触发）
 
 `iagent_project_init` 技能 SHALL 在项目信息产出流程（五类 docs/project 文档落盘、`AGENTS.md` 生成/对齐、`context` 回写）**完成之后**执行「实现/测试规则蒸馏」步骤（触发顺序：文档 → AGENTS.md → context → rules → **config rules 对齐** → 技能蒸馏）。蒸馏输入 SHALL 为：扫描基线 `signals`（含新增测试探针维度）/ `candidates`、五类 docs/project 文档、`AGENTS.md` 与既有 `.iagent/config.yaml`；证据不足的维度 SHALL 按零猜测规则补扫（Glob / Grep / Read）。蒸馏产出 SHALL 写入 `.iagent/rules/coding-rules.md` 与 `.iagent/rules/testing-rules.md` 的**人工域标记区间内**（实现类项目特异性约定与测试类约定各归其位）；目标文件缺失时 SHALL 先按 init 同源模板常量创建（含标记骨架）再写入，并记 WARN 说明为运行中补建；目标文件存在但**不含人工域标记对**时 SHALL 在常量块之后追加一对空人工域骨架区间并记 WARN，再把蒸馏行写入该区间，MUST NOT 改写常量块（亦 MUST NOT 依赖用户先跑 `iagent update`）。技能扫描步骤失败或文件写入失败一律记 WARN 继续，MUST NOT 中断流程（沿用扫描全程非阻断约束）。蒸馏步骤 MUST NOT 需要技能委派或新增工具授权（写入动作用既有 Write）。
