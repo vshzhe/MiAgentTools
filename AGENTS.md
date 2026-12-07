@@ -12,7 +12,7 @@ AI Agent 技能生成与管理 CLI：按技能类型（`init` / `impl` / `test` 
 
 ```text
 src/
-├── cli/index.ts                      CLI 入口（Commander 程序，全部 13 个命令注册处）
+├── cli/index.ts                      CLI 入口（Commander 程序，全部 15 个命令注册处）
 ├── commands/                         命令实现（每个命令一个文件）
 │   ├── init.ts                       iagent init
 │   ├── list.ts                       iagent list（scanInstalledSkills 被 show 复用）
@@ -109,7 +109,7 @@ src/
 │   └── legacy-migration.ts          旧装机一次性迁移（旧标识常量 + 映射表的唯一落点）
 └── utils/file-system.ts             文件系统工具
 
-test/                                vitest（74 个测试文件 + setup）
+test/                                vitest（96 个测试文件 + setup）
 test/setup-home-sandbox.ts           vitest setupFiles：把主目录沙箱到临时目录
 skills/                              静态快照（勿手编，pnpm generate:skills 生成）
 scripts/generate-skills.mjs          快照生成脚本

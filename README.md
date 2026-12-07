@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 4.24.0
+iagent --version    # 输出 4.24.1
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@4.24.0 --version
+npx mi-agent-tools@4.24.1 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@4.24.0
+npm install --save-dev mi-agent-tools@4.24.1
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -490,7 +490,7 @@ node bin/iagent.js list      # 直接验证新逻辑
 
 ```bash
 pnpm build          # 构建（tsc → dist/）
-pnpm test           # 运行 vitest 测试（1669 个用例 / 75 个测试文件）
+pnpm test           # 运行 vitest 测试（2032 个用例 / 96 个测试文件）
 pnpm lint           # eslint 检查（src/ + test/）
 pnpm generate:skills  # 重新生成 skills/ 静态快照（改模板后必须运行）
 pnpm dev            # 监听模式编译

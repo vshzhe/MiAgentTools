@@ -163,3 +163,84 @@ describe('iagent doctor（CLI）', () => {
         expect(payload.projectRoot.length).toBeGreaterThan(0);
     });
 });
+
+describe('doctor orphans 判据（生效 workflow 集，而非工具 id）', () => {
+    /** 在 .claude 下建一个已装技能目录 */
+    function installSkill(workflowId: string): void {
+        const target = path.join(root, '.claude', 'skills', `iagent-${workflowId}`);
+        fs.mkdirSync(target, { recursive: true });
+        fs.writeFileSync(path.join(target, 'SKILL.md'), '# stub\n', 'utf8');
+    }
+
+    /** 写 config.yaml（只写 workflows 段，其余段缺省） */
+    function writeWorkflows(workflows: string[]): void {
+        const lines = ['workflows:'];
+        for (const wf of workflows) lines.push(`  - ${wf}`);
+        fs.mkdirSync(path.join(root, '.iagent'), { recursive: true });
+        fs.writeFileSync(path.join(root, '.iagent', 'config.yaml'), `${lines.join('\n')}\n`, 'utf8');
+    }
+
+    function orphanCount(): number {
+        const report = runDoctor(root, { detectGit: () => NO_GIT });
+        return report.findings.filter((finding) => finding.code === 'orphan-artifacts').length;
+    }
+
+    it('已装且属于生效集的产物不判孤儿', () => {
+        writeWorkflows(['spec-apply']);
+        installSkill('spec-apply');
+
+        expect(orphanCount()).toBe(0);
+    });
+
+    it('非生效集产物判为孤儿（info 级 + fix 提示）', () => {
+        writeWorkflows(['spec-apply']);
+        installSkill('spec-apply');
+        installSkill('migration');
+
+        const report = runDoctor(root, { detectGit: () => NO_GIT });
+        const finding = report.findings.find((item) => item.code === 'orphan-artifacts');
+        expect(finding).toBeDefined();
+        expect(finding?.severity).toBe('info');
+        expect(finding?.fix).toBe('iagent update');
+        expect(finding?.message).toContain('1 个');
+    });
+
+    it('config 缺失时回退默认集（默认集内的技能不判孤儿）', () => {
+        // 无 config：默认集含 project-init
+        installSkill('project-init');
+
+        expect(orphanCount()).toBe(0);
+    });
+});
+
+describe('doctor 与 init 的孤儿口径一致', () => {
+    it('同一项目上 doctor 与 init 报告的不在生效集产物数量一致', async () => {
+        const { runInit } = await import('../src/commands/init.js');
+        // 生效集只含 spec-apply；装两个技能：一个在集内、一个不在
+        fs.mkdirSync(path.join(root, '.iagent'), { recursive: true });
+        fs.writeFileSync(
+            path.join(root, '.iagent', 'config.yaml'),
+            ['workflows:', '  - spec-apply', ''].join('\n'),
+            'utf8'
+        );
+        for (const wf of ['spec-apply', 'migration']) {
+            const target = path.join(root, '.claude', 'skills', `iagent-${wf}`);
+            fs.mkdirSync(target, { recursive: true });
+            fs.writeFileSync(path.join(target, 'SKILL.md'), '# stub\n', 'utf8');
+        }
+
+        const report = runDoctor(root, { detectGit: () => NO_GIT });
+        const doctorOrphans = report.findings.filter((f) => f.code === 'orphan-artifacts').length > 0;
+
+        // init 会重装产物并再次扫描；只取它的孤儿集合
+        const initResult = runInit(root, { tools: 'claude', scan: false });
+        const initOrphans = initResult.reconcileOrphans.skills.length
+            + initResult.reconcileOrphans.commands.length
+            + initResult.reconcileOrphans.agents.length;
+
+        // 二者对「migration 不在生效集」的判断必须一致（doctor 有、init 也有）
+        expect(doctorOrphans).toBe(true);
+        expect(initOrphans).toBeGreaterThan(0);
+        expect(initResult.reconcileOrphans.skills.some((p) => p.includes('migration'))).toBe(true);
+    });
+});

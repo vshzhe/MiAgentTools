@@ -1,6 +1,6 @@
 # 项目文档索引
 
-> 生成时间：2026-11-13（2026-11-09 初版；2026-11-12 随文档增量对齐 `20d30ae..7bcf567`） | 基于 `iagent_project_init` 全量语义扫描
+> 生成时间：2026-11-13（2026-11-09 初版；2026-11-12 对齐 `20d30ae..7bcf567`；**2026-12-07 增量对齐**至 `086990d`，核对命令数与测试规模） | 基于 `iagent_project_init` 全量语义扫描
 
 ## 文档清单
 
@@ -20,7 +20,7 @@
 
 ### API 规范
 
-**依据**：MiAgentTools 为 **CLI 命令行工具**，对外接口为 Commander.js 注册的 **13 个命令**（`iagent --help` 实测；注册见 `src/cli/index.ts:112-447`），无 REST/HTTP、WebSocket 或 RPC 端点。`src/` 全量检索 `node:http|node:https|node:net|fetch(|createServer|express|fastify|koa` 无命中。命令签名、选项与 `--json` 机器可读输出见 [README.md](../../README.md#cli-命令) 与各命令实现（`src/commands/`）。
+**依据**：MiAgentTools 为 **CLI 命令行工具**，对外接口为 Commander.js 注册的 **15 个命令**（`iagent --help` 实测顶层命令，不含 `help` 自身；命令实现文件 16 个，`onboarding.ts` 为 `init` 的引导文本而非独立命令），无 REST/HTTP、WebSocket 或 RPC 端点。`src/` 全量检索 `node:http|node:https|node:net|fetch(|createServer|express|fastify|koa` 无命中。命令签名、选项与 `--json` 机器可读输出见 [README.md](../../README.md#cli-命令) 与各命令实现（`src/commands/`）。
 
 ---
 

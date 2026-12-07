@@ -17,12 +17,12 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { readProjectConfig, resolveActiveTools } from './project-config.js';
+import { readProjectConfig } from './project-config.js';
+import { resolveWorkflows } from './profiles.js';
 import { getChangeStatus } from './spec/status.js';
 import { collectProjectSkills } from './project-skills.js';
 import { scanReconcileOrphans } from './reconcile.js';
 import { detectGit } from './git-capability.js';
-import { AI_TOOLS } from './config.js';
 
 /** 体检严重级别 */
 export type DoctorSeverity = 'error' | 'warning' | 'info';
@@ -200,8 +200,11 @@ export function runDoctor(projectRoot: string, options: DoctorOptions = {}): Doc
     }
 
     // —— orphans（已装但不在生效集）——
+    // 判据与 init / update 同源：生效 workflow 集（含依赖注入补全），而不是工具 id。
+    // 工具 id（claude / pi / opencode）与 workflow id 分属两个命名空间，混用会把
+    // 全部已装产物判为孤儿（D1）。config 缺失时回退默认集，MUST NOT 回退空集（D2）。
     try {
-        const effective = resolveActiveTools(undefined, config?.tools, AI_TOOLS).map((tool) => tool.value);
+        const effective = resolveWorkflows(config?.workflows).workflows;
         const orphans = scanReconcileOrphans(projectRoot, effective);
         const total = orphans.skills.length + orphans.commands.length + orphans.agents.length;
         if (total > 0) {
