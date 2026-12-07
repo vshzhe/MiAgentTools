@@ -321,7 +321,7 @@ ${CODEGRAPH_CLI_BOUNDARY}
 
 ### 10. 实现与测试规则蒸馏
 
-第 9 步 \`context\` 回写**完成之后**执行（固定触发顺序：五类文档 → \`AGENTS.md\` → \`context\` → rules）。
+第 9 步 \`context\` 回写**完成之后**执行（固定触发顺序：五类文档 → \`AGENTS.md\` → \`context\` → rules → **config rules 对齐（第 10.5 步）** → 技能蒸馏）。
 
 - **输入**：第 1 步基线的 \`signals\`（**含 \`signals.tests\` 测试探针**）/ \`candidates\`、五类 \`docs/project/\` 文档、\`AGENTS.md\`、\`.iagent/config.yaml\`
 - **证据不足按零猜测补扫**：用 Glob / Grep / Read 补扫实现与测试代码；MUST NOT 编造框架名、版本或不存在的约定。依赖 / jar 的存在只作候选线索，MUST NOT 写出「项目使用该框架」类规则
@@ -333,6 +333,20 @@ ${CODEGRAPH_CLI_BOUNDARY}
 - **测试规则**：有测试代码时蒸馏框架、命名与目录约定（如 \`*Test.java\` / \`test/\`）；无任何测试代码或测试目录时保留占位兜底行「（待补充）测试框架与既有用例保持一致」，并在汇报中注明「未发现测试代码，规则为占位」
 - **非阻断**：扫描或写入失败一律记 WARN 继续，MUST NOT 中断流程、MUST NOT 使流程以失败收场
 - **不新增委派与工具授权**：本步骤只用 Read / Glob / Grep / Write
+
+### 10.5 \`config\` rules 对齐
+
+第 10 步**完成之后**、第 11 步**之前**执行（固定顺序：五类文档 → \`AGENTS.md\` → \`context\` → 规则蒸馏 → **config rules 对齐** → 技能蒸馏）。
+
+核对 \`.iagent/config.yaml\` 的 \`rules:\` 声明与 \`.iagent/rules/\` 下实际文件是否一致：
+
+- **核对口径**：读 \`rules:\` 列表原文，逐条目归一化 —— 类型 id（\`impl\` / \`test\` / \`spec\`）与语义名（\`coding-rules\` / \`testing-rules\`，带 \`.md\` 亦可）**等价**；据此判定管理型三类型是否均被覆盖
+- **对齐动作**：未覆盖的管理型类型追加到列表末尾；MUST NOT 删除用户条目、MUST NOT 改变既有顺序、MUST NOT 重新序列化 YAML（逐行段替换，保留注释、未知条目与其它段）。改写语义与 \`iagent init\` / \`iagent update\` 的 \`writeRulesToConfig\` **同源**，MUST NOT 另立一套追加规则
+- **空操作**：三类型已全部覆盖时**不改写文件**（幂等），仅在报告中写「rules 已对齐」
+- **缺失文件**：声明了但文件缺失的类型**保留声明**并在报告中注明（与 \`missingRuleFiles\` / \`iagent doctor\` 口径一致），MUST NOT 因文件缺失删除声明
+- **优先走 CLI**：\`iagent rules --json\` 可取 \`sources\` 中 config 源的 \`rules\` 原文，\`iagent update\` 已内置对齐；CLI 不可用时按上述规则自行改写
+- **非阻断**：读取失败 / 写入失败记 WARN 并继续第 11 步，MUST NOT 中断初始化
+- **不新增委派与工具授权**：本步骤只用 Read / Grep / Write（及既有 Bash 白名单）
 
 ### 11. 项目前后端技能蒸馏（编排）
 

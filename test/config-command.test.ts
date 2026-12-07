@@ -136,3 +136,51 @@ describe('runConfigSet', () => {
         expect(after).toEqual(before);
     });
 });
+
+describe('runConfigShow ruleWarnings（rules 条目诊断出口）', () => {
+    it('无告警时 rules 行逐字不变', () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-rules-show-clean-'));
+        try {
+            ensureProjectConfig(root);
+            const output = runConfigShow(root);
+            expect(output).toContain('  rules: impl, test, spec');
+            expect(output).not.toContain('  ! rules: 条目');
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('未知条目输出告警行且 config 原文保留', () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-rules-show-warn-'));
+        try {
+            fs.mkdirSync(path.join(root, '.iagent'), { recursive: true });
+            const configPath = path.join(root, '.iagent', 'config.yaml');
+            const raw = ['rules:', '  - spec', '  - custom-rule', ''].join('\n');
+            fs.writeFileSync(configPath, raw, 'utf8');
+
+            const output = runConfigShow(root);
+
+            expect(output).toContain('  ! rules: 条目「custom-rule」无法识别');
+            expect(fs.readFileSync(configPath, 'utf8')).toBe(raw);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('旧类型 id 记 WARN 且不被归一化', () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-rules-show-legacy-'));
+        try {
+            fs.mkdirSync(path.join(root, '.iagent'), { recursive: true });
+            fs.writeFileSync(path.join(root, '.iagent', 'config.yaml'), 'rules:\n  - tr_impl\n  - spec\n', 'utf8');
+
+            const output = runConfigShow(root);
+
+            expect(output).toContain('tr_impl');
+            expect(output).toContain('无法识别');
+            // 旧类型 id 被丢弃（spec 无对应规则文件 → 生效类型集合为空）
+            expect(output).toContain('  rules: (空)');
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+});

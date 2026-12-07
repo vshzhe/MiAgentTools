@@ -186,6 +186,10 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
    `src/commands/completion.ts` 的 `IAGENT_COMMANDS` 表同步（补全覆盖）
 4. **新增技能类型**：`src/core/config.ts` 的 `SKILL_TYPES` 加条目，类型体系即 9→N 类
 5. **YAML 转义**：含冒号/引号的 frontmatter 值必须走 `escapeYamlValue`
+5.1 **config `rules:` 条目形态**：列表项接受类型 id（canonical）与语义名（`coding-rules` / `testing-rules`，等价），
+   解析统一走 `project-config.ts` 的 `normalizeRuleEntry`（MUST NOT 另立归一化）；无法识别的条目只告警不删除。
+   init / update 对已存在 config.yaml 只做 `rules:` 段的非破坏对齐（`alignRulesInConfig`，只追加缺失的管理型三类型，
+   保留既有条目顺序、注释与其它段），**MUST NOT** 重新序列化 YAML
 6. Windows 兼容：路径断言用 `replaceAll('\\', '/')` 归一化；`path.join` 不硬编码分隔符
 7. **验证清单与锚点单一源（已落地）**：D1-D10 + B1-B7 清单正文只在
    `src/core/templates/verify-checklist.ts` 维护（`renderVerifyChecklist()`，含 `orchestrator` /

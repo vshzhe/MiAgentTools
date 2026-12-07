@@ -24,7 +24,7 @@ import {
     AI_TOOLS,
     TOOL_SKILLS_SUBDIR,
 } from '../core/config.js';
-import { ensureProjectConfig, readProjectConfig, resolveActiveTools, writeToolsToConfig, type RuleRepairReport } from '../core/project-config.js';
+import { ensureProjectConfig, readProjectConfig, resolveActiveTools, writeToolsToConfig, type RuleAlignResult, type RuleRepairReport } from '../core/project-config.js';
 import { resolveWorkflows } from '../core/profiles.js';
 import { scanReconcileOrphans, type ReconcileOrphans } from '../core/reconcile.js';
 import {
@@ -105,6 +105,8 @@ export interface InitResult {
     ruleFilesCreated: string[];
     /** 规则文件重建/修复明细（旧名删除 / 新建 / 对齐 / 迁移保留 / 告警） */
     ruleRepair: RuleRepairReport;
+    /** `rules:` 段非破坏对齐结果（已覆盖时 unchanged） */
+    ruleAlign: RuleAlignResult;
     /** 生效 workflow 集来源：default（未配置用默认集）| user（用户显式配置） */
     workflowsSource: 'default' | 'user';
     /** 依赖注入自动补全的 workflow id（供输出提示） */
@@ -439,6 +441,7 @@ export function runInit(projectRoot: string, options: InitOptions = {}): InitRes
         configState: config.state,
         ruleFilesCreated: config.ruleFiles,
         ruleRepair: config.ruleRepair,
+        ruleAlign: config.ruleAlign,
         workflowsSource,
         injectedDeps: resolved.injected,
         reconcileOrphans,

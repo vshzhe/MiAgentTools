@@ -7,6 +7,32 @@
 
 ## [Unreleased]
 
+## [4.24.0] - 2026-12-07
+
+### Added
+
+- **config `rules:` 非破坏对齐**（`src/core/project-config.ts`）：新增 `normalizeRuleEntry` /
+  `writeRulesToConfig` / `alignRulesInConfig`；`iagent init`（exists 分支）与 `iagent update`
+  只把**未被任一形态覆盖**的管理型三类型（impl / test / spec）追加到 `rules:` 段末尾，
+  保留既有条目、顺序、注释与其它段；三类型已覆盖时零写入（幂等）
+- `iagent_project_init` 新增 Step 10.5「config rules 对齐」（规则蒸馏之后、技能蒸馏之前），
+  失败 WARN 非阻断
+- `iagent config show` 输出 `rules:` 条目归一化告警（`ResolvedProjectConfig.ruleWarnings`）
+
+### Changed
+
+- `rules:` 列表项接受**语义名**（`coding-rules` / `testing-rules`，带 `.md` 亦可）作为
+  类型 id 的等价写法，经 `ruleFileTypeFor` 归一化并按首次出现去重；行内注释
+  （`- impl  # 说明`）在归一化前剥离
+- 列表段扫描口径统一为 `isListEntryLine` + `findListBodyEnd`：读取与回写同时支持
+  零缩进条目、段内空行与段内注释（修复对齐对合法 YAML 形态产生重复条目的缺陷）
+- `ensureProjectConfig` 的 config.yaml 保留语义收窄为「除 `rules:` 段外逐字保留」
+
+### Fixed
+
+- 规则声明写作语义名时被 `parseProjectConfig` 静默丢弃（本仓 `coding-rules` / `testing-rules`
+  不生效、`config show` 只显示 `spec`）；无法识别的条目现由 `config show` 告警而非静默忽略
+
 ## [4.23.0] - 2026-12-06
 
 ### Added
@@ -2064,7 +2090,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.23.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.0...HEAD
+[4.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.23.0...v4.24.0
 [4.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.1...v4.23.0
 [4.22.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.0...v4.22.1
 [4.22.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.21.0...v4.22.0
