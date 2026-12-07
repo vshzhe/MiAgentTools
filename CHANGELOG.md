@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [4.25.0] - 2026-12-07
+
+### Added
+
+- **文档锚点校验测试**（`test/doc-anchors.test.ts`）：把 `docs/project/` 与根文档中的
+  `` `文件:行`（符号） `` 证据锚点变成可机械校验的契约 —— 带符号锚点由符号名反查
+  真实定义行并要求**完全一致**（无容差），纯行号锚点校验区间落在文件实际行数内；
+  同时校准了 23 条已漂移锚点（JSDoc 行、错误行号、歧义文件名）
+
 ## [4.24.1] - 2026-12-07
 
 ### Fixed
@@ -2110,7 +2119,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.1...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.25.0...HEAD
+[4.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.1...v4.25.0
 [4.24.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.0...v4.24.1
 [4.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.23.0...v4.24.0
 [4.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.1...v4.23.0
