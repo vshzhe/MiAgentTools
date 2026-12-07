@@ -11,7 +11,7 @@
 | 2026-09 | [ARCHIVE-INDEX-2026-09.md](ARCHIVE-INDEX-2026-09.md) | 17 |
 | 2026-10 | [ARCHIVE-INDEX-2026-10.md](ARCHIVE-INDEX-2026-10.md) | 18 |
 | 2026-11 | [ARCHIVE-INDEX-2026-11.md](ARCHIVE-INDEX-2026-11.md) | 29 |
-| 2026-12 | [ARCHIVE-INDEX-2026-12.md](ARCHIVE-INDEX-2026-12.md) | 1 |
+| 2026-12 | [ARCHIVE-INDEX-2026-12.md](ARCHIVE-INDEX-2026-12.md) | 2 |
 
 ---
 
@@ -32,6 +32,7 @@
 | template | 1 | improve-template-dual-layer-optimization (2026-10-10) |
 | archive | 1 | improve-archive-name-collision (2026-11-11) |
 | project-init | 2 | refactor-project-init-skill-split (2026-11-12), add-git-integration (2026-11-22) |
+| doctor | 1 | doctor-orphans-and-docs-alignment (2026-12-07) |
 
 ---
 

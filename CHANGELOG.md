@@ -7,6 +7,26 @@
 
 ## [Unreleased]
 
+## [4.24.1] - 2026-12-07
+
+### Fixed
+
+- **`iagent doctor` 孤儿误报**（`src/core/doctor.ts`）：孤儿判定误用工具 id 列表
+  （`resolveActiveTools(...)`）而非生效 workflow 集，导致全部已装产物被判为孤儿
+  （本仓 172 项）。现与 `iagent init` / `update` 同源，使用
+  `resolveWorkflows(config?.workflows).workflows`；config 缺失时回退默认集而非空集。
+  实测本仓 172 → 12（仅剩真实的 migration / svn-commit 遗留）
+- 补 4 条回归用例：生效集产物不判孤儿 / 非生效集判孤儿 / config 缺失回退默认集 /
+  doctor 与 init 口径一致
+
+### Docs
+
+- `docs/project/` 五类文档增量对齐至当前实现：命令数 13→15、测试文件 74→96、
+  补 `spec sync`/`retire`（12 子命令）、`git` 4 子命令与 `doctor` 命令、
+  模块表补 `doctor.ts` / `specs-apply.ts` / `retire.ts` / `divergence-check.ts`、
+  行号锚点由 `cli/index.ts:112-447` 修正为 `127-478`
+- `AGENTS.md` / `README.md` 同步命令数与测试规模（2032 用例）
+
 ## [4.24.0] - 2026-12-07
 
 ### Added
@@ -2090,7 +2110,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.1...HEAD
+[4.24.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.0...v4.24.1
 [4.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.23.0...v4.24.0
 [4.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.1...v4.23.0
 [4.22.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.22.0...v4.22.1
