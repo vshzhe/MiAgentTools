@@ -558,6 +558,33 @@ describe('规则文件重建/修复流程（init / update）', () => {
             fs.rmSync(home, { recursive: true, force: true });
         }
     });
+
+    it('CLI 输出规则声明对齐结果：缺失类型追加并逐项列出', () => {
+        const { root, home } = makeRoots('rules-align-cli');
+        try {
+            // 已存在 config 只声明 spec（缺 impl / test）
+            writeAt(
+                path.join(root, '.iagent', 'config.yaml'),
+                ['context: |', '  背景', '', 'rules:', '  - spec', ''].join('\n')
+            );
+
+            const output = execCli(root, CLI_ARGS, home);
+
+            expect(output).toContain('规则声明已对齐：新增 2 项');
+            expect(output).toContain('+ impl');
+            expect(output).toContain('+ test');
+            const config = fs.readFileSync(path.join(root, '.iagent', 'config.yaml'), 'utf8');
+            expect(config).toContain(['rules:', '  - spec', '  - impl', '  - test'].join('\n'));
+
+            // 再次执行：已对齐 → 不重复输出对齐行（unchanged 不产生噪声）
+            const stable = execCli(root, CLI_ARGS, home);
+            expect(stable).not.toContain('规则声明已对齐');
+            expect(fs.readFileSync(path.join(root, '.iagent', 'config.yaml'), 'utf8')).toBe(config);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+            fs.rmSync(home, { recursive: true, force: true });
+        }
+    });
 });
 
 describe('指令白名单继承与会话级权限载体（端到端）', () => {

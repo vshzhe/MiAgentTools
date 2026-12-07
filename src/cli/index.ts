@@ -47,7 +47,7 @@ import { runConfigInteractive, runConfigShow, runConfigSet } from '../commands/c
 import { buildVersionCommand } from '../commands/version.js';
 import { renderLegacyMigrationReport } from '../core/legacy-migration.js';
 import { type MisplacedCleanupResult } from '../core/command-artifacts.js';
-import { type RuleRepairReport } from '../core/project-config.js';
+import { type RuleAlignResult, type RuleRepairReport } from '../core/project-config.js';
 
 /** 渲染旧位置 Pi 指令清理报告（无动作返回空串） */
 function renderMisplacedCleanup(result: MisplacedCleanupResult): string {
@@ -97,6 +97,24 @@ function renderRuleRepair(result: RuleRepairReport): string {
         );
     }
     return lines.join('\n');
+}
+
+/**
+ * 渲染 config `rules:` 段对齐结果（unchanged 返回空串，由调用方决定是否跳过）。
+ *
+ * 只有实际追加或失败才输出，避免每次 init/update 都打印一行噪声。
+ */
+function renderRuleAlign(result: RuleAlignResult): string {
+    if (result.state === 'unchanged') {
+        return '';
+    }
+    if (result.state === 'failed') {
+        return [`  规则声明：对齐失败（已跳过）`, ...result.warnings.map((w) => `    ! ${w}`)].join('\n');
+    }
+    return [
+        `  规则声明已对齐：新增 ${result.added.length} 项`,
+        ...result.added.map((type) => `    + ${type}`),
+    ].join('\n');
 }
 
 const require = createRequire(import.meta.url);
@@ -187,6 +205,7 @@ export function buildProgram(): Command {
                     : '  配置：config.yaml 保留，规则文件已按最新常量修复'
             );
             console.log(renderRuleRepair(result.ruleRepair));
+            console.log(renderRuleAlign(result.ruleAlign));
             console.log(
                 `  workflow 来源：${result.workflowsSource === 'default' ? '默认集' : '用户配置'}`
             );
@@ -279,6 +298,7 @@ export function buildProgram(): Command {
             // 规则文件重建/修复明细（未 init 的项目无 rules/ 目录，不输出噪声）
             if (fs.existsSync(path.join(process.cwd(), '.iagent', 'rules'))) {
                 console.log(renderRuleRepair(result.ruleRepair));
+                console.log(renderRuleAlign(result.ruleAlign));
             }
             if (result.piRuntime) {
                 console.log(`  Pi 编排：${result.piRuntime.mode}（${result.piRuntime.package}${result.piRuntime.resolved ? `@${result.piRuntime.resolved}` : ''}）`);

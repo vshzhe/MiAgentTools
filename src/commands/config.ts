@@ -102,6 +102,9 @@ export function runConfigShow(projectRoot: string): string {
         lines.push(
             `  rules: ${ruleTypes.length > 0 ? ruleTypes.join(', ') : '(空)'}`
         );
+        for (const warning of projectConfig.ruleWarnings) {
+            lines.push(`  ! ${warning}`);
+        }
     } else {
         lines.push('  .iagent/config.yaml 不存在（用 iagent init 创建）');
     }

@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 4.23.0
+iagent --version    # 输出 4.24.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@4.23.0 --version
+npx mi-agent-tools@4.24.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@4.23.0
+npm install --save-dev mi-agent-tools@4.24.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -352,7 +352,7 @@ iagent completion uninstall
     └── backend-design.md
 ```
 
-**config.yaml 通过 `rules` 列表显式引用规则文件**（列表项是**类型 id**，文件名由类型→语义名映射派生）：
+**config.yaml 通过 `rules` 列表显式引用规则文件**（列表项写**类型 id**（canonical）或**语义名**（等价写法），两者都生效）：
 
 ```yaml
 context: |                       # 项目背景 —— generate 骨架时注入正文头部
@@ -360,7 +360,7 @@ context: |                       # 项目背景 —— generate 骨架时注入�
   分层约定：Controller → Service → DAO
 
 rules:                           # 引用 rules/ 下的文件，顺序即注入顺序
-  - impl                     # 删除某行即停用对应规则
+  - impl                     # 删除某行即停用对应规则；等价写法 coding-rules
   - test                     # 新增类型：映射外类型在 rules/ 建 <type>.md 并在此登记
 
 tools:                           # 目标 AI 工具（iagent init/update 据此过滤生成）
@@ -392,6 +392,9 @@ skills:                          # 项目专属前后端设计 / 实现技能（
 规则文件分两段：**常量域**（头注释 + 蒸馏基线规则行，由 `iagent init` / `iagent update`
 确定性维护）与**人工域**（`<!-- 人工域:开始 -->` 与 `<!-- 人工域:结束 -->` 之间，自动更新
 逐字保留）。手写规则请一律置于人工域区间内。
+
+- **条目形态**：`impl`（类型 id）与 `coding-rules`（语义名，带 `.md` 亦可）**等价**，解析时归一化为同一类型并按首次出现去重；无法识别的条目（如 `tr_impl`）不生效，`iagent config show` 会给出告警，配置原文保持不变
+- **config 保留语义**：`iagent init` / `iagent update` 对已存在的 config.yaml 只做 **`rules:` 段的非破坏对齐** —— 管理型三类型（impl / test / spec）缺哪个追加哪个，既有条目、顺序、注释与其它段逐字保留；三类型已覆盖时零写入
 
 `iagent generate` 生成的骨架会自动带上 `context`（引用块）与该类型被引用的 `rules`（约束列表）；
 未在 config.yaml 引用的规则文件不生效。引用了但文件缺失的类型会记入 `missingRuleFiles`。

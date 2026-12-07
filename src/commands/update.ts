@@ -35,7 +35,7 @@ import {
     AI_TOOLS,
     TOOL_SKILLS_SUBDIR,
 } from '../core/config.js';
-import { readProjectConfig, repairRuleFiles, resolveActiveTools, writeToolsToConfig, type RuleRepairReport } from '../core/project-config.js';
+import { alignRulesInConfig, readProjectConfig, repairRuleFiles, resolveActiveTools, writeToolsToConfig, type RuleAlignResult, type RuleRepairReport } from '../core/project-config.js';
 import { resolveWorkflows } from '../core/profiles.js';
 import { scanReconcileOrphans, type ReconcileOrphans } from '../core/reconcile.js';
 import {
@@ -115,6 +115,8 @@ export interface UpdateResult {
     skillIdMigration: SkillIdMigrationReport;
     /** 规则文件重建/修复明细（旧名删除 / 新建 / 对齐 / 迁移保留 / 告警） */
     ruleRepair: RuleRepairReport;
+    /** `rules:` 段非破坏对齐结果（已覆盖时 unchanged） */
+    ruleAlign: RuleAlignResult;
     /** OpenCode V2 项目级编排产物（未纳入 opencode 时为 null） */
     openCodeProject: OpenCodeProjectArtifactsResult | null;
     /** Pi 编排运行时状态（未纳入 pi 时为 null） */
@@ -168,6 +170,10 @@ export function runUpdate(projectRoot: string, options: UpdateOptions = {}): Upd
     //     missingRuleFiles 不因缺失误报；也须后于 0 legacy 迁移 —— 迁移产物优先落盘）。
     //     本轮迁移产出的规则文件按 preservePaths 只登记不对齐；未 init 项目为空操作（不建目录）。
     const ruleRepair = repairRuleFiles(projectRoot, { preservePaths: legacyMigration.movedRules });
+
+    // 0.4 config rules 对齐（`rules:` 段非破坏补齐；已覆盖管理型三类型时零写入）
+    //     须后于 0.3 规则修复：缺失文件已重建，对齐判定不会因文件缺失而误判
+    const ruleAlign = alignRulesInConfig(projectRoot);
 
     // 读项目配置，解析生效 workflow 集（未配置用默认集 + 依赖注入补全）
     const projectConfig = readProjectConfig(projectRoot);
@@ -401,6 +407,7 @@ export function runUpdate(projectRoot: string, options: UpdateOptions = {}): Upd
         misplacedCommands,
         skillIdMigration,
         ruleRepair,
+        ruleAlign,
         openCodeProject,
         piRuntime: piStatus,
         piNative,

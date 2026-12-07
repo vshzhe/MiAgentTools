@@ -47,9 +47,9 @@ context: |                  # 项目背景 → generate 的骨架正文头部
   技术栈：JDK 17 + Spring Boot 3 + MySQL 8
   分层约定：Controller → Service → DAO
 
-rules:                      # 引用 rules/ 下的文件
-  - impl                 # 删除行 = 停用；顺序即注入顺序
-  - test
+rules:                      # 引用 rules/ 下的文件（类型 id 或语义名，两者等价）
+  - impl                 # 删除行 = 停用；顺序即注入顺序；等价写法 coding-rules
+  - test                 # 等价写法 testing-rules
 
 workflows:                  # 选择要安装的技能（留空/删除 = 默认集）
   - project-init
@@ -82,6 +82,9 @@ tools:                      # 目标 AI 工具（留空 = 全部）
 - **人工域**（`<!-- 人工域:开始 -->` 与 `<!-- 人工域:结束 -->` 之间）是手写规则的正确位置：
   `iagent update` 的常量对齐与 `project-init` 的规则蒸馏都**逐字保留**该区间
 - 映射外类型（如 `commit`）仍在 `rules/` 下建 `<type>.md`；旧名 `impl.md` / `test.md` 会被整体删除
+- `rules:` 条目可写**类型 id**（`impl` / `test` / `spec`）或**语义名**（`coding-rules` / `testing-rules`），两者等价；
+  写错或缺条时 `iagent init` / `iagent update` 会把缺失的管理型三类型**追加**到 `rules:` 段（不删既有条目、不重排、不动其它段），
+  无法识别的条目由 `iagent config show` 告警
 
 之后 `iagent generate` 生成的骨架自动带上这些约束 —— 填正文时项目约定就在眼前。
 

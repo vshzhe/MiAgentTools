@@ -21,9 +21,11 @@
  * config.yaml 通过 rules 列表显式 include 规则文件：
  *   - 顺序即注入顺序
  *   - 未列出的规则文件不生效（用户可通过删除引用停用）
- *   - 列表项是**类型 id**，与规则文件名正交（文件名由映射派生）
+ *   - 列表项接受**类型 id**（canonical，如 `impl`）与**语义名**（兼容，如 `coding-rules`），
+ *     经 `normalizeRuleEntry` 归一化为类型后由 `RULE_FILE_NAMES` 派生命名；同类型按首次
+ *     出现去重，无法识别的条目被丢弃并记入 `ruleWarnings`（配置原文保留）
  *
- * 回写（writeWorkflowsToConfig / writeContextToConfig）采用逐行段替换：
+ * 回写（writeWorkflowsToConfig / writeContextToConfig / writeRulesToConfig）采用逐行段替换：
  * 只替换命中的目标段，其余行（含注释行与未知段）逐字保留，
  * MUST NOT 重新序列化整个 YAML（否则会丢注释与未知段）。
  *
@@ -32,7 +34,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { isSkillType, type SkillType, type AIToolOption } from './config.js';
+import { isSkillType, SKILL_TYPE_IDS, type SkillType, type AIToolOption } from './config.js';
 
 /** 配置目录名（项目根下） */
 export const IAGENT_DIR_NAME = '.iagent';
@@ -61,8 +63,14 @@ export interface ProjectSkillGroup {
 export interface ProjectConfig {
     /** 项目背景（多行文本） */
     context: string;
-    /** 显式引用的规则类型（顺序即注入顺序） */
+    /** 显式引用的规则类型（顺序即注入顺序；条目已归一化并去重） */
     rules: SkillType[];
+    /**
+     * `rules:` 条目的归一化告警（无法识别的条目原文；原文仍保留在配置文件中）。
+     *
+     * 读取链在 `readProjectConfig` 中原样透传，供 `iagent config show` 呈现。
+     */
+    ruleWarnings: string[];
     /** 用户选择的 workflow id 列表（空=未配置，用默认集） */
     workflows: string[];
     /** 用户选择的目标工具 id 列表（空=未配置，用全部工具） */
@@ -86,6 +94,8 @@ export interface ResolvedProjectConfig {
     rules: Partial<Record<SkillType, string[]>>;
     /** config 引用了但文件缺失的类型（提示用户） */
     missingRuleFiles: SkillType[];
+    /** `rules:` 条目的归一化告警（无法识别的条目原文，供 `config show` 呈现） */
+    ruleWarnings: string[];
     /** 用户选择的 workflow id 列表（空=未配置，用默认集） */
     workflows: string[];
     /** 用户选择的目标工具 id 列表（空=未配置，用全部工具） */
@@ -344,6 +354,7 @@ context: |
 
 # 引用 rules/ 目录下的规则文件（每文件一个类型，每行一条规则）
 # 列表顺序即注入顺序；删除某行即停用对应规则
+# 条目可写类型 id（impl / test / spec，canonical）或语义名（coding-rules / testing-rules），两者等价
 rules:
   - impl
   - test
@@ -618,13 +629,56 @@ function readConfigRaw(projectRoot: string): string | null {
 }
 
 /**
+ * 规则条目归一化：把 `rules:` 列表项解析为技能类型。
+ *
+ * 接受两种形态（D1）：
+ *   - **类型 id**（canonical）：`impl` / `test` / `spec` 等，直接命中 `isSkillType`
+ *   - **语义名**（兼容）：`coding-rules` / `testing-rules` / 带 `.md` 的写法，经
+ *     `ruleFileTypeFor` 反查为类型
+ *
+ * 归一化失败返回 `null`（调用方丢弃该条目并记 WARN，文件原文保留）。
+ * 旧类型 id（`tr_impl` / `tr_test`）不被接受 —— 旧装机改名归 `legacy-migration`（D5）。
+ *
+ * 行内注释（`- impl   # 说明`，YAML 中 `#` 前须为空白）在归一化前剥离，与
+ * `compileCheck` 段的取值口径一致。
+ *
+ * @param entry - `rules:` 列表项的原文
+ */
+export function normalizeRuleEntry(entry: string): SkillType | null {
+    const value = stripInlineComment(entry).trim();
+    if (value.length === 0) {
+        return null;
+    }
+    if (isSkillType(value)) {
+        return value;
+    }
+    const bare = value.endsWith('.md') ? value.slice(0, -'.md'.length) : value;
+    if (isSkillType(bare)) {
+        return bare;
+    }
+    return ruleFileTypeFor(value.endsWith('.md') ? value : `${value}.md`);
+}
+
+/**
+ * `rules:` 列表条目的归一化告警文本。
+ *
+ * @param entry - 无法识别的条目原文
+ */
+function ruleEntryWarning(entry: string): string {
+    return (
+        `rules: 条目「${entry}」无法识别，已忽略（规则文件不会生效，配置原文保留）；` +
+        `可用类型 id（${SKILL_TYPE_IDS.join(' / ')}）或语义名（如 coding-rules / testing-rules）`
+    );
+}
+
+/**
  * 极简解析 config.yaml：
  *   context: | 后跟缩进块（多行文本）
  *   rules: 下挂 "- <type>" 列表项
  */
 export function parseProjectConfig(raw: string): ProjectConfig {
     const lines = raw.split(/\r?\n/);
-    const config: ProjectConfig = { context: '', rules: [], workflows: [], tools: [], skills: [] };
+    const config: ProjectConfig = { context: '', rules: [], ruleWarnings: [], workflows: [], tools: [], skills: [] };
 
     let i = 0;
     while (i < lines.length) {
@@ -642,7 +696,20 @@ export function parseProjectConfig(raw: string): ProjectConfig {
         i++;
     }
     // 列表段（workflow id 连字符形式如 spec-explore，与 rules 类型正交，故这里不校验类型）
-    config.rules = readListSection(raw, /^rules:/).filter(isSkillType);
+    // rules 条目归一化（类型 id canonical + 语义名兼容），同类型按首次出现去重并逐条告警
+    const seenTypes = new Set<SkillType>();
+    for (const entry of readListSection(raw, /^rules:/)) {
+        const type = normalizeRuleEntry(entry);
+        if (type === null) {
+            config.ruleWarnings.push(ruleEntryWarning(entry));
+            continue;
+        }
+        if (seenTypes.has(type)) {
+            continue;
+        }
+        seenTypes.add(type);
+        config.rules.push(type);
+    }
     config.workflows = readListSection(raw, /^workflows:/);
     config.tools = readListSection(raw, /^tools:/);
     // 项目技能段：两级列表（角色组 + 裸名条目）
@@ -713,10 +780,60 @@ export function readSkillsSection(raw: string): ProjectSkillGroup[] {
 }
 
 /**
- * 读取 config.yaml 中某个缩进列表段的条目（按出现顺序）。
+ * 列表条目行判定（YAML 块序列）。
+ *
+ * 缩进可有可无：`rules:` 下的 `- impl` 与 `  - impl` 都是合法 YAML 序列条目；
+ * 早先只认缩进形态，导致零缩进配置被读成空列表并在对齐时重复追加。
+ */
+function isListEntryLine(line: string): boolean {
+    return /^\s*-\s/.test(line);
+}
+
+/** 从 `from` 起找第一个非空、非注释行的下标（到文末返回 lines.length） */
+function nextSignificantLine(lines: string[], from: number): number {
+    let i = from;
+    while (i < lines.length && (lines[i].trim() === '' || /^\s*#/.test(lines[i]))) {
+        i++;
+    }
+    return i;
+}
+
+/**
+ * 列表段的段体结束位置（条目 / 段内空行 / 段内注释都属段体）。
+ *
+ * 空行与注释行只在**其后仍有条目**时才计入段体：段尾的空行与注释属于段外，
+ * 必须留给调用方逐字保留（否则会吞掉用户写在列表后的注释）。
+ *
+ * @param lines - config 全文按行拆分
+ * @param start - 段头下一行的下标
+ */
+function findListBodyEnd(lines: string[], start: number): number {
+    let i = start;
+    while (i < lines.length) {
+        if (isListEntryLine(lines[i])) {
+            i++;
+            continue;
+        }
+        if (lines[i].trim() === '' || /^\s*#/.test(lines[i])) {
+            const next = nextSignificantLine(lines, i);
+            if (next < lines.length && isListEntryLine(lines[next])) {
+                i = next;
+                continue;
+            }
+        }
+        break;
+    }
+    return i;
+}
+
+/**
+ * 读取 config.yaml 中某个列表段的条目（按出现顺序）。
  *
  * 供解析与遗留迁移共用：迁移须读**旧**类型 id 与旧 workflow id，
  * 而 `parseProjectConfig` 会按新类型过滤，故不能复用它读旧值。
+ *
+ * 段体规则见 {@link findListBodyEnd}：条目行（缩进可有可无）、段内空行与注释不结束段体；
+ * 仅返回条目行（空行与注释行不计入条目）。
  *
  * @param raw - config 原始内容
  * @param sectionHead - 段头匹配（如 /^rules:/）
@@ -729,13 +846,15 @@ export function readListSection(raw: string, sectionHead: RegExp): string[] {
             continue;
         }
         const items: string[] = [];
-        let j = i + 1;
-        while (j < lines.length && /^\s+-\s/.test(lines[j])) {
-            const item = lines[j].replace(/^\s+-\s/, '').trim();
+        const end = findListBodyEnd(lines, i + 1);
+        for (let j = i + 1; j < end; j++) {
+            if (!isListEntryLine(lines[j])) {
+                continue;
+            }
+            const item = lines[j].replace(/^\s*-\s/, '').trim();
             if (item.length > 0) {
                 items.push(item);
             }
-            j++;
         }
         return items;
     }
@@ -774,11 +893,12 @@ export function readProjectConfig(projectRoot: string): ResolvedProjectConfig | 
     if (raw === null) {
         return null;
     }
-    const { context, rules, workflows, tools, skills } = parseProjectConfig(raw);
+    const { context, rules, ruleWarnings, workflows, tools, skills } = parseProjectConfig(raw);
     const resolved: ResolvedProjectConfig = {
         context,
         rules: {},
         missingRuleFiles: [],
+        ruleWarnings,
         workflows,
         tools,
         skills,
@@ -944,9 +1064,11 @@ export function repairRuleFiles(projectRoot: string, options: RuleRepairOptions 
  * - `config.yaml` 不存在（created）→ 创建 config.yaml + 三份语义名规则文件；
  *   写文件前**先执行旧名检测删除**（无 config.yaml 但存在 impl.md 时不得逃过清理）；
  *   已存在的语义名文件不覆盖、不做常量对齐，记 WARN 提示改用 `iagent update` 修复；
- * - `config.yaml` 已存在（exists）→ 转 `repairRuleFiles`（旧名清理 / 缺失重建 / 人工域外对齐）。
+ * - `config.yaml` 已存在（exists）→ 转 `repairRuleFiles`（旧名清理 / 缺失重建 / 人工域外对齐），
+ *   再执行 `alignRulesInConfig`（`rules:` 段非破坏补齐）。
  *
- * `config.yaml` 本身仍按「已存在不重生成、逐字保留用户内容」处理。
+ * `config.yaml` 的保留语义为「**除 `rules:` 段外**逐字保留」—— `rules:` 段只做非破坏对齐
+ * （已覆盖管理型三类型时零写入），其余段（含未知段与注释）MUST 逐字保留。
  *
  * @param projectRoot - 项目根目录
  * @param options - preservePaths：本轮 legacy 迁移产出的规则文件（两分支均透传）
@@ -958,6 +1080,8 @@ export function ensureProjectConfig(
     state: 'created' | 'exists';
     ruleFiles: string[];
     ruleRepair: RuleRepairReport;
+    /** `rules:` 段对齐结果（created 分支为空操作） */
+    ruleAlign: RuleAlignResult;
 } {
     const configPath = path.join(projectRoot, CONFIG_FILE_NAME);
     if (fs.existsSync(configPath)) {
@@ -965,6 +1089,7 @@ export function ensureProjectConfig(
             state: 'exists',
             ruleFiles: [],
             ruleRepair: repairRuleFiles(projectRoot, { preservePaths: options.preservePaths }),
+            ruleAlign: alignRulesInConfig(projectRoot),
         };
     }
 
@@ -998,7 +1123,7 @@ export function ensureProjectConfig(
         created.push(path.relative(projectRoot, ruleFile));
         ruleRepair.created.push(rel);
     }
-    return { state: 'created', ruleFiles: created, ruleRepair };
+    return { state: 'created', ruleFiles: created, ruleRepair, ruleAlign: emptyRuleAlign() };
 }
 
 /**
@@ -1101,13 +1226,15 @@ function replaceConfigSection(
     fs.writeFileSync(path.join(projectRoot, CONFIG_FILE_NAME), content, 'utf8');
 }
 
-/** 缩进列表段（rules / workflows / tools）的段体结束位置 */
+/**
+ * 列表段（rules / workflows / tools）的段体结束位置。
+ *
+ * 与 {@link readListSection} 共用同一扫描口径：零缩进条目、段内空行与段内注释
+ * 都属段体，使读取与回写对「段体范围」的判定一致（否则回写会把旧条目留在段外，
+ * 造成重复追加）。
+ */
 export function findListSectionEnd(lines: string[], start: number): number {
-    let i = start;
-    while (i < lines.length && /^\s+-\s/.test(lines[i])) {
-        i++;
-    }
-    return i;
+    return findListBodyEnd(lines, start);
 }
 
 /**
@@ -1246,6 +1373,104 @@ export function writeContextToConfig(projectRoot: string, context: string): void
             }
         }
     );
+}
+
+/**
+ * 回写 config.yaml 的 `rules:` 段（保留其余行逐字不变）。
+ *
+ * 逐行段替换（复用 `replaceConfigSection`），MUST NOT 重新序列化整个 YAML ——
+ * 注释行与未知段（如 `skills` / `compileCheck`）逐字保留。
+ *
+ * @param projectRoot - 项目根目录
+ * @param types - 要写入的规则类型（顺序即注入顺序）
+ */
+export function writeRulesToConfig(projectRoot: string, types: readonly SkillType[]): void {
+    replaceConfigSection(
+        projectRoot,
+        /^rules:/,
+        findListSectionEnd,
+        (out) => {
+            out.push('rules:');
+            for (const type of types) {
+                out.push(`  - ${type}`);
+            }
+        }
+    );
+}
+
+/** `alignRulesInConfig` 结果 */
+export interface RuleAlignResult {
+    /** unchanged：三类型已被任一形态覆盖（零写入）；aligned：已追加缺失类型；failed：写入失败 */
+    state: 'unchanged' | 'aligned' | 'failed';
+    /** 本次追加的类型（仅 aligned 时非空） */
+    added: SkillType[];
+    /** 告警行（写入失败等） */
+    warnings: string[];
+}
+
+/** 空对齐结果 */
+function emptyRuleAlign(): RuleAlignResult {
+    return { state: 'unchanged', added: [], warnings: [] };
+}
+
+/**
+ * `rules:` 段非破坏对齐（D2 / D6）。
+ *
+ * 判定管理型三类型（`impl` / `test` / `spec`）是否均已被**任一形态**（类型 id 或语义名）
+ * 覆盖：全已覆盖 → `unchanged`（文件字节不变，幂等）；否则把缺失类型**追加到既有段体
+ * 末尾**并写回。
+ *
+ * 约束：段体原文（既有条目、行内注释、段内注释行，含无法识别的条目）逐字保留、顺序不变；
+ * MUST NOT 删除声明了但文件缺失的条目；`rules:` 段缺失时按段替换的 `appendWhenMissing`
+ * 默认语义追加该段。写入失败只记 WARN，MUST NOT 抛出或中断调用方。
+ *
+ * @param projectRoot - 项目根目录
+ */
+export function alignRulesInConfig(projectRoot: string): RuleAlignResult {
+    const result = emptyRuleAlign();
+    const raw = readConfigRaw(projectRoot);
+    if (raw === null) {
+        // 无 config.yaml：由 ensureProjectConfig 的 created 分支负责生成规范默认内容
+        return result;
+    }
+    const entries = readListSection(raw, /^rules:/);
+    const covered = new Set<SkillType>();
+    for (const entry of entries) {
+        const type = normalizeRuleEntry(entry);
+        if (type !== null) {
+            covered.add(type);
+        }
+    }
+    const missing = MANAGED_RULE_TYPES.filter((type) => !covered.has(type));
+    if (missing.length === 0) {
+        return result;
+    }
+    // 段体原文（条目 / 行内注释 / 段内注释行）逐字保留，只在其后追加缺失类型
+    const lines = raw.split(/\r?\n/);
+    const headIndex = lines.findIndex((line) => /^rules:/.test(line));
+    const bodyEnd = findListBodyEnd(lines, headIndex + 1);
+    const bodyLines = lines.slice(headIndex + 1, bodyEnd);
+    try {
+        replaceConfigSection(
+            projectRoot,
+            /^rules:/,
+            findListSectionEnd,
+            (out) => {
+                out.push('rules:');
+                out.push(...bodyLines);
+                for (const type of missing) {
+                    out.push(`  - ${type}`);
+                }
+            }
+        );
+    } catch (error) {
+        result.state = 'failed';
+        result.warnings.push(`rules: 段对齐写入失败（已跳过）：${describeError(error)}`);
+        return result;
+    }
+    result.state = 'aligned';
+    result.added = missing;
+    return result;
 }
 
 /**
