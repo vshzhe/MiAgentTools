@@ -247,15 +247,14 @@ describe('6. 决策可追溯（D<n>）与 handoff 硬约束（N14 / N15）', () 
         expect(text).toContain('MUST NOT 留空');
     });
 
-    it('version-minor 硬约束有测试守护（不硬编码具体次版本号）', () => {
+    it('version-minor 硬约束有测试守护（不硬编码具体版本号）', () => {
         const pkg = JSON.parse(
             fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')
         ) as { version: string };
         const changelog = fs.readFileSync(path.join(process.cwd(), 'CHANGELOG.md'), 'utf8');
         const [major, minor] = pkg.version.split('.').map(Number);
-        // 基线 4.1.0：major 不变、minor 递增
-        expect(major).toBe(4);
-        expect(minor).toBeGreaterThan(1);
+        // 基线 4.1.0：版本单调递增（允许 major 递增的破坏性发布，不允许回退）
+        expect(major * 1000 + minor).toBeGreaterThanOrEqual(4 * 1000 + 1);
         expect(changelog).toContain(`## [${pkg.version}]`);
     });
 

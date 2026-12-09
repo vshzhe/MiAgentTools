@@ -65,9 +65,8 @@ export const DEPS: Record<string, readonly string[]> = {
     'workflow': ['spec-explore', 'spec-propose', 'spec-verify-proposal', 'proposal-review', 'spec-apply', 'spec-archive'],
     'auto-workflow': ['spec-explore', 'spec-propose', 'spec-verify-proposal', 'proposal-review', 'spec-apply', 'spec-archive'],
     'debug': ['spec-verify-proposal'],
-    // spec-update ⇒ spec-apply（再实现优化）/ spec-verify（三维度一致性验证）/ test（能力测试对比用例）
-    // / debug（轻量差异定位无结论时的降级委派目标）—— 均为正文实际委派目标，随装补全避免死引用
-    'spec-update': ['spec-apply', 'spec-verify', 'test', 'debug'],
+    // spec-update 无依赖：改造后正文不委派任何技能（实现 / 验证 / 测试均内联），
+    // 故 DEPS 与 CONDITIONAL_DELEGATIONS（host-orchestration/render.ts）均不登记该键
 };
 
 /** resolveWorkflows 结果 */

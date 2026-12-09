@@ -754,7 +754,7 @@ describe('4.7 确认门白名单与协议门清单对齐', () => {
 describe('3.6 编排注入面派生与四宿主产物', () => {
     const skills = getSkillTemplates();
 
-    it('派生结果覆盖既有 7 个委派技能，且与模板 Skill(...) 一一对应（归档类已退出）', () => {
+    it('派生结果覆盖既有 7 个委派技能，且与模板 Skill(...) 一一对应（归档类与 spec-update 已退出）', () => {
         const derived = deriveOrchestrationDelegations(
             skills.map(({ template, commandId }) => ({
                 commandId,
@@ -768,7 +768,6 @@ describe('3.6 编排注入面派生与四宿主产物', () => {
             'project-init',
             'spec-apply',
             'spec-propose',
-            'spec-update',
             'workflow',
         ]);
         for (const { template, commandId } of skills) {

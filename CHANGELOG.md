@@ -7,6 +7,31 @@
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-09
+
+### BREAKING
+
+- **`spec-update` 改为既有提案的增量修订通道**（`src/core/templates/workflows/spec-update.ts`）：
+  从「四环节闭环（含归档复活复制 + 能力对比）」改为六步内联流程 —— 前置校验 → 读取既有提案与实现 →
+  偏差定位（三出口）→ ⛔ 破坏性改动确认门 + 章节级回写 → 分支准入 + 内联修复 + 编译与受影响测试 →
+  修订记录 + 自动合并 + 回执。主 SKILL.md 由 150 行收紧至 73 行。
+  - **移除已归档变更的复活复制**：目标位于 `openspec/changes/archive/` 时阻断并提示新建提案；
+    不再执行 `cpSync` 与 `update-<原名>-<YYYYMMDD>` 命名（归档目录只读不变）
+  - **移除 `capability-comparison.md`**：修复前后证据改写入 `revision.md` 条目的「回归证据」行
+  - **随装依赖 4 → 0**：`DEPS['spec-update']` 与 `CONDITIONAL_DELEGATIONS['spec-update']` 清空，
+    不再注入 `spec-apply` / `spec-verify` / `test` / `debug`（实现与验证全部内联）
+
+### Changed
+
+- `spec-update` 白名单去掉全部 `Skill(...)` 委派条目，补入编译 / 测试命令（`Bash(pnpm:*)` / `Bash(tsc:*)` 等）
+- `revision.md` 条目字段扩充「回归证据」（编译 + 受影响测试结论），替代原能力对比制品
+- 与 `iagent-debug` 的边界保持不变（更新提案 vs 孤立缺陷）；仅去掉「无结论时降级委派 debug」，
+  改为三出口（补充证据 / 改用 debug / 返回）
+
+### Added
+
+- `spec-update` 行为变更强制补回归测试（`tasks.md` `[测试]` 任务 + 测试代码）
+
 ## [4.25.0] - 2026-12-07
 
 ### Added
@@ -2119,7 +2144,7 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v4.25.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.0.0...HEAD
 [4.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.1...v4.25.0
 [4.24.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.0...v4.24.1
 [4.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.23.0...v4.24.0

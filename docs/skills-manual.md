@@ -112,7 +112,7 @@ MiAgentTools 是 AI Agent 技能生成与管理 CLI，按技能类型生成 `iag
 | `iagent_spec_archive` | `/iagent:spec-archive` | 归档变更：delta 合并主规格、记忆同步、需求文档只读报告 | change-name → `archive/` + 主规格 |
 | `iagent_spec_bulk_archive` | `/iagent:spec-bulk-archive` | 批量归档多个已完成变更 + 冲突解决 | 变更列表 → 归档批次 |
 | `iagent_spec_verify_proposal` | `/iagent:spec-verify-proposal` | 提案验证门：D1-D10 量化评分（阈值 90%） | change-name → 评分报告 |
-| `iagent_spec_update` | `/iagent:spec-update` | **修订已实现的变更**：测试后发现问题 → 探索分析（双轨根因，可降级 `debug`）→ 原地更新提案 + `revision.md` → 再实现（委派 `spec-apply`）→ 能力测试对比 | change-name + 测试问题描述 → 改写制品 + `revision.md` + `capability-comparison.md` |
+| `iagent_spec_update` | `/iagent:spec-update` | **修订已实现的变更**（既有提案的增量修订通道）：读取既有提案与实现 → 偏差定位（三出口）→ ⛔ 门 → 章节级回写 → 内联修复与编译/受影响测试 → 追加 `revision.md` | change-name + 问题描述 → 命中章节回写 + `revision.md`（含回归证据）；已归档变更阻断 |
 
 > 自定义 iagent 流程为 **Markdown-first**：新变更以 `proposal.md`、`design.md`、`specs/**/*.md`、`tasks.md`
 > 为唯一可编辑真源；CLI `--json` 仅为机器响应。历史 `change.json` / `tasks.json` 只读兼容，

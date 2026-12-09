@@ -290,6 +290,7 @@ describe('调用类白名单条目（MCP / Skill 委派 / 子代理派发）', (
         );
         // 判据自检：命中数不得为 0，否则断言静默空转
         // 13 = 既有 10 项 + 生成侧套件（frontend/backend-skill-gen 正文含 codegraph_explore）+ spec-update
+        // spec-update 改为全内联后仍保留 CodeGraph 双写（偏差定位需检索实现）
         expect(derived.length).toBe(13);
         for (const { template } of derived) {
             expectCodegraphEntries(template);
@@ -320,7 +321,7 @@ describe('调用类白名单条目（MCP / Skill 委派 / 子代理派发）', (
             parseEntries(template.allowedTools).some((entry) => entry.startsWith('Skill('))
         );
         // 委派技能集合（回归锁）：白名单声明委派即意味着该技能正文存在委派动作
-        // 归档类已移除唯一的需求文档委派条目 ⇒ 退出编排委派面（9 → 7）
+        // 归档类移除需求文档委派 ⇒ 8；spec-update 改全内联（零委派）⇒ 7
         expect(delegating.map((s) => s.commandId).sort()).toEqual([
             'auto-workflow',
             'debug',
@@ -328,7 +329,6 @@ describe('调用类白名单条目（MCP / Skill 委派 / 子代理派发）', (
             'project-init',
             'spec-apply',
             'spec-propose',
-            'spec-update',
             'workflow',
         ]);
 

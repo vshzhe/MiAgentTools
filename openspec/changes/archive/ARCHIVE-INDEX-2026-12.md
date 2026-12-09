@@ -10,6 +10,7 @@
 |---------|---------|------|------|
 | 2026-12-07 | align-config-rules | config | 消除 config.yaml rules 声明与规则文件的静默不一致 [含测试/使用说明] |
 | 2026-12-07 | doctor-orphans-and-docs-alignment | doctor | 修复 doctor 孤儿误报（工具 id 误作 workflow id，172→12）并增量对齐项目知识文档 [含测试/使用说明] |
+| 2026-12-09 | simplify-spec-update | spec | spec-update 改为既有提案的增量修订通道（六步内联、零委派） [含测试/使用说明] |
 
 ---
 
@@ -19,7 +20,8 @@
 |------|-------|---------|
 | config | 1 | align-config-rules (2026-12-07) |
 | doctor | 1 | doctor-orphans-and-docs-alignment (2026-12-07) |
+| spec | 1 | simplify-spec-update (2026-12-09) |
 
 ---
 
-*更新时间: 2026-12-07*
+*更新时间: 2026-12-09*

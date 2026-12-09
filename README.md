@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 4.25.0
+iagent --version    # 输出 5.0.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@4.25.0 --version
+npx mi-agent-tools@5.0.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@4.25.0
+npm install --save-dev mi-agent-tools@5.0.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -188,7 +188,7 @@ iagent update --tools claude
 | :--- | :--- |
 | `/iagent:workflow` | 一站式引导工作流（探索→提案→验证→实现→归档） |
 | `/iagent:auto-workflow` | 全自动管线（探索→提案→验证→自动实现→review→归档；仅 L1-L5 与流程确认门需拍板，归档前经归档确认门） |
-| `/iagent:spec-update` | 修订已实现的变更（测试后发现问题：探索分析→更新提案→再实现→能力测试对比） |
+| `/iagent:spec-update` | 修订已实现的变更（测试后发现问题：读取既有提案→偏差定位→章节回写→内联修复与验证） |
 | `/iagent:debug` | 一站式调试（复现→根因→修复→回归测试） |
 | `/iagent:project-init` | 初始化项目（目录结构、配置、脚手架） |
 | `/iagent:test` | 生成测试（目标驱动：先写用例再通过） |
@@ -200,17 +200,20 @@ iagent update --tools claude
 
 ### 修订已实现变更：spec-update
 
-变更已实现、用户测试后发现问题时，用 `/iagent:spec-update <变更名> <测试问题描述>` 走**同一变更身份**内的修复闭环（四环节顺序固定，不可重排）：
+变更已实现、用户测试后发现问题时，用 `/iagent:spec-update <变更名> <问题描述>` 走**既有提案的增量修订通道**（六步顺序固定，全程内联，不新建变更、不复制提案）：
 
-| 环节 | 做什么 | 出口 / 护栏 |
+| 步 | 做什么 | 出口 / 护栏 |
 | :--- | :--- | :--- |
-| 1 探索分析 | 轻量三方差异定位（变更制品 ↔ 实际实现 ↔ 测试现象） | 无结论降级委派 `iagent-debug`；两者皆无结论 → 「根因未定位」且**不改任何制品** |
-| 2 更新提案 | 原地改写 `proposal.md` / `specs/**` / `design.md` / `tasks.md` + 追加 `revision.md` | 改写前 **⛔ 破坏性改动确认门**（不可豁免）；部分失败整体回滚 |
-| 3 再实现优化 | 委派 `iagent-spec-apply`（任务调度 + 编译检查 + 测试执行关卡） | 不自建实现调度 |
-| 4 能力测试对比 | 产出 `capability-comparison.md`（修复前 / 修复后 / 证据 / 结论）+ 委派 `iagent-spec-verify` | 结论 FAIL 时不进入归档出口 |
+| 1 前置校验 | 变更在活动区且 `tasks.md` 全勾选 | 未完成 → 指向 `spec-apply`；**已归档 → 阻断并提示新建提案**（归档目录只读） |
+| 2 读取既有提案与实现 | 读 proposal / specs / design / tasks / exploration + CodeGraph 定位实现 | 不复制变更目录、不新建变更；结论须带 `文件:行` |
+| 3 偏差定位 | 既有提案 ↔ 实际实现 ↔ 用户现象三方比对 | 无结论 → 三出口（补充证据 / 改用 `debug` / 返回），**不改制品** |
+| 4 回写清单 → 门 → 回写 | **⛔ 破坏性改动确认门**后只改命中章节 + 快照回滚 | 门不可豁免；写失败整体回滚 |
+| 5 分支准入 → 内联修复 → 验证 | `iagent/update-<change>` 分支；内联改码 + 编译与受影响测试 | 失败 → 代码保留、制品回滚，不自动 checkout/reset |
+| 6 修订记录 → 合并 → 回执 | 追加 `revision.md`（含**回归证据**）+ 验证 PASS 后自动合并 | 冲突不 abort；回执 `mergeAuthorized` |
 
-前置条件：目标变更存在且 `tasks.md` 已全部勾选（实现已完成）。已归档变更会先复制为
-`update-<原名>-<YYYYMMDD>` 再修订，**原归档目录保持不动**。
+> **BREAKING（5.0.0）**：不再支持对已归档变更「复活复制为 `update-<原名>-<日期>`」（改为阻断并提示新建提案）；
+> 不再产出 `capability-comparison.md`（修复前后证据改记入 `revision.md` 的回归证据行）；
+> `spec-update` 不再随装注入 `spec-apply` / `spec-verify` / `test` / `debug`（实现与验证全部内联）。
 
 ```bash
 # 在目标项目的 AI 会话中（Claude Code 示例）
