@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:c34a7b230ec7f54402d22d8ace328b974bd6af3654dd9032f0d44633bca2ee01"
+  generatedFingerprint: "sha256:dcabc95b1371f54071230a07a1c3951574c760056d9d1846903e9436045b75ff"
 ---
 
 **验证前先阅读 .iagent/rules/coding-rules.md 中的验证标准。**
@@ -477,6 +477,10 @@ iagent spec status --change "<name>" --json
 使用 status 的 `changeRoot` / `artifactPaths`（`artifactPaths.<id>.existingOutputPaths`）在变更目录中定位 `exploration.md` 与各制品，MUST NOT 自行拼接或猜测路径。
 先读取结构化证据：`<change-dir>/proposal.md`、`design.md`、`specs/**/*.md` 与 `tasks.md`；缺失时降级为存量 JSON 并记 WARN。
 <!-- /CMD:SKIP -->
+
+## 阶段收尾自评（教训沉淀）
+
+**教训**（细则 `Read references/lessons-protocol.md`）：触发信号 评分曾 FAIL 的维度经修复后转为 PASS（记录「判据不一致 / 证据缺失」类反复失分原因）；有教训则一次 `iagent lessons add`，无则直通。失败只 WARN，不阻断。
 
 ---
 

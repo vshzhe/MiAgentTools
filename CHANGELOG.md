@@ -7,7 +7,7 @@
 
 ## [Unreleased]
 
-## [5.1.0] - 2026-12-10
+## [5.2.0] - 2026-12-10
 
 ### Added
 
@@ -43,6 +43,26 @@
 
 - 新增 `openspec/docs/adr/0005-dimension-first-skill-distillation.md`
 - `README.md` / `docs/skills-manual.md` / `docs/agent-contract.md` / `AGENTS.md` / `docs/project/README.md` 同步维度化说明
+
+## [5.1.0] - 2026-12-10
+
+### Added
+
+- **教训沉淀（lesson capture）闭环**：使用过程中踩过的问题可被记录，后续技能按类型自动加载，防止重复犯错。
+  - **教训库**（新增 `src/core/lessons.ts`）：`.iagent/lessons/<topic>.md`，每主题一文件；条目录
+    `## L-<n> <标题>` + 症状 / 根因 / 正确做法 / 证据 / 适用范围 / 发现于 / 状态七个字段。
+  - **CLI 命令组**（新增 `src/commands/lessons.ts`）：`iagent lessons add|list|verify`
+    - `add`：以「标题 + 根因」指纹（sha256 前 12 位）去重；完全一致返回 `duplicate` no-op，
+      内容不同则新增并把旧条目标「待合并」——**不覆盖、不删除**历史条目
+    - `list --type/--scope`：按技能类型与路径 glob 筛选，默认只返 `active`，单次 ≤50 条（超出置 `truncated`）
+    - `verify`：无证据 / 待合并 / 悬空取代 / 取代环 / 超大 topic / 与 `rules/` 重复，只报不修
+  - **阶段收尾自评**（新增协议单一源 `src/core/templates/lessons-protocol.ts`）：`debug` /
+    `spec-apply` / `spec-verify-proposal` / `review` 四个技能在收尾段自评，有教训则经
+    `Bash(iagent:*)` 执行一次 `iagent lessons add`；无教训直通。失败只 WARN，**不阻断收尾与归档**
+  - **`iagent doctor` 增 `lessons` 检查面**：健康度发现与 `lessons verify` 同源，全部 warning/info 级，
+    `ok` 语义不变
+  - **`iagent rules --json` 输出形状不变**：教训**不**并入规则三层（`always` / `phase` / `onDemand`），
+    加载走独立入口并在规则基线之后发生
 
 ## [5.0.0] - 2026-12-09
 
@@ -2181,7 +2201,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.1.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.2.0...HEAD
+[5.2.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.0.0...v5.1.0
 [4.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.1...v4.25.0
 [4.24.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.0...v4.24.1

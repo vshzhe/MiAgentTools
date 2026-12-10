@@ -7,6 +7,11 @@ import { skillDelegation } from '../tool-whitelist.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 import { DYNAMIC_RULE_LOADING_FULL } from '../rule-loading-protocol.js';
 import {
+    LESSONS_PROTOCOL_FULL,
+    LESSONS_PROTOCOL_REFERENCE,
+    renderLessonProtocolPointer,
+} from '../lessons-protocol.js';
+import {
     BRANCH_ISOLATION_FULL,
     renderApplyBranchAdmission,
     renderBranchStateSection,
@@ -278,7 +283,7 @@ export function getSpecApplyChangeSkillTemplate(): SkillTemplate {
         description: '实现变更。当 openspec/changes/ 下已有变更制品（proposal/specs/design/tasks），需要基于规格驱动实现任务清单时使用；触发词"实现变更 / apply / 执行任务 / 按规格实现"；NOT for 无变更制品时直接描述需求（改用 iagent_workflow 引导生成制品后再实现）。',
         allowedTools: `Read, Write, Edit, Glob, Grep, Bash(iagent:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(node:*), Bash(git:*), Bash(tsc:*), Bash(mvn:*), Bash(ant:*), Bash(gradle:*), Bash(go:*), Bash(cargo:*), ${skillDelegation(['test'])}`,
         type: 'spec',
-        instructions: `**实现前按三层读取规则与技能（MUST NOT 全量读取）：① \`iagent rules --json --type impl\` → \`always\` 层（config context / \`CLAUDE.md\` / \`AGENTS.md\`）恒读、\`phase\` 层（\`coding-rules.md\`）MUST 读、\`onDemand\` 层与本次实现相关时读；② \`iagent skills --json --phase implement\` → 读取筛选结果（design-only 不要求；范围/维度明确时可加 \`--scope\` / \`--dimension\`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；\`validation.status=incomplete\` 记 WARN 并列入回执 \`skillsIncomplete\`；回执 SHALL 携带 \`rulesRead\` / \`rulesSkipped\` / \`skillsRead\` / \`skillsReadDimensions\` / \`skillsSkipped\`。三层细则见 \`references/rule-loading.md\`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
+        instructions: `**实现前按三层读取规则与技能（MUST NOT 全量读取）：① \`iagent rules --json --type impl\` → \`always\` 层（config context / \`CLAUDE.md\` / \`AGENTS.md\`）恒读、\`phase\` 层（\`coding-rules.md\`）MUST 读、\`onDemand\` 层与本次实现相关时读；② \`iagent skills --json --phase implement\` → 读取筛选结果（design-only 不要求；可加 \`--scope\`/\`--dimension\`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；\`validation.status=incomplete\` 记 WARN 并列入回执 \`skillsIncomplete\`；回执携带 \`rulesRead\` / \`rulesSkipped\` / \`skillsRead\` / \`skillsReadDimensions\` / \`skillsSkipped\`。细则见 \`references/rule-loading.md\`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
 
 按 openspec/changes/ 下的变更制品（proposal/specs/design/tasks）实现任务。
 
@@ -292,7 +297,7 @@ ${renderDelegationModeContract()}
 
 **执行方式与增量复验（强制）**：
 
-- 本阶段由**主 agent 内联**执行，回执声明 \`executionMode=inline\` / \`independence=self\` / \`readScope\` / \`skillsRead\`（已读项目技能路径）/ \`skillsReadDimensions\`（已读维度去重升序）/ \`skillsIncomplete\`；配置为空时两者均为空数组；读取判定仍以 \`phases\` 为准，MUST NOT 因 \`dimension\` 改变；MUST NOT 派发 \`Agent\` / \`Task\` 子代理；兼容窗内旧 \`subagent\` 回执记 deprecation WARN。\`iagent_test\` 子阶段以内联技能调用执行。
+- 本阶段由主 agent 内联执行，回执声明 \`executionMode=inline\` / \`independence=self\` / \`readScope\` / \`skillsRead\` / \`skillsReadDimensions\` / \`skillsIncomplete\`；MUST NOT 派发 \`Agent\` / \`Task\` 子代理；兼容窗内旧 \`subagent\` 回执记 deprecation WARN。\`iagent_test\` 子阶段以内联技能调用执行。
 - 子代理 MUST FIRST 读 handoff 包「## 制品清单」，按锚点增量读取；回执写 readScope。
 - handoff 包内并列节 \`## 硬约束\` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。
 - 增量复验：验证 FAIL 修复后新开只读代理，传 fixDiff + 上轮 reportPath；只验证增量并对未覆盖范围输出 residual 清单；禁止 resume 充当复验（contextReplay=true 记 WARN）。
@@ -508,6 +513,8 @@ ${renderDelegationModeContract()}
    - **证据**：写 \`.openspec-tmp/pipeline-<change-name>/test-report.md\`（九列 + \`**summary**: status=<pass|fail|not-applicable|disabled>, commands=<n>, totalPass=<n>, totalFail=<n>\`），向 handoff 包追加 \`test\` 行。
    - **实现一致性门**：运行 \`iagent spec conformance --change "<name>" --strict --rules-read "<...>" --json\` 并写 \`conformance-report.md\`；三层覆盖 + \`rulesRead\` / \`skillsRead\` 完整性（\`skills-not-read\` fail / \`skills-incomplete\` WARN）；\`fail\` / 证据缺失 → 暂停，MUST NOT 进入 Step 10。
 
+9.9 **收尾自评（非阻断）** ${renderLessonProtocolPointer('§8 或 §9 曾失败并经修复通过')}
+
 10. **统一临时工作区清理（保留编译 / 测试 / 一致性证据与 handoff 包）** ⚠️ 强制
    - 编译检查（§8）与测试执行门（§9）都结束后执行**一次**清理；清理对象**只限临时脚本与草稿**（编译校验脚本、临时配置、草稿输出等）
    - **MUST 保留** \`.openspec-tmp/pipeline-<change-name>/compile-report.md\`、\`test-report.md\`、\`conformance-report.md\` 与 \`handoff-pack.md\` 至**父流程归档收尾** —— 它们是父流程就绪检查的唯一判据，MUST NOT 在此删除；**迁移期同时识别旧前缀 \`apply-<change-name>/\`**
@@ -577,6 +584,7 @@ ${renderDelegationModeContract()}
         compatibility: '依赖 iagent CLI（spec 命令组）。',
         metadata: { author: 'mi-agent-tools' },
         references: [
+            { path: LESSONS_PROTOCOL_REFERENCE, content: LESSONS_PROTOCOL_FULL },
             { path: 'references/rule-loading.md', content: DYNAMIC_RULE_LOADING_FULL },
             { path: 'references/batch-scheduling.md', content: BATCH_SCHEDULING_FULL },
             { path: 'references/compile-check.md', content: COMPILE_CHECK_DETAIL },

@@ -91,7 +91,25 @@ CLI 返回结构（单类型）：
 - 按 \`always\` 层继续，**MUST NOT 回退为全量读取**
 - 在产物中记 WARN 一行：\`规则基线：技能类型 <type> 无对应规则文件，已回退常驻基线\`
 
-## 8. 与 handoff 规范要点的关系
+## 8. 教训加载的边界（lesson capture）
+
+教训库（\`.iagent/lessons/<topic>.md\`）是**运行期实然反馈**，与上述三层是两套体系：
+
+| 维度 | 规则三层 | 教训库 |
+| :--- | :--- | :--- |
+| 语义 | 事前约束（应然） | 事后反馈（实然） |
+| 写入 | 人写 / \`project-init\` 蒸馏 / \`repairRuleFiles\` 对齐 | 技能阶段收尾自评自动写入 |
+| 加载 | \`iagent rules --json --type <id>\` | \`iagent lessons list --json --type <id> [--scope <glob>]\` |
+| 时机 | 技能启动期的规则基线 | **规则基线之后**，进入实质工作之前 |
+
+硬性约束：
+
+- 教训 MUST NOT 计入 \`always\` / \`phase\` / \`onDemand\` 任一层；\`classifyRuleSources\` 与 \`iagent rules --json\` 的输出形状 MUST NOT 因教训库改变。
+- 教训 MUST NOT 在技能启动期全量读取；单次 \`list\` 最多 50 条（超出置 \`truncated\`）。
+- 按证据强度分级：有证据 → 必读；无证据 → 参考（不作硬约束）；\`待合并\` / \`superseded\` → 默认不加载。
+- 读取失败 → 记 WARN 并声明「教训未读」，MUST NOT 伪装为已读。
+
+## 9. 与 handoff 规范要点的关系
 
 \`iagent_spec_propose\` 生成 handoff \`## 规范要点\` 时：
 

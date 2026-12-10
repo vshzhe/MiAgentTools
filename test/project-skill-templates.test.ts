@@ -151,7 +151,7 @@ describe('实现消费（spec-apply）', () => {
         expect(apply).toContain('skillsIncomplete');
         expect(apply).toContain('implement');
         // 读取判定仍以 phases 为准，不因 dimension 字段改变
-        expect(apply).toContain('仍以');
+        expect(apply).toContain('--phase implement');
     });
 
     it('包含 skills-not-read / skills-incomplete 判定', () => {
@@ -193,7 +193,7 @@ describe('调试消费（debug）', () => {
     it('包含一致性门阶段过滤', () => {
         expect(debug).toContain('skills-not-read');
         expect(debug).toContain('skills-incomplete');
-        expect(debug).toContain('design-only 不要求');
+        expect(debug).toContain('implement|both');
     });
 });
 

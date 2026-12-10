@@ -3,6 +3,11 @@
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
+import {
+    LESSONS_PROTOCOL_FULL,
+    LESSONS_PROTOCOL_REFERENCE,
+    renderLessonProtocolPointer,
+} from '../lessons-protocol.js';
 
 export function getReviewSkillTemplate(): SkillTemplate {
     return {
@@ -77,12 +82,19 @@ export function getReviewSkillTemplate(): SkillTemplate {
 
    检出变更关联时：报告标注关联变更名与「提案与实现一致性检查」结论（语义层结论与结构层结论并列呈现）。
 
+## 阶段收尾自评（教训沉淀）
+
+${renderLessonProtocolPointer('报告中存在 CRITICAL 或 WARNING 级发现（SUGGESTION 不写教训）')}
+
 ## 约束
 
 - 只审查不改码：发现问题列出报告，修复需用户确认后衔接 \`iagent_workflow\`
 - 不报告纯风格偏好（引号、空行数量）除非项目规范明确要求
 - 发现优点也可以简短肯定，但重点是问题`,
         license: 'MIT',
+        references: [
+            { path: LESSONS_PROTOCOL_REFERENCE, content: LESSONS_PROTOCOL_FULL },
+        ],
         compatibility: '无特殊依赖，通用环境可用。',
         metadata: { author: 'mi-agent-tools' },
     };

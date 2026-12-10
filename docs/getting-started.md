@@ -30,13 +30,30 @@ your-project/
 ├── .codex/skills/                     # Codex 工具（仅技能）
 └── .iagent/
     ├── config.yaml                    # 项目背景 + 规则引用 + workflow 选择
-    └── rules/
-        ├── coding-rules.md            # 实现类规则（impl 域，每行一条）
-        ├── testing-rules.md           # 测试类规则（test 域）
-        └── spec.md                    # 规格驱动规则（spec 域）
+    ├── rules/
+    │   ├── coding-rules.md            # 实现类规则（impl 域，每行一条）
+    │   ├── testing-rules.md           # 测试类规则（test 域）
+    │   └── spec.md                    # 规格驱动规则（spec 域）
+    └── lessons/                       # 教训库（技能收尾自评自动写入，按类型加载）
+        └── <topic>.md
 ```
 
 `.iagent/` 建议提交到 git —— 团队成员 init 后即共享同一套项目约束。
+
+## 教训库（自动积累的踩坑记录）
+
+`iagent` 的 `debug` / `spec-apply` / `spec-verify-proposal` / `review` 四个技能在**阶段收尾**时
+会自评：本阶段若出现过失败、重试或修复，就经 `iagent lessons add` 自动把「症状 / 根因 / 正确做法 /
+证据 / 适用范围」写成一条教训（`.iagent/lessons/<topic>.md`）。后续技能在规则基线之后按类型拉取
+相关条目，避免同一个坑反复踩。
+
+```bash
+iagent lessons list --type spec        # 查看本类型可加载的教训
+iagent lessons verify                  # 健康度：无证据 / 待合并 / 悬空取代 / 超大 topic
+iagent lessons add --topic <t> --title "..." --root-cause "..." --fix "..."
+```
+
+教训是**运行期反馈**，与 `rules/`（事前约束）互不替代；写入失败只告警，不会阻断技能收尾或归档。
 
 ## 定制项目约束
 

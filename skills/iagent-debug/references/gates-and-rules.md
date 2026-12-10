@@ -33,7 +33,7 @@
 
 **⚠️ 强制: 本步在 2.1.6 之后、2.2 CodeGraph 排查之前执行。**
 
-1. 运行 `iagent skills --json --phase design` 枚举**按阶段筛选**后的技能（`design` 匹配 `phases` 含 `design` 或 `both`）；每条标注 `dimension`（无则 —），`coverage.missing` 非空时列出缺失维度并记 WARN（不阻断）
+1. 运行 `iagent skills --json --phase design` 枚举设计阶段技能（`design` / `both`），每条标注 `dimension`；`coverage.missing` 非空时列出
 2. 读取筛选结果中 `exists=true` 的技能，把「源 / 存在性 / 读取状态 / 完整性 / 关键约束摘要」写入诊断记录（与规则基线并列、互不替代）；缺陷已明确只涉前端或只涉后端时 MAY 追加 `--scope`，未明确时 MUST NOT 传
 3. 配置为空 / 全部缺失 → 记「无技能配置」并继续；读取失败 → WARN 并标「未读」；`validation.status=incomplete` → WARN 并列出缺失章节 / 占位符 / 无证据规则数，MUST NOT 当作完整规范使用
 4. 根因分析与修复方案以技能为约束；技能与代码冲突时显式呈现（代码事实优先）

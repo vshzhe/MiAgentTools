@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:c32181bfbfcfe138e76eff95c9557b2b18c99cbaa324df32cb320f02228756dc"
+  generatedFingerprint: "sha256:841da559fbe5d569402304f7f45c26e88ab2866620e6a749ebd37e7953592bdc"
 ---
 
 
@@ -199,7 +199,7 @@ bug 无法用自动化测试捕获时（环境相关行为 / 时序 / 仅 UI）�
 
 ## Phase 4: 修复（方案判定 → 实施 → 回归测试）
 
-按 iagent-spec-apply 技能的任务执行规范实现修复（变更归属与方案已在 2.3.5 / 2.4 收束）；修复前读取 `phases` 含 `implement` 或 `both` 的项目技能并在修复回执记录 `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`（design-only 不要求；读取要求仍以 `phases` 为准）；一致性门按 implement|both 过滤（`skills-not-read` fail / `skills-incomplete` WARN）。
+按 iagent-spec-apply 的任务规范修复（归属与方案已在 2.3.5 / 2.4 收束）；修复前读取 `phases` 含 `implement`/`both` 的技能，回执记 `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`；一致性门按 implement|both 过滤（`skills-not-read` fail / `skills-incomplete` WARN）。
 
 ### 4.0 可行修复方案数量判定（回退路径条件门）
 
@@ -315,6 +315,10 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 **验证后自动合并（强制；语义见 `references/branch-isolation.md`）**
 
    读 `## 分支状态`，`branchMode=work-branch` 才执行。授权 = Phase 7 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`，**MUST NOT 写 `## 已确认门`**（域外 id 触发 `invalid-receipt`）。`iagent git merge <branch> --into <baseBranch> --json` → 成功删分支（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
+
+### 7.3.5 收尾自评
+
+**教训**（细则 `Read references/lessons-protocol.md`）：触发信号 存在「症状 → 根因」对且修复已验证通过；有教训则一次 `iagent lessons add`，无则直通。失败只 WARN，不阻断。
 
 ### 7.4 清理流程级调试工作区（强制）
 

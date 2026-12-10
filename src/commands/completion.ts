@@ -107,6 +107,17 @@ const IAGENT_COMMANDS: {
         description: '项目只读体检（配置 / 变更制品 / 技能 / 孤立产物 / Git / 依赖，只报不修）',
         flags: ['--json'],
     },
+    {
+        name: 'lessons',
+        description: '教训库：记录使用中发现的问题并在后续技能调用时加载',
+        flags: [],
+        subcommands: ['add', 'list', 'verify'],
+        subcommandFlags: {
+            add: ['--topic', '--title', '--symptom', '--root-cause', '--fix', '--evidence', '--applies', '--scope', '--found-in', '--json'],
+            list: ['--type', '--scope', '--topic', '--include-inactive', '--json'],
+            verify: ['--topic', '--json'],
+        },
+    },
 ];
 
 /** 校验 shell 参数 */
