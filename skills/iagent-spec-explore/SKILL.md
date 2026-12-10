@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:08c8f784d42a0f7ec7091a6b1f47098c2a20dd1138504733cb5bc349f283e586"
+  generatedFingerprint: "sha256:59d2a347a382dc5ff405fc789d530fbc9406643559539be6d83028fec45eaab0"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -68,7 +68,7 @@ metadata:
 
 ## 项目技能基线（强制检查点）
 
-**规则基线之后、提示词校验门与任何追问之前执行**：运行 `iagent skills --json`，按 `phases` 含 `design` 或 `both` 筛选并读取 `exists=true` 的技能，把结果写入探索产物 `## 项目技能基线`（与 `## 项目规则基线` 并列、互不替代）；配置为空记「无技能配置」并继续；读取失败 WARN 且标未读；`validation.status=incomplete` → WARN 并列出缺失章节 / 占位符 / 无证据规则数，MUST NOT 当作完整规范使用。设计与排查方案以其为约束，技能与代码冲突时显式呈现（代码事实优先）。
+**规则基线之后、提示词校验门与任何追问之前执行**：运行 `iagent skills --json`，按 `phases` 含 `design` 或 `both` 筛选并读取 `exists=true` 的技能，把结果写入探索产物 `## 项目技能基线`（与 `## 项目规则基线` 并列、互不替代），每条标注 frontmatter 的 `dimension`（无则 —）；`coverage.missing` 非空时列出缺失维度与期望路径并记 WARN、`coverage.legacy` 非空时列出存量侧别技能名（均不阻断）；配置为空记「无技能配置」并继续；读取失败 WARN 且标未读；`validation.status=incomplete` → WARN 并列出缺失章节 / 占位符 / 无证据规则数，MUST NOT 当作完整规范使用。设计与排查方案以其为约束，技能与代码冲突时显式呈现（代码事实优先）。
 
 ---
 

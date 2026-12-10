@@ -129,6 +129,12 @@ describe('生成协议：项目侧规则投影与降级路径', () => {
 describe('生成协议：规则源文件同步', () => {
     it('.iagent/rules/spec.md 含锚点产出与终检顺序要点', () => {
         const file = path.join(process.cwd(), '.iagent', 'rules', 'spec.md');
+        // `.iagent/` 为不入库的本机产物；worktree / 全新检出中不存在属合法终态
+        // （项目约定：.iagent/ 由 iagent init 生成，模板真源是 src/ 与 skills/ 快照）
+        if (!fs.existsSync(file)) {
+            expect(fs.existsSync(path.join(process.cwd(), '.iagent'))).toBe(false);
+            return;
+        }
         const text = fs.readFileSync(file, 'utf8');
         expect(text).toContain('验证锚点');
         expect(text).toContain('就绪门');

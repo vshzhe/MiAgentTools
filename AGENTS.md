@@ -44,7 +44,7 @@ src/
 │   │   ├── derive-command.ts        spec 模板 command 压缩版派生（CMD:SKIP 标记裁剪）
 │   │   ├── prompt-gate.ts          提示门控逻辑
 │   │   ├── flowchart-gate.ts       流程图门控
-│   │   ├── skill-distill.ts        项目技能蒸馏共享协议（C1-C6 / 证据判定 / 产物形态，三模板同一真源）
+│   │   ├── skill-distill.ts        项目技能蒸馏共享协议（C1-C6 / 证据判定 / 证据采集深度 / 维度关注点 / 产物形态，四模板同一真源）
 │   │   ├── verify-checklist.ts     验证清单单一源（D1-D10 + B1-B7 + 压缩自检变体，五技能共同引用）
 │   │   ├── branch-isolation.ts     分支隔离协议单一源（分支状态段 / 准入 / 实现期提交 / 归档合并 / 自动合并 / 非目标）
 │   │   ├── divergence.ts           需求发散单一源（五维定义 / 落盘形态 / 承接表锚点）
@@ -56,6 +56,8 @@ src/
 │   ├── skill-id.ts                  宿主技能 ID 派生单一源（iagent_<name> → iagent-<name>）
 │   ├── skill-id-migration.ts        旧下划线技能 ID 迁移
 │   ├── project-skills.ts            项目技能载体（路径解析 / frontmatter / 完整性校验单一源）
+│   ├── project-type.ts              项目类型确定性判定（纯函数：基线 → 类型 / 置信度 / 证据）
+│   ├── skill-coverage.ts            8 维度定义 + 覆盖矩阵 + 覆盖清单读写与复核
 │   ├── command-generation/
 │   │   ├── types.ts                 ToolCommandAdapter 接口（多工具扩展点）
 │   │   ├── generator.ts             generateSkillContent / generateCommand
@@ -381,11 +383,20 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   其余（`specs/`、`explorations/`、`devdocs/`、`config.yaml` 等）仍忽略。模板的可提交真源是
   `skills/` 静态快照；`.claude/` 仅供本机 Claude Code 使用，其旧内容曾入库、现由 `.gitignore` 整体排除
 - 提交信息：Conventional Commits 一行式，中文描述
-- **项目技能（project skills）**：`.iagent/config.yaml` 的 `skills:` 段（`frontend` / `backend` 分组）
-  声明项目技能；文件默认 `.iagent/skills/<name>.md`，缺失时按生效 `tools` 顺序回退宿主
-  `<skillsDir>/skills/<name>/SKILL.md`（`.iagent` 优先、不合并）。`iagent skills --json` 是枚举与完整性校验
-  的单一来源；技能 frontmatter 为 `phases: design|implement|both`、`scope`、`frameworks`、`source`，
-  且 `name` 必须等于文件名主干。探索 / 排查**设计阶段**只加载 `design|both`，实现阶段（apply / debug fix）
-  只加载 `implement|both`；`skills-not-read` 仅统计 implement|both（design-only 不要求），
-  `skills-incomplete` 为 WARN。`iagent_project_init` 第 11 步按证据蒸馏技能，写入前执行 C1-C6
-  自检（必需章节 / 证据锚点 / 无占位符 / 冲突标注 / 超长拆分），无法补齐时 MUST NOT 写入该侧
+- **项目技能（project skills）**：`.iagent/config.yaml` 的 `skills:` 段（`frontend` / `backend` / `project`
+  三组）声明项目技能；文件默认 `.iagent/skills/<name>.md`，缺失时按生效 `tools` 顺序回退宿主
+  `<skillsDir>/skills/<name>/SKILL.md`（`.iagent` 优先、不合并）。`iagent skills --json` 是枚举、完整性校验
+  与维度覆盖复核的单一来源；技能 frontmatter 为 `phases: design|implement|both`、`scope`、
+  `dimension`（8 维度之一，可选）、`frameworks`、`source`，且 `name` 必须等于文件名主干。
+  探索 / 排查**设计阶段**只加载 `design|both`，实现阶段（apply / debug fix）只加载 `implement|both`；
+  `skills-not-read` 仅统计 implement|both（design-only 不要求），`skills-incomplete` 为 WARN
+- **维度化技能蒸馏（维度优先于侧别，见 `openspec/docs/adr/0005-*.md`）**：8 维度单一源
+  `src/core/skill-coverage.ts`（`domain` / `architecture` / `data-contracts` / `frontend` / `service` /
+  `integration` / `testing` / `build-release`）；项目类型由 `src/core/project-type.ts` 确定性判定
+  （扫描基线 v3 写入 `projectType`，v2 读取兼容 → `unknown` 回退通用维度集）；覆盖矩阵
+  `resolveCoverage(projectType)` 决定适用性与执行者（`frontend` → frontend-skill-gen、`service` →
+  backend-skill-gen、其余 6 个 → project-init 第 11 步内联；**每维度恰好一个执行者**）；蒸馏落盘
+  `.iagent/skill-coverage.json`，`iagent skills --json` 输出 `coverage` 使覆盖可核对（`missing` WARN 不阻断、
+  存量侧别技能归 `legacy` 不删除）。`iagent_project_init` 第 11 步写入前执行 C1-C6 自检（frontmatter 含
+  `dimension`、必需章节含 `## 维度关注点`、证据锚点 / 无占位符 / 冲突标注 / 超长拆分），无法补齐时
+  MUST NOT 写入该维度；`iagent_test` 的 J1 不再持有独立项目类型判定表（消费 `project-type.ts` 结论）

@@ -20,6 +20,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ensureDir } from '../utils/file-system.js';
 import { CONFIG_FILE_NAME, IAGENT_DIR_NAME } from './project-config.js';
+import { detectProjectType, SOURCE_EXTENSIONS, type ProjectTypeResult } from './project-type.js';
+
+/** 源码扩展名集合（语言分布只统计这些；单一源在 project-type.ts） */
+const SOURCE_EXTENSION_SET: ReadonlySet<string> = SOURCE_EXTENSIONS;
 import {
     BUILTIN_IGNORED_DIR_NAMES,
     createIgnoreMatcher,
@@ -27,8 +31,14 @@ import {
     type IgnoreMatcher,
 } from './scan-ignore.js';
 
-/** 基线结构版本（写入恒为 2；读取按 version 分支兼容 v1） */
-export const SCAN_BASELINE_VERSION = 2;
+/**
+ * 基线结构版本（写入恒为 3；读取按 version 分支兼容 v1 / v2）。
+ *
+ * v3 增量：`signals.languages`（扩展名 → 文件计数）与 `projectType`（项目类型判定结论）。
+ * 读取侧对 v1 / v2 归一为 v3 形状（缺字段 → `projectType=null` / `languages=[]`），
+ * MUST NOT 因旧基线缺字段而报错。
+ */
+export const SCAN_BASELINE_VERSION = 3;
 
 /** 软超时默认预算（毫秒）；可经 ScanOptions.softTimeoutMs 注入（测试与配置覆盖） */
 export const DEFAULT_SCAN_SOFT_TIMEOUT_MS = 30_000;
@@ -103,14 +113,18 @@ const EXCLUDED_FILE_EXTENSIONS = new Set([
 ]);
 
 /**
- * 构建标志文件 → 构建设施名（四种平权受理，任一存在即独立记为一项，不假设默认值）。
- * 实测：被测项目可能全部为 Ant + build.xml，MUST NOT 因缺 pom.xml 而报缺失或失败。
+ * 构建标志文件 → 构建设施名（五种平权受理，任一存在即独立记为一项，不假设默认值）。
+ * 实测：被测项目可能全部为 Ant + build.xml，MUST NOT 因缺 pom.xml 而报缺失或失败；
+ * python 生态（pyproject.toml / requirements.txt）同样只作构建描述事实，不推断框架。
  */
 const BUILD_FILE_LABELS: Record<string, string> = {
     'build.xml': 'Ant',
     'pom.xml': 'Maven',
     'build.gradle': 'Gradle',
+    'build.gradle.kts': 'Gradle',
     'package.json': 'npm',
+    'pyproject.toml': 'pyproject',
+    'requirements.txt': 'pip',
 };
 
 /** 路由声明文件名（精确匹配，小写比较） */
@@ -219,7 +233,7 @@ export interface ProjectScanReport {
     limits: ScanLimitsV2;
     /** 确定性信号（只含事实，不含取值、不含框架结论） */
     signals: {
-        build: { file: string; evidence?: string }[];
+        build: { file: string; evidence?: string; facts?: string[] }[];
         skeleton: { path: string; shape: string }[];
         /** 只有 keys，无 value —— 类型层杜绝配置取值外泄 */
         config: { file: string; keys: string[] }[];
@@ -236,7 +250,16 @@ export interface ProjectScanReport {
          * `limits.skipped.timeout` 承载（MUST NOT 新增字段）。
          */
         tests: { kind: 'test-dir' | 'test-files'; name: string; count: number }[];
+        /**
+         * 语言分布（v3 新增）：扩展名 → 命中文件数，按扩展名字典序稳定排列。
+         *
+         * 只按扩展名计数，MUST NOT 读取文件内容；依赖目录内的文件不参与计数
+         * （三方依赖的语言构成不属于本项目）。无源码文件时为空数组。
+         */
+        languages: { extension: string; count: number }[];
     };
+    /** 项目类型判定结论（v3 新增；旧基线读入为 null） */
+    projectType: ProjectTypeResult | null;
     /** 依赖候选（未验证源码使用，MUST NOT 进 signals） */
     candidates: { kind: string; name: string; note: string }[];
     /** 失败项（MUST NOT 空 catch 吞异常，原因须落此处或 WARN 文本） */
@@ -287,6 +310,8 @@ interface ScanSink {
     jarNames: Set<string>;
     /** 测试文件名模式 → 命中计数（模式名如 `*Test.java`） */
     testFileCounts: Map<string, number>;
+    /** 源码扩展名 → 命中计数（v3 语言分布；只按扩展名计入，不读内容） */
+    languageCounts: Map<string, number>;
     /** 已记入 failures 的 matcher 告警数（避免重复计数） */
     syncedWarnings: number;
 }
@@ -393,10 +418,90 @@ function readTextIfSmall(target: string, relPath: string, sink: ScanSink): strin
     }
 }
 
+/** 构建设施 facts（判定用确定性事实；不推断框架在用） */
+function describeBuildFacts(kind: string, absFile: string, relPath: string, sink: ScanSink): string[] {
+    const facts: string[] = [];
+    const content = readTextIfSmall(absFile, relPath, sink);
+    if (content === undefined) {
+        return facts;
+    }
+    if (kind === 'npm') {
+        let parsed: unknown;
+        try {
+            parsed = JSON.parse(content.replace(/^﻿/, ''));
+        } catch {
+            return facts;
+        }
+        const pkg = (parsed ?? {}) as Record<string, unknown>;
+        if (pkg.bin !== undefined && pkg.bin !== null) {
+            facts.push('has-bin');
+        }
+        if (pkg.workspaces !== undefined && pkg.workspaces !== null) {
+            facts.push('has-workspaces');
+        }
+        const depNames = new Set<string>();
+        for (const key of ['dependencies', 'devDependencies', 'peerDependencies']) {
+            const block = pkg[key];
+            if (block !== null && typeof block === 'object') {
+                for (const name of Object.keys(block as Record<string, unknown>)) {
+                    depNames.add(name.toLowerCase());
+                }
+            }
+        }
+        for (const name of [...depNames].sort()) {
+            facts.push(`dep:${name}`);
+        }
+        return facts;
+    }
+    // Maven / Gradle：只取 groupId / artifactId 形式的依赖坐标（粗粒度，不判断是否在用）
+    if (kind === 'Maven' || kind === 'Gradle') {
+        const names = new Set<string>();
+        for (const match of content.matchAll(/<artifactId>\s*([\w.\-]+)\s*<\/artifactId>/g)) {
+            names.add(match[1].toLowerCase());
+        }
+        for (const match of content.matchAll(/(?:implementation|api|compile|testImplementation)\s*\(?\s*['"]([\w.\-]+):([\w.\-]+)/g)) {
+            names.add(match[2].toLowerCase());
+        }
+        for (const name of [...names].sort()) {
+            facts.push(`dep:${name}`);
+        }
+        return facts;
+    }
+    // Ant：只记录构建脚本存在（不解析 target 依赖）
+    if (kind === 'Ant') {
+        facts.push('build:ant');
+        return facts;
+    }
+    // python 生态（pyproject.toml / requirements.txt）：记录依赖名
+    // 去重排序，避免同一依赖在多行出现时产生重复事实（facts 为集合语义）
+    facts.push(`build:${kind.toLowerCase()}`);
+    const pyDeps = new Set<string>();
+    for (const match of content.matchAll(/^\s*([A-Za-z][\w.\-]*)\s*(?:[<>=!~]=|$)/gm)) {
+        pyDeps.add(match[1].toLowerCase());
+    }
+    for (const name of [...pyDeps].sort()) {
+        facts.push(`dep:${name}`);
+    }
+    return facts;
+}
+
 /** 构建设施 evidence：Ant 解析 default 与 target 名；其余只给形态说明（不推断框架） */
 function describeBuildFile(kind: string, absFile: string, relPath: string, sink: ScanSink): string {
     if (kind !== 'Ant') {
-        return kind === 'Maven' ? 'Maven 构建描述文件' : kind === 'Gradle' ? 'Gradle 构建脚本' : 'npm 包描述文件';
+        switch (kind) {
+            case 'Maven':
+                return 'Maven 构建描述文件';
+            case 'Gradle':
+                return 'Gradle 构建脚本';
+            case 'npm':
+                return 'npm 包描述文件';
+            case 'pyproject':
+                return 'Python 项目构建描述文件（pyproject.toml）';
+            case 'pip':
+                return 'Python 依赖清单（requirements.txt）';
+            default:
+                return '构建描述文件';
+        }
     }
     const content = readTextIfSmall(absFile, relPath, sink);
     if (content === undefined) {
@@ -569,14 +674,20 @@ function classifyFile(
     if (inDependency) {
         return;
     }
+    // 语言分布（v3）：只按扩展名累加，MUST NOT 读取文件内容
+    const extension = path.extname(lowerName);
+    if (extension !== '' && SOURCE_EXTENSION_SET.has(extension)) {
+        sink.languageCounts.set(extension, (sink.languageCounts.get(extension) ?? 0) + 1);
+    }
     if (EXCLUDED_FILE_EXTENSIONS.has(path.extname(lowerName))) {
         return;
     }
     const absFile = path.join(absDir, name);
     const buildKind = BUILD_FILE_LABELS[lowerName];
     if (buildKind !== undefined) {
-        const entry: { file: string; evidence?: string } = { file: relPath };
+        const entry: { file: string; evidence?: string; facts?: string[] } = { file: relPath };
         entry.evidence = describeBuildFile(buildKind, absFile, relPath, sink);
+        entry.facts = describeBuildFacts(buildKind, absFile, relPath, sink);
         sink.report.signals.build.push(entry);
     }
     if (isRoutesFile(lowerName)) {
@@ -784,6 +895,16 @@ function flushTestFileCounts(sink: ScanSink): void {
     }
 }
 
+/** 归并语言分布（按扩展名字典序稳定排列） */
+function flushLanguages(sink: ScanSink): void {
+    for (const extension of [...sink.languageCounts.keys()].sort()) {
+        sink.report.signals.languages.push({
+            extension,
+            count: sink.languageCounts.get(extension) ?? 0,
+        });
+    }
+}
+
 /** 把 matcher 的解析期告警补记为 failures（计入 skipped.unreadable），避免重复计数 */
 function syncMatcherWarnings(sink: ScanSink): void {
     while (sink.syncedWarnings < sink.matcher.warnings.length) {
@@ -827,7 +948,8 @@ export function createEmptyScanReport(): ProjectScanReport {
             softTimeout: { ms: DEFAULT_SCAN_SOFT_TIMEOUT_MS, exceeded: false },
             skipped: { ignored: 0, timeout: 0, unreadable: 0 },
         },
-        signals: { build: [], skeleton: [], config: [], routes: [], docs: [], tests: [] },
+        signals: { build: [], skeleton: [], config: [], routes: [], docs: [], tests: [], languages: [] },
+        projectType: null,
         candidates: [],
         failures: [],
     };
@@ -862,6 +984,7 @@ export function scanProject(projectRoot: string, options: ScanOptions = {}): Pro
         configVariants: new Map<string, ConfigVariant>(),
         jarNames: new Set<string>(),
         testFileCounts: new Map<string, number>(),
+        languageCounts: new Map<string, number>(),
         syncedWarnings: 0,
     };
 
@@ -873,9 +996,12 @@ export function scanProject(projectRoot: string, options: ScanOptions = {}): Pro
     flushConfigVariants(sink);
     flushCandidates(sink);
     flushTestFileCounts(sink);
+    flushLanguages(sink);
     report.limits.reasons = normalizeReasons(report.limits.reasons);
     report.limits.hit = report.limits.reasons.length > 0;
     report.limits.detail = buildLimitDetail(report);
+    // 项目类型判定（v3）：确定性纯函数；类型未知时回退通用维度集，MUST NOT 阻断
+    report.projectType = detectProjectType(report);
 
     // 基线写出：整体覆盖（无陈旧事实残留）；失败仅记入 failures，不中断、不抛出
     if (options.writeBaseline !== false) {
@@ -921,6 +1047,11 @@ function toArray<T>(value: unknown): T[] {
     return Array.isArray(value) ? (value as T[]) : [];
 }
 
+/** 读取侧：对象判定（用于 v3 新增的可选对象字段） */
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /**
  * 解析扫描基线内容（读取侧兼容分支）。
  *
@@ -934,13 +1065,15 @@ function toArray<T>(value: unknown): T[] {
 export function parseScanBaseline(raw: string): ProjectScanReport {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const empty = createEmptyScanReport();
-    const isV2 = parsed.version === SCAN_BASELINE_VERSION;
+    // v2 起具备 limits.reasons / skipped 分类；按「>= 2」而非「等于当前版本」判定，
+    // 使 v3（及其后的增量版本）基线同样被正确读取（MUST NOT 因版本号前进丢字段）
+    const hasSkipClassification = typeof parsed.version === 'number' && parsed.version >= 2;
     const limitsRaw = (parsed.limits ?? {}) as Record<string, unknown>;
     const softTimeoutRaw = (limitsRaw.softTimeout ?? {}) as Record<string, unknown>;
     const skippedRaw = (limitsRaw.skipped ?? {}) as Record<string, unknown>;
     const signalsRaw = (parsed.signals ?? {}) as Record<string, unknown>;
     const scopeRaw = (parsed.scope ?? {}) as Record<string, unknown>;
-    const reasons = isV2
+    const reasons = hasSkipClassification
         ? normalizeReasons(
               toArray<string>(limitsRaw.reasons).filter((reason): reason is ScanSkipReason =>
                   SKIP_REASON_ORDER.includes(reason as ScanSkipReason)
@@ -977,7 +1110,10 @@ export function parseScanBaseline(raw: string): ProjectScanReport {
             routes: toArray(signalsRaw.routes),
             docs: toArray(signalsRaw.docs),
             tests: toArray(signalsRaw.tests),
+            languages: toArray(signalsRaw.languages),
         },
+        // v3 新增字段：旧基线（v1 / v2）无该字段时归一为 null，调用方按「未知 → 通用维度集」降级
+        projectType: isRecord(parsed.projectType) ? (parsed.projectType as unknown as ProjectTypeResult) : null,
         candidates: toArray(parsed.candidates),
         failures: toArray(parsed.failures),
     };
@@ -1004,6 +1140,19 @@ export function renderScanReport(report: ProjectScanReport): string {
     const { skipped, softTimeout, reasons, hit, detail } = report.limits;
     lines.push(`    · 跳过：忽略 ${skipped.ignored} / 软超时 ${skipped.timeout} / 不可读 ${skipped.unreadable}`);
     lines.push(`    · 构建设施：${listOrNone(report.signals.build.map((item) => item.file))}`);
+    // 语言分布与项目类型（v3）：只报事实与判定结论，无取值外泄
+    if (report.signals.languages.length > 0) {
+        const summary = report.signals.languages
+            .slice(0, 8)
+            .map((item) => `${item.extension}×${item.count}`)
+            .join('、');
+        lines.push(`    · 语言分布：${summary}${report.signals.languages.length > 8 ? ' …' : ''}`);
+    }
+    if (report.projectType !== null) {
+        lines.push(
+            `    · 项目类型：${report.projectType.primary}（置信度 ${report.projectType.confidence}；证据 ${report.projectType.evidence.length} 条）`
+        );
+    }
     for (const build of report.signals.build) {
         if (build.evidence !== undefined) {
             lines.push(`      - ${build.file}：${build.evidence}`);

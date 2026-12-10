@@ -26,7 +26,7 @@ MiAgentTools 是 AI Agent 技能生成与管理 CLI，按技能类型生成 `iag
 
 | 类型 | 中文名 | 技能数 | 技能清单 |
 | :--- | :--- | :--- | :--- |
-| `init` | 初始化 | 3 | `project-init` / `frontend-skill-gen` / `backend-skill-gen` |
+| `init` | 初始化 | 3 | `project-init`（维度蒸馏编排 + 6 跨切维度内联） / `frontend-skill-gen`（`frontend` 维度） / `backend-skill-gen`（`service` 维度） |
 | `impl` | 实现 | 4 | `workflow` / `auto-workflow` / `debug` / `migration` |
 | `test` | 测试 | 1 | `test`（多 schema：Java/Node 自动适配） |
 | `commit` | 提交 | 2 | `commit` / `svn-commit` |

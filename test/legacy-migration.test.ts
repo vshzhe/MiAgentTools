@@ -27,7 +27,7 @@ import {
     runLegacyMigration,
 } from '../src/core/legacy-migration.js';
 import { CONFIG_FILE_NAME, readProjectConfig } from '../src/core/project-config.js';
-import { parseScanBaseline } from '../src/core/project-scan.js';
+import { parseScanBaseline, SCAN_BASELINE_VERSION } from '../src/core/project-scan.js';
 import { getSkillTemplates } from '../src/core/templates/index.js';
 import { runInit } from '../src/commands/init.js';
 import { runUpdate } from '../src/commands/update.js';
@@ -333,7 +333,7 @@ describe('2.2 配置搬运保真（逐行段替换，不重新序列化 YAML）'
         // 历史结构按 v1 只读分支处理，不抛错、不要求 skipped 字段存在。
         const raw = fs.readFileSync(path.join(projectRoot, '.iagent', 'scan-baseline.json'), 'utf8');
         const report = parseScanBaseline(raw);
-        expect(report.version).toBe(2);
+        expect(report.version).toBe(SCAN_BASELINE_VERSION);
         expect(report.limits.hit).toBe(false);
         expect(report.limits.skipped).toEqual({ ignored: 0, timeout: 0, unreadable: 0 });
         expect(report.signals.tests).toEqual([]);

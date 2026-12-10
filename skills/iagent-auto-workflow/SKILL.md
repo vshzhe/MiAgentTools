@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:ac4bf315d3deb462289ab4c16b296464d4654ee5dacddb8c3d660525da7f86a9"
+  generatedFingerprint: "sha256:99eb0861ff5c4728439fb2a6945046eb753e1c9267ca86209734c0175516fb81"
 ---
 
 
@@ -161,7 +161,7 @@ Phase 2 的探索文件迁移与全部制品生成 SHALL 由主 agent 内联执�
   - **共享指令前缀** —— 固定顺序「共享前缀（包路径 / 规范要点引用 / 回执格式 / 禁止项）→ 单元增量（任务清单）」
 - Phase 4 **MUST NOT 重复声明或内联 apply 协议正文** —— 该协议的单一源留在 `iagent-spec-apply`；本技能只做委派（MUST NOT 内联执行 apply 工作流逻辑，也 MUST NOT 自定一套调度指令格式，二者都会与单一源规则矛盾）
 - `gate-skip=design-confirmation` **仅**跳过设计确认门（`auto-mode=true` 为兼容写法）—— 共享资源协议继续生效（全自动语义 MUST NOT 免除它）
-- **回执续跑**：子代理回执 SHALL 含 `tasksCompleted` / `compileResult` / `receipts` / `confirmedGates` / `skillsRead` / `skillsIncomplete`；父级校验通过后**在同一用户回合内**进入测试门 / Phase 5，MUST NOT 以回执结束回合；`skillsRead` 缺字段或未覆盖配置中 implement|both 技能时记 WARN 并回实现阶段补齐，MUST NOT 伪造读取
+- **回执续跑**：子代理回执 SHALL 含 `tasksCompleted` / `compileResult` / `receipts` / `confirmedGates` / `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`；父级校验通过后**在同一用户回合内**进入测试门 / Phase 5，MUST NOT 以回执结束回合；`skillsRead` 缺字段或未覆盖配置中 implement|both 技能时记 WARN 并回实现阶段补齐，MUST NOT 伪造读取
 - 全部实现任务由被委派技能按其既有批次调度自动完成
 
 ### 4.2 自动实现错误处理

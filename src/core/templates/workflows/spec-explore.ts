@@ -133,12 +133,14 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
 2. 读取筛选结果中 \`exists=true\` 的技能，把结果写入探索文件 \`## 项目技能基线\`（与 \`## 项目规则基线\` 并列、互不替代）：
 
 \`\`\`markdown
-| 源 | 存在 | 读取 | 完整性 | 关键约束摘要 |
-| :--- | :--- | :--- | :--- | :--- |
-| \`.iagent/skills/frontend-design.md\` | 是 | 已读 | ok | <1-3 条与本次设计相关的约定> |
+| 源 | 维度 | 存在 | 读取 | 完整性 | 关键约束摘要 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| \`.iagent/skills/frontend.md\` | frontend | 是 | 已读 | ok | <1-3 条与本次设计相关的约定> |
+| \`.iagent/skills/data-contracts.md\` | data-contracts | 是 | 已读 | ok | <同上> |
 \`\`\`
 
-3. **范围收窄（条件）**：探索中一旦明确本次变更仅涉前端或仅涉后端，MAY 以 \`--scope backend\` / \`--scope frontend\` 收窄后续读取；未明确时 MUST NOT 传 \`--scope\`（MUST NOT 猜范围）。\`scope\` 为空的存量技能 MUST NOT 因范围筛选被排除
+3. **范围收窄（条件）**：探索中一旦明确本次变更仅涉某维度（或仅涉前端 / 仅涉后端），MAY 以 \`--dimension <id>\` 或 \`--scope backend\` / \`--scope frontend\` 收窄后续读取；未明确时 MUST NOT 传 \`--scope\` / \`--dimension\`（MUST NOT 猜范围）。\`scope\` / \`dimension\` 为空的存量技能 MUST NOT 因筛选被排除
+3.5 **覆盖缺口呈现（条件）**：\`--json\` 输出的 \`coverage.missing\` 非空时，基线段 SHALL 列出缺失维度与期望路径（一行一条）并记 WARN；\`coverage.legacy\` 非空时列出存量侧别技能名（不删除、不改写）；两者均空时不写该段。覆盖缺口 MUST NOT 阻断探索
 4. **失败处置**：配置为空 / 全部缺失 → 记「无技能配置」并继续；读取失败 → WARN 且标「未读」；\`validation.status=incomplete\` → WARN 并列出缺失章节 / 占位符 / 无证据规则数，MUST NOT 当作完整规范使用
 5. 技能基线 MUST 在 grill 与功能流程图之前建立；设计与排查方案以其为约束，技能与代码冲突时显式呈现（代码事实优先）
 
@@ -1337,7 +1339,7 @@ ${renderGateWhitelistSection()}
 
 ## 项目技能基线（强制检查点）
 
-**规则基线之后、提示词校验门与任何追问之前执行**：运行 \`iagent skills --json\`，按 \`phases\` 含 \`design\` 或 \`both\` 筛选并读取 \`exists=true\` 的技能，把结果写入探索产物 \`## 项目技能基线\`（与 \`## 项目规则基线\` 并列、互不替代）；配置为空记「无技能配置」并继续；读取失败 WARN 且标未读；\`validation.status=incomplete\` → WARN 并列出缺失章节 / 占位符 / 无证据规则数，MUST NOT 当作完整规范使用。设计与排查方案以其为约束，技能与代码冲突时显式呈现（代码事实优先）。
+**规则基线之后、提示词校验门与任何追问之前执行**：运行 \`iagent skills --json\`，按 \`phases\` 含 \`design\` 或 \`both\` 筛选并读取 \`exists=true\` 的技能，把结果写入探索产物 \`## 项目技能基线\`（与 \`## 项目规则基线\` 并列、互不替代），每条标注 frontmatter 的 \`dimension\`（无则 —）；\`coverage.missing\` 非空时列出缺失维度与期望路径并记 WARN、\`coverage.legacy\` 非空时列出存量侧别技能名（均不阻断）；配置为空记「无技能配置」并继续；读取失败 WARN 且标未读；\`validation.status=incomplete\` → WARN 并列出缺失章节 / 占位符 / 无证据规则数，MUST NOT 当作完整规范使用。设计与排查方案以其为约束，技能与代码冲突时显式呈现（代码事实优先）。
 
 ---
 

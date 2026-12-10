@@ -66,7 +66,7 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 | 命令 | 成功形状 |
 |---|---|
 | `rules [--json] [--type <t>]` | `{ sources: [{path,kind:'config'\|'rule-file'\|'claude-md'\|'agents-md',exists,bytes,sha256\|null,lines,rules?}], classification?{type,always[],phase[],onDemand[],fallback,fallbackReason?}, classifications?[] }`（单 `--type` → `classification`；多类型 → `classifications`） |
-| `skills [--json] [--phase <p>] [--scope <s>]` | `ProjectSkillsOutput`（`src/core/project-skills.ts:81`）：技能条目 + 完整性校验；`--json` 是项目技能枚举与完整性校验的**单一来源** |
+| `skills [--json] [--phase <p>] [--scope <s>] [--dimension <d>]` | `ProjectSkillsOutput`（`src/core/project-skills.ts:108`）：`{ groups, coverage? }` —— 技能条目（含可选 `dimension`）+ 完整性校验 + 覆盖复核（`projectType` / `expected` / `missing` / `notApplicable` / `legacy`，无筛选时输出）；`--json` 是项目技能枚举、完整性校验与维度覆盖复核的**单一来源**；非法 `--dimension` → exit 1 |
 | `git status --json` | `{ installed, version?, isRepo, parentRepo, installers[{name,display}] }`（纯只读） |
 | `git init --json` | `{ action:'created'\|'skipped'\|'failed', reason? }`（幂等） |
 | `git branch --json` | `{ action:'created'\|'reused'\|'skipped'\|'deleted'\|'failed', branch, baseBranch?, reason? }` |

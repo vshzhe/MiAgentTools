@@ -405,14 +405,14 @@ describe('1.9 无上限 / 忽略计数 / 软超时 / 基线 v2', () => {
         expect(rendered).toContain('受控停止、非失败');
     });
 
-    it('基线恒写 version=2 且不含 maxDepth/maxFiles；v1 基线仍可读取', () => {
+    it('基线恒写 v3 且不含 maxDepth/maxFiles；v1 基线仍可读取', () => {
         const root = makeProject('baseline-v2');
         write(root, 'build.xml', '<project name="v2" default="war"><target name="war"></target></project>');
 
         const report = scanProject(root);
         expect(report.version).toBe(SCAN_BASELINE_VERSION);
         const raw = fs.readFileSync(path.join(root, SCAN_BASELINE_PATH), 'utf8');
-        expect(raw).toContain('"version": 2');
+        expect(raw).toContain('"version": 3');
         expect(raw).not.toContain('maxDepth');
         expect(raw).not.toContain('maxFiles');
         // v2 字段齐全
@@ -435,12 +435,15 @@ describe('1.9 无上限 / 忽略计数 / 软超时 / 基线 v2', () => {
                 failures: [],
             })
         );
-        expect(legacy.version).toBe(2);
+        expect(legacy.version).toBe(SCAN_BASELINE_VERSION);
         expect(legacy.scope).toEqual({ dirs: 2, files: 3 });
         expect(legacy.limits.hit).toBe(true);
         expect(legacy.limits.detail).toContain('MAX_SCAN_DEPTH');
         expect(legacy.limits.skipped).toEqual({ ignored: 0, timeout: 0, unreadable: 0 });
         expect(legacy.signals.build.map((item) => item.file)).toEqual(['build.xml']);
+        // v3 新增字段对历史基线归一为空值（不是报错）
+        expect(legacy.signals.languages).toEqual([]);
+        expect(legacy.projectType).toBeNull();
     });
 
     // init-project-scan / 「扫描基线落盘」：缺 version 字段的历史基线同样按 v1 归一（MUST NOT 报错）。
@@ -480,9 +483,34 @@ describe('1.9 无上限 / 忽略计数 / 软超时 / 基线 v2', () => {
         expect(JSON.stringify(legacy)).not.toContain('maxFiles');
     });
 
-    it('空报告为 v2 形态：version=2、skipped 三项为 0、hit=false 时 detail 中性', () => {
+    it('v3 基线读取保留 limits.reasons 分类（版本前退不丢字段）', () => {
+        const report = parseScanBaseline(
+            JSON.stringify({
+                version: 3,
+                scannedAt: '2026-12-10T00:00:00.000Z',
+                scope: { dirs: 1, files: 2 },
+                limits: {
+                    hit: true,
+                    detail: '发生跳过',
+                    reasons: ['ignored'],
+                    softTimeout: { ms: 30000, exceeded: false },
+                    skipped: { ignored: 1, timeout: 0, unreadable: 0 },
+                },
+                signals: { build: [], skeleton: [], config: [], routes: [], docs: [], tests: [], languages: [{ extension: '.ts', count: 2 }] },
+                projectType: { primary: 'cli-tool', confidence: 'high', evidence: [] },
+                candidates: [],
+                failures: [],
+            }),
+        );
+        expect(report.version).toBe(SCAN_BASELINE_VERSION);
+        expect(report.limits.reasons).toEqual(['ignored']);
+        expect(report.signals.languages).toEqual([{ extension: '.ts', count: 2 }]);
+        expect(report.projectType?.primary).toBe('cli-tool');
+    });
+
+    it('空报告为 v3 形态：version=SCAN_BASELINE_VERSION、skipped 三项为 0、hit=false 时 detail 中性', () => {
         const empty = createEmptyScanReport();
-        expect(empty.version).toBe(2);
+        expect(empty.version).toBe(3);
         expect(empty.limits.skipped).toEqual({ ignored: 0, timeout: 0, unreadable: 0 });
         expect(empty.limits.reasons).toEqual([]);
         expect(empty.limits.hit).toBe(false);
@@ -619,7 +647,7 @@ describe('1.12 既有行为回归（v2 契约下仍成立）', () => {
 });
 
 describe('1.13 iagent init 端到端（扫描注入路径）', () => {
-    it('产出 v2 基线、scanReport 识别构建设施；--no-scan 不写基线且为空报告', () => {
+    it('产出 v3 基线、scanReport 识别构建设施；--no-scan 不写基线且为空报告', () => {
         // 零文档项目：只有 build.xml，无任何 md 文档、无预置 .iagent/
         const root = makeProject('init-e2e');
         write(root, 'build.xml', '<project name="zero-doc" default="war"><target name="war"></target></project>');
@@ -635,9 +663,13 @@ describe('1.13 iagent init 端到端（扫描注入路径）', () => {
         for (const field of ['version', 'scannedAt', 'scope', 'limits']) {
             expect(baseline[field]).toBeDefined();
         }
-        expect(baseline.version).toBe(2);
+        expect(baseline.version).toBe(3);
         // InitResult.scanReport 已识别构建设施
         expect(result.scanReport.signals.build.map((item) => item.file)).toContain('build.xml');
+        // v3 新增字段：语言分布与项目类型（构建脚本项目 → 无源码扩展名时 languages 为空数组）
+        expect(Array.isArray(baseline.signals.languages)).toBe(true);
+        expect(baseline.projectType).toBeDefined();
+        expect(result.scanReport.projectType).not.toBeNull();
 
         const rendered = renderScanReport(result.scanReport);
         expect(rendered.length).toBeGreaterThan(0);

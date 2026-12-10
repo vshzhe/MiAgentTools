@@ -252,32 +252,41 @@ describe('project-init 技能正文：第 11 步技能蒸馏编排', () => {
         expect(body).toContain('MUST NOT 被表述为已并发委派完成');
     });
 
-    it('固定顺序保持：技能蒸馏在规则蒸馏之后', () => {
-        expect(body).toContain('第 10 步**完成之后**执行');
-        expect(body).toContain('规则蒸馏 → 技能蒸馏');
+    it('固定顺序保持：技能蒸馏在规则蒸馏与 rules 对齐之后', () => {
+        expect(body).toContain('第 10.5 步**完成之后**执行');
+        expect(body).toContain('config rules 对齐 → 技能蒸馏');
     });
 
     it('旧内联蒸馏正文无残留（C1-C6 引用走共享常量）', () => {
         // 共享真源文本仍被引用（插值），但旧版手写段落特征语句 MUST NOT 残留
         expect(body).toContain('写入前完整性自检 C1-C6');
         expect(body).not.toContain('### 11. 项目前后端技能蒸馏（技能蒸馏）');
+        expect(body).toContain('### 11. 项目维度技能蒸馏');
         expect(body).not.toContain('**自动注册**：写入成功后把条目追加到');
     });
 
-    it('config 注册单点串行：子代理不写 config、幂等、失败不回滚', () => {
-        expect(body).toContain('MUST NOT 自行写 `.iagent/config.yaml`');
-        expect(body).toContain('单点串行');
-        expect(body).toContain('幂等追加');
-        expect(body).toContain('MUST NOT 重新序列化整个 YAML');
+    it('config 注册单点串行：生成侧不写 config、按维度分组、失败不回滚', () => {
+        expect(body).toContain('MUST NOT 写 `.iagent/config.yaml`');
+        expect(body).toContain('单点串行注册');
+        expect(body).toContain('project 组');
+        expect(body).toContain('MUST NOT 重新序列化 YAML');
         expect(body).toContain('不回滚已生成文件');
     });
 
-    it('单侧失败隔离与汇总报告', () => {
-        expect(body).toContain('单侧失败隔离');
-        expect(body).toContain('另一侧继续完成');
-        expect(body).toContain('config 注册只登记成功侧');
+    it('单维度失败隔离与汇总报告', () => {
+        expect(body).toContain('单维度失败隔离');
+        expect(body).toContain('其余维度继续完成');
+        expect(body).toContain('注册只登记成功维度');
         expect(body).toContain('汇总报告');
-        expect(body).toContain('设计模板清单（前端侧）');
-        expect(body).toContain('未生成侧写明原因');
+        expect(body).toContain('设计模板清单（`frontend` 维度）');
+        expect(body).toContain('逐维度状态');
+    });
+
+    it('覆盖清单落盘与覆盖复核摘要', () => {
+        expect(body).toContain('.iagent/skill-coverage.json');
+        expect(body).toContain('落盘覆盖清单');
+        expect(body).toContain('expected');
+        expect(body).toContain('missing');
+        expect(body).toContain('legacy');
     });
 });

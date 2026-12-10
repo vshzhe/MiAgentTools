@@ -162,6 +162,28 @@ describe('技能条目按阶段与范围筛选', () => {
         expect(result.map((item) => item.name)).not.toContain('missing');
     });
 
+    it('维度筛选：命中维度与存量为空维度均保留', () => {
+        const withDimensions: SkillEntryLike[] = [
+            { name: 'testing', path: 'a.md', exists: true, phases: 'both', scope: null, dimension: 'testing' },
+            { name: 'frontend', path: 'b.md', exists: true, phases: 'both', scope: 'frontend', dimension: 'frontend' },
+            { name: 'legacy', path: 'c.md', exists: true, phases: 'both', scope: 'backend', dimension: null },
+            { name: 'no-field', path: 'd.md', exists: true, phases: 'both', scope: 'backend' },
+        ];
+        const result = selectSkillEntries(withDimensions, { dimension: 'testing' });
+        // 维度一致 + 存量的 null / 缺失字段不排除
+        expect(result.map((item) => item.name)).toEqual(['testing', 'legacy', 'no-field']);
+    });
+
+    it('维度筛选与阶段组合', () => {
+        const withDimensions: SkillEntryLike[] = [
+            { name: 'testing', path: 'a.md', exists: true, phases: 'implement', scope: null, dimension: 'testing' },
+            { name: 'frontend', path: 'b.md', exists: true, phases: 'implement', scope: 'frontend', dimension: 'frontend' },
+            { name: 'testing-design', path: 'c.md', exists: true, phases: 'design', scope: null, dimension: 'testing' },
+        ];
+        const result = selectSkillEntries(withDimensions, { phase: 'implement', dimension: 'testing' });
+        expect(result.map((item) => item.name)).toEqual(['testing']);
+    });
+
     it('phases 为 null 的条目不匹配任何阶段', () => {
         const withNull: SkillEntryLike[] = [
             { name: 'unlabeled', path: 'x', exists: true, phases: null, scope: null },

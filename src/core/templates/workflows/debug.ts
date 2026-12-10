@@ -195,7 +195,7 @@ const GATES_AND_RULES_FULL = `### 6.3 Markdown 校验（章节清单）
 
 **⚠️ 强制: 本步在 2.1.6 之后、2.2 CodeGraph 排查之前执行。**
 
-1. 运行 \`iagent skills --json --phase design\` 枚举**按阶段筛选**后的技能（\`design\` 匹配 \`phases\` 含 \`design\` 或 \`both\`）
+1. 运行 \`iagent skills --json --phase design\` 枚举**按阶段筛选**后的技能（\`design\` 匹配 \`phases\` 含 \`design\` 或 \`both\`）；每条标注 \`dimension\`（无则 —），\`coverage.missing\` 非空时列出缺失维度并记 WARN（不阻断）
 2. 读取筛选结果中 \`exists=true\` 的技能，把「源 / 存在性 / 读取状态 / 完整性 / 关键约束摘要」写入诊断记录（与规则基线并列、互不替代）；缺陷已明确只涉前端或只涉后端时 MAY 追加 \`--scope\`，未明确时 MUST NOT 传
 3. 配置为空 / 全部缺失 → 记「无技能配置」并继续；读取失败 → WARN 并标「未读」；\`validation.status=incomplete\` → WARN 并列出缺失章节 / 占位符 / 无证据规则数，MUST NOT 当作完整规范使用
 4. 根因分析与修复方案以技能为约束；技能与代码冲突时显式呈现（代码事实优先）
@@ -392,7 +392,7 @@ bug 无法用自动化测试捕获时（环境相关行为 / 时序 / 仅 UI）�
 
 ## Phase 4: 修复（方案判定 → 实施 → 回归测试）
 
-按 iagent_spec_apply 技能的任务执行规范实现修复（变更归属与方案已在 2.3.5 / 2.4 收束）；修复前读取 \`phases\` 含 \`implement\` 或 \`both\` 的项目技能并在修复回执记录 \`skillsRead\` / \`skillsIncomplete\`（design-only 不要求）；一致性门按 implement|both 过滤（\`skills-not-read\` fail / \`skills-incomplete\` WARN）。
+按 iagent_spec_apply 技能的任务执行规范实现修复（变更归属与方案已在 2.3.5 / 2.4 收束）；修复前读取 \`phases\` 含 \`implement\` 或 \`both\` 的项目技能并在修复回执记录 \`skillsRead\` / \`skillsReadDimensions\` / \`skillsIncomplete\`（design-only 不要求；读取要求仍以 \`phases\` 为准）；一致性门按 implement|both 过滤（\`skills-not-read\` fail / \`skills-incomplete\` WARN）。
 
 ### 4.0 可行修复方案数量判定（回退路径条件门）
 

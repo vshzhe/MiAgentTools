@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:5a5f368c23b9498d7c48af6d9dc1edd1e10182e8defb776766521cab4094792c"
+  generatedFingerprint: "sha256:db774866208ca700fb9117d954f2978c1a745b011714d04ce198dbb1d5564fef"
 ---
 
 **验证前先读取项目规则基线（`.iagent/config.yaml` / `.iagent/rules/*.md` / `CLAUDE.md` / `AGENTS.md`）中的验证标准。** 重点检查未定义数据字段、架构分层违规、前端 UI 状态覆盖。
@@ -201,7 +201,7 @@ metadata:
 
    **项目技能一致性**：
    - 运行 `iagent skills --json`，并读取实现回执的 `skillsRead` / `skillsIncomplete`
-   - 配置中 `phases` 含 `implement` 或 `both` 且 `exists=true` 的技能未被 `skillsRead` 覆盖 → CRITICAL（`skills-not-read`；design-only 不要求）
+   - 配置中 `phases` 含 `implement` 或 `both` 且 `exists=true` 的技能未被 `skillsRead` 覆盖 → CRITICAL（`skills-not-read`；design-only 不要求；诊断消息须带上该技能 `dimension`；MUST NOT 新增「维度未读」类诊断码）
    - 已读但 `validation.status=incomplete` → WARNING（`skills-incomplete`，列出缺失章节 / 占位符 / 无证据规则数，不判 fail）
 
    **架构分层完整性**：

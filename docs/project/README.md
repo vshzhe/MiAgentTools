@@ -24,6 +24,13 @@
 
 ---
 
+## 项目类型
+
+- **判定结论**：`cli-tool`（置信度 high；依据：`package.json` 声明 `bin` + 仅 JS/TS 源码 + 无页面/路由信号）
+- **判定源**：`src/core/project-type.ts`（确定性纯函数，输入 `.iagent/scan-baseline.json` 的 `projectType`）
+- **维度覆盖**：由 `src/core/skill-coverage.ts` 的覆盖矩阵决定 —— `frontend` 不适用（无 UI 信号）、`service` 条件适用；
+  覆盖结果见 `.iagent/skill-coverage.json` 与 `iagent skills --json` 的 `coverage`
+
 ## 扫描元信息
 
 - 扫描基线：`.iagent/scan-baseline.json`（v2，`2026-11-09T14:34:53Z`；57 目录 / 251 文件）

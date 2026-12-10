@@ -16,10 +16,13 @@ import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { GIT_CLI, CODEGRAPH_CLI, CODEGRAPH_MCP, skillDelegation, SUBAGENT_DISPATCH } from '../tool-whitelist.js';
 import {
     SKILL_DISTILL_EVIDENCE_RULE,
+    SKILL_DISTILL_EVIDENCE_DEPTH,
     SKILL_DISTILL_PRODUCT_SHAPE,
     SKILL_DISTILL_CHECKLIST_C1_C6,
     SKILL_DISTILL_EXISTING_HANDLING,
     SKILL_DISTILL_SECURITY_BAN,
+    SKILL_DISTILL_COVERAGE_RULE,
+    renderDimensionFocusPoints,
 } from '../skill-distill.js';
 import {
     CODEGRAPH_BUSY_LADDER,
@@ -348,18 +351,35 @@ ${CODEGRAPH_CLI_BOUNDARY}
 - **非阻断**：读取失败 / 写入失败记 WARN 并继续第 11 步，MUST NOT 中断初始化
 - **不新增委派与工具授权**：本步骤只用 Read / Grep / Write（及既有 Bash 白名单）
 
-### 11. 项目前后端技能蒸馏（编排）
+### 11. 项目维度技能蒸馏（编排）
 
-第 10 步**完成之后**执行（固定顺序：五类文档 → \`AGENTS.md\` → \`context\` → 规则蒸馏 → 技能蒸馏）。全程**非阻断**：任一步失败记 WARN 并继续，MUST NOT 中断初始化。
+第 10.5 步**完成之后**执行（固定顺序：五类文档 → \`AGENTS.md\` → \`context\` → 规则蒸馏 → config rules 对齐 → 技能蒸馏）。全程**非阻断**：任一步失败记 WARN 并继续，MUST NOT 中断初始化。
 
-本步骤为**编排者**：两侧蒸馏由生成侧技能承担 —— 前端侧 \`iagent_frontend_skill_gen\`、后端侧 \`iagent_backend_skill_gen\`，本技能负责派发、注册与汇总。
+本步骤为**编排者**：分域单位是**维度**（8 个，定义单一源 \`src/core/skill-coverage.ts\` 的 \`SKILL_DIMENSION_DEFS\`），不是「前端 / 后端」。两个生成侧技能承担其中两个维度，其余 6 个跨切维度由本步骤内联承担；**每个维度恰好一个执行者**，MUST NOT 两个执行者写同一维度文件。
 
-- **委派输入（Stage Envelope 最小输入）**：委派指令只传路径与结构化字段 —— \`integration-mode: project-init\` 标记、扫描基线路径、五类文档路径、\`.iagent/config.yaml\` 路径、输出路径；MUST NOT 内联制品正文或蒸馏协议全文（被委派技能自带同源协议）。
-- **并发派发**：宿主具备子代理派发能力时，同回合并发派发前端、后端两个子代理（MUST NOT 串行等待）；派发失败自动重试一次，仍失败 → 该侧降级（见下）。
-- **降级路径（非并发）**：宿主无子代理派发能力，或某侧派发重试仍失败 → 主 agent 按下方共享蒸馏协议**串行内联**执行该侧，并在报告标注「降级路径（非并发）」；降级 MUST NOT 被表述为已并发委派完成。
-- **共享蒸馏协议（降级内联执行时逐侧适用）**：
+**固定执行顺序（MUST NOT 重排）**：
+
+1. **读取扫描基线**（第 1 步已读，此处复用；须取 \`projectType\` 与 \`signals.languages\`）
+2. **项目类型判定**：基线含 \`projectType\` 时直接复用；缺失（旧基线 / 不可解析）时按 \`src/core/project-type.ts\` 的判定规则用已读信号判定一次并记 WARN。项目类型 MUST 来自确定性判定，AI MUST NOT 自行编造
+3. **取覆盖矩阵**：\`resolveCoverage(projectType)\` → 逐维度 \`{ status, owner, focusPoints }\`；类型为 \`unknown\` 时回退**通用维度集**（全部 \`conditional\`）并记 WARN，MUST NOT 阻断
+4. **按执行者分派**：
+   - \`frontend\` 维度（\`owner=frontend-skill-gen\`）→ 委派 \`iagent_frontend_skill_gen\`
+   - \`service\` 维度（\`owner=backend-skill-gen\`）→ 委派 \`iagent_backend_skill_gen\`
+   - 其余 6 个维度（\`owner=project-init\`：\`domain\` / \`architecture\` / \`data-contracts\` / \`integration\` / \`testing\` / \`build-release\`）→ 本步骤**内联**执行
+   - \`status=not-applicable\` 的维度 MUST NOT 被派发，只记报告（含矩阵给出的依据）
+5. **逐维度处理**（每个维度独立走完）：证据采集 → 生成候选 → C1-C6 自检 → 已存在处理（逐份确认 + 人工域逐字保留）→ 写入
+6. **单点串行注册**：全部维度完成后由本步骤统一写 \`.iagent/config.yaml\` 的 \`skills:\` 段 —— \`frontend\` 维度 → frontend 组、\`service\` 维度 → backend 组、其余维度 → **project 组**；逐行段替换、保留注释与未知段（MUST NOT 重新序列化 YAML）；注册失败记 WARN，不回滚已生成文件
+7. **落盘覆盖清单**：写 \`.iagent/skill-coverage.json\`（结构见 \`src/core/skill-coverage.ts\` 的 \`writeCoverage\`）；写失败记 WARN 并继续
+8. **汇总报告**（见下）
+
+- **委派输入（Stage Envelope 最小输入）**：只传路径与结构化字段 —— \`integration-mode: project-init\` 标记、扫描基线路径、五类文档路径、\`.iagent/config.yaml\` 路径、输出路径、该维度的 \`focusPoints\`；MUST NOT 内联制品正文或蒸馏协议全文（被委派技能自带同源协议）。被委派的生成侧 MUST NOT 写 \`.iagent/config.yaml\`（注册归第 6 步单点承担）。
+- **并发派发**：宿主具备子代理派发能力时，两个生成侧维度同回合并发派发（MUST NOT 串行等待）；派发失败自动重试一次，仍失败 → 该维度降级内联（见下）。
+- **降级路径（非并发）**：宿主无子代理派发能力，或某维度派发重试仍失败 → 主 agent 按下方共享蒸馏协议**串行内联**执行该维度，并在报告标注「降级路径（非并发）」；降级 MUST NOT 被表述为已并发委派完成。
+- **共享蒸馏协议（全部维度适用：委派时由生成侧自带同源协议，内联时逐步执行）**：
 
 ${SKILL_DISTILL_EVIDENCE_RULE}
+
+${SKILL_DISTILL_EVIDENCE_DEPTH}
 
 ${SKILL_DISTILL_PRODUCT_SHAPE}
 
@@ -369,9 +389,16 @@ ${SKILL_DISTILL_EXISTING_HANDLING}
 
 ${SKILL_DISTILL_SECURITY_BAN}
 
-- **config 注册单点**：两侧子代理（及降级内联产物）MUST NOT 自行写 \`.iagent/config.yaml\`；两侧全部完成后由本技能**单点串行**注册：逐行段替换把成功侧条目幂等追加到 \`skills:\` 对应角色组（保留注释与未知段，MUST NOT 重新序列化整个 YAML）；注册失败记 WARN，不回滚已生成文件。
-- **单侧失败隔离**：单侧失败或证据不足 → 该侧不生成并报告原因，另一侧继续完成；config 注册只登记成功侧。
-- **汇总报告**：逐侧生成文件、C1-C6 结论、设计模板清单（前端侧）、不适用项依据、冲突项、降级与失败原因；未生成侧写明原因（证据不足）。
+${SKILL_DISTILL_COVERAGE_RULE}
+
+- **维度关注点（逐条采集，全部回答；无证据标「不适用 + 探测依据」）**：
+
+${renderDimensionFocusPoints()}
+
+- **单维度失败隔离**：某维度失败或证据不足 → 该维度标 \`not-applicable\` / \`failed\` 并写明原因，其余维度继续完成；注册只登记成功维度。
+- **证据判定泛化**：原「单侧缺失」语义泛化为「单维度缺失」—— 单维度证据不足 MUST NOT 影响其他维度生成。
+- **汇总报告**：项目类型与置信度、逐维度状态（\`generated\` / \`not-applicable\` / \`skipped\` / \`failed\` / \`legacy\`）与产出文件、C1-C6 结论、设计模板清单（\`frontend\` 维度）、不适用项依据、覆盖复核摘要（\`expected\` / \`missing\` / \`notApplicable\` / \`legacy\` 计数）、降级与失败原因、冲突项。
+- **覆盖复核**：报告须给出 \`iagent skills --json\` 复核要点 —— \`missing\` 非空时列出缺失维度与期望路径；\`legacy\` 列出存量侧别技能（如 \`frontend-design.md\` / \`backend-design.md\`），MUST NOT 删除或改写它们。
 
 ## 参考文件（references/）
 

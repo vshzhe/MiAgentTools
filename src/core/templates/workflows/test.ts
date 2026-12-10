@@ -21,28 +21,34 @@ const SCHEMA_JAVA = `## Java Schema —— 项目检测、框架分析、模板�
 > 本 schema 在主 SKILL 阶段一检测到 \`pom.xml\` 或 \`build.gradle\` 时加载。
 > 通用流程（BCDE 场景矩阵、命名/AAA/断言规范、反模式清单）见主 SKILL，本文件不重复。
 
-### J1. 项目框架类型检测
+### J1. 项目类型与框架子类型
+
+**项目类型判定单一源**：项目形态（\`cli-tool\` / \`library\` / \`frontend-app\` / \`backend-service\` /
+\`web-fullstack\` / \`monorepo-multi-app\` / \`legacy-web\` / \`unknown\`）MUST 取自
+\`.iagent/scan-baseline.json\` 的 \`projectType\`（由 \`src/core/project-type.ts\` 确定性产出），
+或运行 \`iagent init\` 后由基线提供的结论；基线缺失时按 \`project-type.ts\` 的判定口径从已采集信号判定一次，
+MUST NOT 在本技能另立第二份项目类型判定表。
+
+**框架子类型（仅在 Java 栈内细分，用于选测试范式）**：
 
 \`\`\`bash
-# Maven 项目
-grep -q "spring-boot-starter-parent\\|spring-boot-starter-web" pom.xml 2>/dev/null && echo "spring-boot"
-grep -q "spring-webmvc\\|spring-orm" pom.xml 2>/dev/null && echo "spring-mvc"
-grep -q "struts2-core\\|jfinal" pom.xml 2>/dev/null && echo "traditional-web"
+# 仅用于在 projectType 已确认为 JVM 栈（backend-service / web-fullstack / legacy-web）后细分框架
+grep -q "spring-boot-starter-parent\|spring-boot-starter-web" pom.xml 2>/dev/null && echo "spring-boot"
+grep -q "spring-webmvc\|spring-orm" pom.xml 2>/dev/null && echo "spring-mvc"
+grep -q "struts2-core\|jfinal" pom.xml 2>/dev/null && echo "traditional-web"
 
 # JDK 版本检测
 grep -E "<java.version>|<maven.compiler.source>" pom.xml 2>/dev/null | head -3
 grep -E "sourceCompatibility|JavaVersion" build.gradle 2>/dev/null | head -3
 \`\`\`
 
-**项目类型判定表**：
-
-| 检测特征 | 项目类型 | 说明 |
-|---------|---------|------|
-| \`spring-boot-starter-parent\` 或 \`spring-boot-starter-web\` | **Spring Boot 项目** | 使用 \`spring-boot-starter-test\`，支持切片测试 |
-| \`spring-webmvc\`、\`spring-orm\` 但无 \`spring-boot-starter-*\` | **传统 Spring MVC 项目** | 可能使用 XML 配置，需 Spring Test 支持 |
-| \`struts2-core\`、\`jfinal\` 等非 Spring 框架 | **传统 Web 项目** | 纯 JUnit 测试，手动 Mock |
-| 无 Web 框架特征 | **纯 Java 工具项目** | 无需 Mock，直接测试 |
-| 源码在 \`src/\` 根目录而非 \`src/main/java\` | **非标准 Maven 项目** | 常见于遗留项目，需调整测试路径 |
+| 框架子类型（JVM 栈内） | 选用测试范式 |
+|---------|------|
+| \`spring-boot\`（含 \`spring-boot-starter-test\`） | 切片测试 + Mockito |
+| \`spring-mvc\`（无 spring-boot-starter） | Spring Test + 手动 Mock |
+| \`traditional-web\`（struts2 / jfinal 等） | 纯 JUnit + 手动 Mock |
+| 无 Web 框架特征 | 直接测试，无需 Mock |
+| 源码在 \`src/\` 根目录而非 \`src/main/java\` | 调整测试路径（非标准 Maven 布局） |
 
 ### J2. 源码结构检测
 

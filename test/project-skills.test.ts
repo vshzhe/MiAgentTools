@@ -180,9 +180,36 @@ describe('项目技能载体', () => {
             name: 'x',
             phases: 'design',
             scope: 'backend',
+            dimension: null,
             frameworks: ['spring', 'mybatis'],
             source: 'user',
         });
+    });
+
+    it('parseSkillFrontmatter 读取 dimension：合法收窄、非法降级 null', () => {
+        const valid = parseSkillFrontmatter(['---', 'name: testing', 'dimension: testing', '---', ''].join('\n'));
+        expect(valid.dimension).toBe('testing');
+        const invalid = parseSkillFrontmatter(['---', 'name: ui', 'dimension: ui', '---', ''].join('\n'));
+        expect(invalid.dimension).toBeNull();
+        const absent = parseSkillFrontmatter(['---', 'name: legacy', '---', ''].join('\n'));
+        expect(absent.dimension).toBeNull();
+    });
+
+    it('维度技能要求维度关注点章节；存量侧别技能不要求', () => {
+        const base = skillBody();
+        const dimensioned = parseSkillFrontmatter(['---', 'name: testing', 'phases: both', 'dimension: testing', '---', ''].join(String.fromCharCode(10)));
+        const withoutSection = validateProjectSkill('testing', base, dimensioned);
+        expect(withoutSection.missingSections).toContain('## 维度关注点');
+
+        const withSection = validateProjectSkill(
+            'testing',
+            base.replace('## 证据索引', ['## 维度关注点', '- 测试框架（证据：test/a.test.ts:1）', '', '## 证据索引'].join(String.fromCharCode(10))),
+            dimensioned,
+        );
+        expect(withSection.missingSections).not.toContain('## 维度关注点');
+
+        const legacy = parseSkillFrontmatter(['---', 'name: backend-design', 'phases: both', '---', ''].join(String.fromCharCode(10)));
+        expect(validateProjectSkill('backend-design', base, legacy).missingSections).toEqual([]);
     });
 
     it('validateProjectSkill 统计无证据规则行', () => {

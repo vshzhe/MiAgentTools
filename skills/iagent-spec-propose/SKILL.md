@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:c9c6c36ff1cfaf0105503100c1976b0456b15bcd5d70de6daa61bc672ca902f5"
+  generatedFingerprint: "sha256:8ff287a8bbc87fc890c5c18e27bb9aae13e4ad9dd3c9e60d6b5ea2b725627cb8"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -238,7 +238,7 @@ metadata:
 
    - 在全部 `applyRequires` 制品定稿后，于 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md`（用 `path.join()` 构造）产出**一次**六节 handoff 包：`## 变更摘要` / `## 契约` / `## 规范要点` / `## 文件归属表` / `## Codebase 摘要` / `## 已产出（跨单元可见）`；并在 `## 契约` 之后、`## 规范要点` 之前新增 `## 制品清单`（列：相对路径 / 字节 / sha256 前 12 / 章节锚点；与六节并列、**不计入六节**）；头部固定元信息 `change:` / `producedBy: propose` / `producedAt:` / `sourceFingerprint:`（覆盖 proposal / design / specs / tasks 的内容指纹）
    - **`## 规范要点` 按相关性分层蒸馏（强制）**：先用 `iagent rules --json --type <变更主类型>` 分层——`always` 层（`.iagent/config.yaml` 的 context、`CLAUDE.md`、`AGENTS.md`）与 `phase` 层（命中的 `.iagent/rules/<type>.md`）**蒸馏要点**并逐条标注来源路径；其余存在的源（`onDemand` 层）以**「指针 + 一行摘要」**保留（`<path>` — <该规则的适用域>，需要时回读全文）。**MUST NOT 静默丢弃任一存在源** —— 指针即保留，MUST NOT 只蒸馏 `coding-rules.md`。规则源枚举走 `iagent rules --json`；源缺失记「不存在」，不阻断包产出
-   - **技能要点子节（强制）**：`## 规范要点` 内 MUST 追加「技能要点」子节，内容取自探索文件 `## 项目技能基线` 中 `phases` 含 `design` 或 `both` 的技能，逐条标注来源路径；MUST NOT 重新枚举配置（基线缺失时 WARN 并执行一次 `iagent skills --json`）；无技能配置时写「无技能配置」，MUST NOT 留空或编造。技能要点与规则源要点并列，MUST NOT 互相替代
+   - **技能要点子节（强制）**：`## 规范要点` 内 MUST 追加「技能要点」子节，内容取自探索文件 `## 项目技能基线` 中 `phases` 含 `design` 或 `both` 的技能，**按维度分组**（维度名作分组标题，逐条标注来源路径；同一维度拆为 design/implement 时在组内标明适用阶段）；MUST NOT 重新枚举配置（基线缺失时 WARN 并执行一次 `iagent skills --json`）；无技能配置时写「无技能配置」，MUST NOT 留空或编造。技能要点与规则源要点并列，MUST NOT 互相替代
    - **`## 硬约束` 并列节（强制）**：在 `## 制品清单` 之外新增并列节 `## 硬约束` —— 与六节并列、**不计入六节**、MUST NOT 改变六节与 `## 制品清单` 的既有语义：
      - **一行一条**：每行只承载一条不可被散文稀释的硬约束（顺序保证 / 否定式需求 / 数值型默认值等）；**逐字保留**精确片段，MUST NOT 整段复制制品或探索文件
      - **来源锚点**：每行 MUST 带 `source: D<n>`，指向 `exploration.md` 的决策 id；唯一来源是探索文件的 `## 硬约束` 段

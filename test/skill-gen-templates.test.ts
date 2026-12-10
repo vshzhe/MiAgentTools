@@ -32,19 +32,21 @@ function parseEntries(allowedTools: string): string[] {
         .filter((entry) => entry.length > 0);
 }
 
-describe('frontend-skill-gen：扫描维度清单与设计模板协议', () => {
-    it('清单逐项存在（D2/D8 八维度）', () => {
-        for (const dim of [
-            '前端框架',
-            '常用组件设计：选择框、下拉框、复选框、tree、单选框',
+describe('frontend-skill-gen：frontend 维度关注点与设计模板协议', () => {
+    it('维度归属与关注点逐项存在（页面/组件/表格/分页/弹窗/令牌/文案/交互）', () => {
+        expect(frontendBody).toContain('dimension: frontend');
+        expect(frontendBody).toContain('本技能只负责 \`frontend\` 维度');
+        for (const point of [
+            '页面骨架与布局分区',
+            '常用组件与控件库用法',
+            '表格与列表',
             '分页',
-            'table',
-            '前后端交互逻辑',
-            '新能力 vs 历史能力注意事项',
-            '页面设计',
-            '弹窗设计',
+            '弹窗',
+            '设计令牌与主题',
+            '文案与 i18n',
+            '前后端交互',
         ]) {
-            expect(frontendBody).toContain(dim);
+            expect(frontendBody).toContain(point);
         }
     });
 
@@ -62,24 +64,26 @@ describe('frontend-skill-gen：扫描维度清单与设计模板协议', () => {
         expect(frontendBody).toContain('同样受 C1-C6 证据约束');
     });
 
-    it('无证据维度标不适用（清单 ≠ 内容模板）', () => {
+    it('无证据维度标不适用（关注点 ≠ 内容模板）', () => {
         expect(frontendBody).toContain('不适用 + 探测依据');
-        expect(frontendBody).toContain('清单是扫描维度而非内容模板');
+        expect(frontendBody).toContain('关注点');
         expect(frontendBody).toContain('MUST NOT 编造');
     });
 });
 
-describe('backend-skill-gen：扫描维度清单与无设计模板', () => {
-    it('清单逐项存在（D2 六维度）', () => {
-        for (const dim of [
-            '技术框架',
-            '数据库设计',
-            'MVC 架构设计',
-            '接口设计',
-            '前后端接口交互',
-            '网络安全',
+describe('backend-skill-gen：service 维度关注点与无设计模板', () => {
+    it('维度归属与关注点逐项存在（入口分层/校验/事务/鉴权/错误/外部依赖）', () => {
+        expect(backendBody).toContain('dimension: service');
+        expect(backendBody).toContain('本技能只负责 \`service\` 维度');
+        for (const point of [
+            '请求入口分层',
+            '参数接收与校验落点',
+            '业务处理与事务边界',
+            '鉴权与权限判定落点',
+            '错误处理与错误码约定',
+            '外部依赖调用方式',
         ]) {
-            expect(backendBody).toContain(dim);
+            expect(backendBody).toContain(point);
         }
     });
 
@@ -129,15 +133,16 @@ describe('蒸馏协议共享真源（C1-C6 / 证据判定 / 产物形态）', ()
             ]) {
                 expect(body).toContain(section);
             }
-            expect(body).toContain('MUST NOT 写入该侧');
+            expect(body).toContain('MUST NOT 写入该维度');
         }
     });
 
-    it('产物形态（默认 phases: both + 拆分判据）被两模板引用', () => {
+    it('产物形态（每维度一份 / 阶段拆分 / 300 行上限）被两模板引用', () => {
         for (const body of [frontendBody, backendBody]) {
-            expect(body).toContain('默认本侧一份');
+            expect(body).toContain('默认每个适用维度一份');
             expect(body).toContain('phases: design');
             expect(body).toContain('phases: implement');
+            expect(body).toContain('300 行');
             expect(body).toContain('frameworks');
         }
     });
@@ -145,7 +150,7 @@ describe('蒸馏协议共享真源（C1-C6 / 证据判定 / 产物形态）', ()
     it('证据判定骨架（候选 ≠ 使用 / 证据不足不生成）被两模板引用', () => {
         for (const body of [frontendBody, backendBody]) {
             expect(body).toContain('MUST NOT 据此断言使用');
-            expect(body).toContain('该侧**不生成**');
+            expect(body).toContain('该维度**不生成**');
             expect(body).toContain('MUST NOT 造占位空壳');
         }
     });
@@ -171,7 +176,7 @@ describe('已存在处理与安全边界', () => {
 
     it('单侧报告（未生成侧写明原因 / 非阻断）', () => {
         for (const body of [frontendBody, backendBody]) {
-            expect(body).toContain('未生成侧写明原因');
+            expect(body).toContain('未生成维度写明原因');
             expect(body).toContain('非阻断');
         }
     });

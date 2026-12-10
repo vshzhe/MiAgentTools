@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 5.0.0
+iagent --version    # 输出 5.1.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@5.0.0 --version
+npx mi-agent-tools@5.1.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@5.0.0
+npm install --save-dev mi-agent-tools@5.1.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -98,8 +98,9 @@ iagent list
 # 校验技能规范符合性
 iagent validate
 
-# 枚举项目技能并校验完整性（技能基线，供探索 / 实现阶段消费）
+# 枚举项目技能并校验完整性 + 维度覆盖复核（技能基线，供探索 / 实现阶段消费）
 iagent skills --json
+iagent skills --json --dimension testing   # 按维度筛选（8 维度之一）
 
 # 按类型生成新技能骨架
 iagent generate --type tools --name env-check --desc "环境检查"
@@ -268,7 +269,7 @@ your-project/
 | `iagent show <query>` | 查看技能详情（frontmatter / 类型 / 白名单 / 正文预览） | `--json` |
 | `iagent validate` | 校验已安装技能规范符合性（frontmatter / 类型 / 命名，多工具间去重） | `--json` |
 | `iagent rules` | 枚举项目规则源（`config.yaml` / `rules/*.md` / `CLAUDE.md` / `AGENTS.md`） | `--json` |
-| `iagent skills` | 枚举项目技能并校验完整性（`.iagent` 优先、宿主目录回退） | `--json` |
+| `iagent skills` | 枚举项目技能并校验完整性与维度覆盖（`.iagent` 优先、宿主目录回退） | `--json`、`--phase`、`--scope`、`--dimension` |
 | `iagent update` | 更新技能到内置模板最新版（手改保护） | `--tools <ids>`、`--force`、`--no-migrate` |
 | `iagent generate` | 按类型生成新技能骨架（写入 `skills/` 并安装） | `--type`、`--name`、`--desc`、`--force` |
 | `iagent uninstall` | 移除 iagent 技能与指令（非 iagent 技能不碰） | `--yes`、`--purge-config` |
@@ -404,40 +405,58 @@ skills:                          # 项目专属前后端设计 / 实现技能（
 
 ### 项目技能（.iagent/skills/）
 
-`.iagent/skills/` 承载项目专属的前端 / 后端设计与实现规范。`iagent project-init` 会在规则蒸馏之后，
-按项目实际框架证据**蒸馏**生成技能（C1-C6 内容完整性自检通过才落盘），也可手工编写后在
+`.iagent/skills/` 承载项目专属的**维度**设计与实现规范（8 个维度：`domain` / `architecture` /
+`data-contracts` / `frontend` / `service` / `integration` / `testing` / `build-release`）。
+`iagent project-init` 会在规则蒸馏之后，先由确定性扫描判定**项目类型**，再按「项目类型 × 维度」
+覆盖矩阵逐维度**蒸馏**生成技能（C1-C6 内容完整性自检通过才落盘），也可手工编写后在
 `config.yaml` 的 `skills:` 段登记：
 
 ```markdown
 ---
-name: frontend-design          # 必须等于文件名主干（frontend-design.md）
-description: 本项目前端设计与实现规范
-phases: both                   # design | implement | both
-scope: frontend                # frontend | backend | both
-frameworks: [vue, element-plus]
-source: distilled              # distilled | user
+name: data-contracts            # 必须等于文件名主干（data-contracts.md）
+description: 本项目数据与接口契约
+phases: both                    # design | implement | both
+scope: backend                  # frontend | backend | both
+dimension: data-contracts       # 8 维度之一（可选；存量技能可缺省）
+frameworks: [postgresql, fastapi]
+source: distilled               # distilled | user
 ---
 ## 框架与版本
-- Vue 3 + Element Plus（证据：package.json:12）
+- FastAPI + SQLAlchemy 2.x（证据：apps/server/pyproject.toml:12）
 ## 目录与分层
 ...
+## 维度关注点
+- 存储结构 …（证据：apps/server/models.py:31）
 ```
 
+- **项目类型（确定性）**：`src/core/project-type.ts` 由扫描基线判定
+  `cli-tool` / `library` / `frontend-app` / `backend-service` / `web-fullstack` /
+  `monorepo-multi-app` / `legacy-web` / `unknown`；类型写入 `.iagent/scan-baseline.json`
+  （基线 v3，旧 v2 基线仍可读 → `unknown` 回退通用维度集）
+- **覆盖矩阵**：`src/core/skill-coverage.ts` 给出「项目类型 × 8 维度 → 适用性 / 执行者 / 关注点」；
+  `frontend` 维度由 `frontend-skill-gen` 生成、`service` 维度由 `backend-skill-gen` 生成，
+  其余 6 个跨切维度由 `project-init` 第 11 步内联；**每个维度恰好一个执行者**
+- **产物形态**：默认每维度一份 `<dimension>.md`（`phases: both`）；某阶段 >150 行时拆
+  `<dimension>-design.md` + `<dimension>-implement.md`；单文件 ≤300 行
+- **覆盖清单与复核**：蒸馏落盘 `.iagent/skill-coverage.json`；`iagent skills --json` 输出
+  `coverage { projectType, expected, missing, notApplicable, legacy }` 使「全量覆盖」可核对
+  （`missing` 记 WARN 不阻断；存量侧别技能归入 `legacy`，不删除不改写）
 - **载体与回退**：默认 `.iagent/skills/<name>.md`；文件缺失时按 `tools` 顺序回退宿主技能目录
   `<skillsDir>/skills/<name>/SKILL.md`（`.iagent` 优先、不合并两份内容）
-- **阶段感知**：探索 / 排查的**设计阶段**只加载 `phases` 含 `design|both` 的技能；实现阶段
-  （apply / debug fix）只加载 `implement|both`。`skills-not-read` 只统计 implement|both
-  （design-only 不要求读取），`skills-incomplete` 为 WARN
+- **阶段与维度感知**：探索 / 排查的**设计阶段**只加载 `phases` 含 `design|both` 的技能；实现阶段
+  （apply / debug fix）只加载 `implement|both`；`--dimension <id>` 可再按维度收窄。
+  `skills-not-read` 只统计 implement|both（design-only 不要求），`skills-incomplete` 为 WARN
 - **完整性**：`iagent skills --json` 输出 `validation`（缺章节 / 空章节 / 占位符 / 无证据规则数 /
-  `nameMismatch`）；必需章节为 `框架与版本` / `目录与分层` / `设计规范` / `实现规范` /
+  `nameMismatch`）；必需章节为 `框架与版本` / `目录与分层` / `维度关注点` / `设计规范` / `实现规范` /
   `约定与禁止项` / `证据索引` / `不适用项`，拆分文件可按 `phases` 把对方阶段章节标「不适用 + 依据」
-- **蒸馏纪律**：证据驱动、零猜测（候选依赖 ≠ 使用）、无证据的一侧不生成、失败非阻断；
+- **蒸馏纪律**：证据驱动、零猜测（候选依赖 ≠ 使用）、无证据的维度不生成、失败非阻断；
   已存在文件逐份确认（重新生成 / 修改 / 跳过），人工域标记区间逐字保留
 
 ```bash
-# 查看项目技能配置、路径解析与完整性
+# 查看项目技能配置、路径解析、完整性与维度覆盖复核
 iagent skills
 iagent skills --json
+iagent skills --json --dimension frontend
 ```
 
 ## init 后的下一步引导

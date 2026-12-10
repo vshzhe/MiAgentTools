@@ -174,7 +174,7 @@ ${renderVerifyChecklist()}
 
    **项目技能一致性**：
    - 运行 \`iagent skills --json\`，并读取实现回执的 \`skillsRead\` / \`skillsIncomplete\`
-   - 配置中 \`phases\` 含 \`implement\` 或 \`both\` 且 \`exists=true\` 的技能未被 \`skillsRead\` 覆盖 → CRITICAL（\`skills-not-read\`；design-only 不要求）
+   - 配置中 \`phases\` 含 \`implement\` 或 \`both\` 且 \`exists=true\` 的技能未被 \`skillsRead\` 覆盖 → CRITICAL（\`skills-not-read\`；design-only 不要求；诊断消息须带上该技能 \`dimension\`；MUST NOT 新增「维度未读」类诊断码）
    - 已读但 \`validation.status=incomplete\` → WARNING（\`skills-incomplete\`，列出缺失章节 / 占位符 / 无证据规则数，不判 fail）
 
    **架构分层完整性**：

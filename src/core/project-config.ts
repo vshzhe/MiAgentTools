@@ -48,8 +48,17 @@ export const RULES_DIR_NAME = path.join(IAGENT_DIR_NAME, 'rules');
 /** 项目技能目录路径（项目根下） */
 export const SKILLS_DIR_NAME = path.join(IAGENT_DIR_NAME, 'skills');
 
-/** 项目技能角色（`skills:` 段的分组） */
-export type ProjectSkillRole = 'frontend' | 'backend';
+/**
+ * 项目技能角色（`skills:` 段的分组）。
+ *
+ * `frontend` / `backend` 为既有两侧（分别承载 `frontend` / `service` 维度）；
+ * `project` 为维度化改造新增的跨切维度组（domain / architecture / data-contracts /
+ * integration / testing / build-release）。未知角色仍按既有语义静默忽略。
+ */
+export type ProjectSkillRole = 'frontend' | 'backend' | 'project';
+
+/** 合法的项目技能角色集（单一源：解析与写回共用） */
+export const PROJECT_SKILL_ROLES: readonly ProjectSkillRole[] = ['frontend', 'backend', 'project'];
 
 /** 项目技能分组（`skills:` 段的一项） */
 export interface ProjectSkillGroup {
@@ -765,7 +774,9 @@ export function readSkillsSection(raw: string): ProjectSkillGroup[] {
         const groupMatch = /^\s{2}([A-Za-z][\w-]*):\s*(#.*)?$/.exec(line);
         if (groupMatch) {
             const role = groupMatch[1].toLowerCase();
-            current = role === 'frontend' || role === 'backend' ? { role, entries: [] } : null;
+            current = (PROJECT_SKILL_ROLES as readonly string[]).includes(role)
+                ? { role: role as ProjectSkillRole, entries: [] }
+                : null;
             if (current) {
                 groups.push(current);
             }

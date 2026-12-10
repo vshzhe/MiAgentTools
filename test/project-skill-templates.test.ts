@@ -20,9 +20,32 @@ function instructionsOf(name: string): string {
 describe('项目技能蒸馏（project-init）', () => {
     const init = instructionsOf('iagent_project_init');
 
-    it('包含第 11 步技能蒸馏与固定顺序', () => {
-        expect(init).toContain('### 11. 项目前后端技能蒸馏');
-        expect(init).toContain('规则蒸馏 → 技能蒸馏');
+    it('包含第 11 步维度技能蒸馏与固定顺序', () => {
+        expect(init).toContain('### 11. 项目维度技能蒸馏');
+        expect(init).toContain('config rules 对齐 → 技能蒸馏');
+        expect(init).toContain('SKILL_DIMENSION_DEFS');
+        expect(init).toContain('resolveCoverage');
+    });
+
+    it('项目类型判定与覆盖矩阵驱动（类型 → 矩阵 → 分派）', () => {
+        expect(init).toContain('项目类型判定');
+        expect(init).toContain('取覆盖矩阵');
+        expect(init).toContain('按执行者分派');
+        expect(init).toContain('每个维度恰好一个执行者');
+        expect(init).toContain('MUST NOT 自行编造');
+    });
+
+    it('覆盖清单落盘与覆盖复核摘要', () => {
+        expect(init).toContain('.iagent/skill-coverage.json');
+        expect(init).toContain('落盘覆盖清单');
+        expect(init).toContain('expected');
+        expect(init).toContain('missing');
+        expect(init).toContain('legacy');
+    });
+
+    it('维度粒度证据判定：单维度缺失不影响其他维度', () => {
+        expect(init).toContain('单维度证据不足 MUST NOT 影响其他维度生成');
+        expect(init).toContain('只作候选');
     });
 
     it('包含 C1-C6 自检与必需章节清单', () => {
@@ -40,16 +63,16 @@ describe('项目技能蒸馏（project-init）', () => {
         }
         expect(init).toContain('不适用 + 探测依据');
         expect(init).toContain('[待补充]');
-        expect(init).toContain('MUST NOT 写入该侧');
+        expect(init).toContain('MUST NOT 写入该维度');
     });
 
     it('包含单侧缺失不生成与候选不等于使用', () => {
-        expect(init).toContain('该侧**不生成**');
+        expect(init).toContain('该维度**不生成**');
         expect(init).toContain('MUST NOT 据此断言使用');
     });
 
     it('包含默认单文档 / 拆分判定 / 多框架分节', () => {
-        expect(init).toContain('默认本侧一份');
+        expect(init).toContain('默认每个适用维度一份');
         expect(init).toContain('phases: design');
         expect(init).toContain('phases: implement');
         expect(init).toContain('frameworks');
@@ -65,7 +88,8 @@ describe('项目技能蒸馏（project-init）', () => {
     it('包含安全边界与非阻断报告', () => {
         expect(init).toContain('MUST NOT 写入凭据值');
         expect(init).toContain('非阻断');
-        expect(init).toContain('未生成侧写明原因');
+        expect(init).toContain('逐维度状态');
+        expect(init).toContain('汇总报告');
     });
 });
 
@@ -91,6 +115,13 @@ describe('项目技能基线（spec-explore）', () => {
     it('包含与规则基线并列', () => {
         expect(explore).toContain('与 `## 项目规则基线` 并列');
     });
+
+    it('基线标注维度与覆盖缺口呈现', () => {
+        expect(explore).toContain('每条标注 frontmatter 的 `dimension`');
+        expect(explore).toContain('coverage.missing');
+        expect(explore).toContain('coverage.legacy');
+        // 维度收窄写在 references 协议（主文件保持紧凑）或以 --scope 并列说明
+    });
 });
 
 describe('handoff 技能要点（spec-propose）', () => {
@@ -100,6 +131,7 @@ describe('handoff 技能要点（spec-propose）', () => {
         expect(propose).toContain('技能要点');
         expect(propose).toContain('## 项目技能基线');
         expect(propose).toContain('逐条标注来源路径');
+        expect(propose).toContain('按维度分组');
     });
 
     it('包含复用基线、缺失降级与无配置显式记录', () => {
@@ -115,8 +147,11 @@ describe('实现消费（spec-apply）', () => {
     it('包含实现前读取 implement|both 技能与回执字段', () => {
         expect(apply).toContain('iagent skills --json');
         expect(apply).toContain('skillsRead');
+        expect(apply).toContain('skillsReadDimensions');
         expect(apply).toContain('skillsIncomplete');
         expect(apply).toContain('implement');
+        // 读取判定仍以 phases 为准，不因 dimension 字段改变
+        expect(apply).toContain('仍以');
     });
 
     it('包含 skills-not-read / skills-incomplete 判定', () => {
@@ -132,6 +167,7 @@ describe('编排透传（workflow / auto-workflow）', () => {
             const content = instructionsOf(name);
             expect(content).toContain('项目技能基线');
             expect(content).toContain('skillsRead');
+            expect(content).toContain('skillsReadDimensions');
             expect(content).toContain('skillsIncomplete');
             expect(content).toContain('技能基线状态');
         });
@@ -150,6 +186,7 @@ describe('调试消费（debug）', () => {
     it('包含修复阶段读取实现技能与回执', () => {
         expect(debug).toContain('修复前读取');
         expect(debug).toContain('skillsRead');
+        expect(debug).toContain('skillsReadDimensions');
         expect(debug).toContain('skillsIncomplete');
     });
 
@@ -163,10 +200,12 @@ describe('调试消费（debug）', () => {
 describe('实现验证（spec-verify）', () => {
     const verify = instructionsOf('iagent_spec_verify');
 
-    it('包含技能一致性与两条诊断', () => {
+    it('包含技能一致性与两条诊断（口径不变，消息带维度）', () => {
         expect(verify).toContain('项目技能一致性');
         expect(verify).toContain('skills-not-read');
         expect(verify).toContain('skills-incomplete');
         expect(verify).toContain('iagent skills --json');
+        expect(verify).toContain('dimension');
+        expect(verify).toContain('MUST NOT 新增「维度未读」类诊断码');
     });
 });

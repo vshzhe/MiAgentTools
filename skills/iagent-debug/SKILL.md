@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:26c93663d1d1d455621222bc7f383abf10467a7a868c386f192b598c1a3d6ae8"
+  generatedFingerprint: "sha256:c32181bfbfcfe138e76eff95c9557b2b18c99cbaa324df32cb320f02228756dc"
 ---
 
 
@@ -199,7 +199,7 @@ bug 无法用自动化测试捕获时（环境相关行为 / 时序 / 仅 UI）�
 
 ## Phase 4: 修复（方案判定 → 实施 → 回归测试）
 
-按 iagent-spec-apply 技能的任务执行规范实现修复（变更归属与方案已在 2.3.5 / 2.4 收束）；修复前读取 `phases` 含 `implement` 或 `both` 的项目技能并在修复回执记录 `skillsRead` / `skillsIncomplete`（design-only 不要求）；一致性门按 implement|both 过滤（`skills-not-read` fail / `skills-incomplete` WARN）。
+按 iagent-spec-apply 技能的任务执行规范实现修复（变更归属与方案已在 2.3.5 / 2.4 收束）；修复前读取 `phases` 含 `implement` 或 `both` 的项目技能并在修复回执记录 `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`（design-only 不要求；读取要求仍以 `phases` 为准）；一致性门按 implement|both 过滤（`skills-not-read` fail / `skills-incomplete` WARN）。
 
 ### 4.0 可行修复方案数量判定（回退路径条件门）
 

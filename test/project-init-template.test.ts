@@ -51,10 +51,10 @@ describe('既有规则蒸馏步骤保留（回归守护）', () => {
         expect(instructions).toContain('MUST NOT 编造框架名、版本或不存在的约定');
     });
 
-    it('Step 11 技能蒸馏仍紧随其后', () => {
-        expect(instructions).toContain('### 11. 项目前后端技能蒸馏（编排）');
+    it('Step 11 维度技能蒸馏仍紧随其后', () => {
+        expect(instructions).toContain('### 11. 项目维度技能蒸馏');
         const step10_5 = instructions.indexOf('### 10.5 `config` rules 对齐');
-        const step11 = instructions.indexOf('### 11. 项目前后端技能蒸馏（编排）');
+        const step11 = instructions.indexOf('### 11. 项目维度技能蒸馏');
         expect(step10_5).toBeGreaterThan(-1);
         expect(step11).toBeGreaterThan(step10_5);
     });

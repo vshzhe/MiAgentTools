@@ -7,6 +7,43 @@
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-10
+
+### Added
+
+- **项目类型确定性判定**（`src/core/project-type.ts`）：纯函数从扫描基线判定 `cli-tool` / `library` /
+  `frontend-app` / `backend-service` / `web-fullstack` / `monorepo-multi-app` / `legacy-web` / `unknown`，
+  输出置信度与逐条证据；依赖候选不参与判定，类型未知降级 `unknown` 且不阻断
+- **渐进披露**：技能正文按需加载 references（既有机制扩展到维度关注点与证据采集深度常量）
+- **维度覆盖矩阵与覆盖清单**（`src/core/skill-coverage.ts`）：8 维度定义（`domain` / `architecture` /
+  `data-contracts` / `frontend` / `service` / `integration` / `testing` / `build-release`）+ 项目类型到
+  适用性/执行者/关注点的确定性映射；蒸馏落盘 `.iagent/skill-coverage.json` 供复核
+- **扫描基线 v3**：新增 `signals.languages`（扩展名计数，不读内容）、`build[].facts`（bin / workspaces /
+  依赖名）与 `projectType`；v1 / v2 基线仍可读（缺字段归一为空值）
+- **`iagent skills --dimension <id>`** 与 `--json` 输出顶层 `coverage`
+  （`projectType` / `expected` / `missing` / `notApplicable` / `legacy`）
+- **`skills:` 段新增 `project` 角色组**；项目技能 frontmatter 新增可选 `dimension`
+- `apply` / `debug` 回执新增 `skillsReadDimensions`（已读维度去重升序）
+
+### Changed
+
+- **技能蒸馏改为维度优先**（取代「前端 / 后端两侧」）：`frontend-skill-gen` 只负责 `frontend` 维度、
+  `backend-skill-gen` 只负责 `service` 维度，其余 6 个跨切维度由 `project-init` 第 11 步内联；每个维度恰好一个执行者
+- **产物形态**：每维度一份 `.iagent/skills/<dimension>.md`（`phases: both`），某阶段 >150 行拆
+  `-design` / `-implement`，单文件 ≤300 行
+- **C1-C6 自检**：C1 增 `dimension` 必填、C2 增 `## 维度关注点` 章节
+- **证据采集深度**（吸收 `iagent_feature_doc`）：分层扫描 / 字段级契约 / 全覆盖（含 private 方法）/
+  反幻觉四条写入蒸馏共享真源
+- **`iagent_project_init` 第 11 步**：读基线 → 项目类型 → 覆盖矩阵 → 按执行者分派 → 单点注册 → 落盘覆盖清单 → 汇总报告
+- **`iagent_test` 的 J1**：改为消费 `project-type.ts` 的结论，仅保留 JVM 栈内框架子类型细分
+- **消费侧**：探索技能基线增维度列与覆盖缺口呈现；propose 技能要点按维度分组；`skills-not-read` 口径不变
+- `src/core/templates/workflows/spec-apply.ts` 正文压缩以维持 SKILL.md 20k 字符预算
+
+### 文档
+
+- 新增 `openspec/docs/adr/0005-dimension-first-skill-distillation.md`
+- `README.md` / `docs/skills-manual.md` / `docs/agent-contract.md` / `AGENTS.md` / `docs/project/README.md` 同步维度化说明
+
 ## [5.0.0] - 2026-12-09
 
 ### BREAKING
@@ -2144,7 +2181,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.0.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.1.0...HEAD
+[5.1.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.0.0...v5.1.0
 [4.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.1...v4.25.0
 [4.24.1]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.0...v4.24.1
 [4.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.23.0...v4.24.0

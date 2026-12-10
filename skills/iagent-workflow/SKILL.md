@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:3dc9d85caa7f13849e45d6fa3f57b50e512ae433840b6d8ad32ca2eb4d7ac1af"
+  generatedFingerprint: "sha256:6cd98231880e762dadd5b04561b79ec879d5a36fe55532db3a9f8b67a8fbd02d"
 ---
 
 
@@ -249,7 +249,7 @@ Phase 2.0 预迁移验证与影响分析完成后，探索文件迁移与全部�
 - 该参数**仅**跳过设计确认门；测试执行门、范围蔓延确认与共享资源协议照常生效
 - apply 内部完成：分层代码生成（Entity/DTO → Mapper/DAO → Service → Controller）、tasks.md 勾选更新、编译检查
 - 后端架构规则由 apply 按 `.iagent/rules/coding-rules.md` 自行处理，workflow 不干预
-- **回执续跑**：子代理回执 SHALL 含 `tasksCompleted` / `compileResult` / `receipts` / `confirmedGates` / `skillsRead` / `skillsIncomplete`；父级校验通过后**在同一用户回合内**进入条件测试 / 实现验证，MUST NOT 以回执结束回合；`skillsRead` 缺字段或未覆盖配置中 implement|both 技能时记 WARN 并回 Phase 4 补齐，MUST NOT 伪造读取
+- **回执续跑**：子代理回执 SHALL 含 `tasksCompleted` / `compileResult` / `receipts` / `confirmedGates` / `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`；父级校验通过后**在同一用户回合内**进入条件测试 / 实现验证，MUST NOT 以回执结束回合；`skillsRead` 缺字段或未覆盖配置中 implement|both 技能时记 WARN 并回 Phase 4 补齐，MUST NOT 伪造读取
 
 ### 4.1 测试与一致性门（由 apply 承载，父级只读证据）
 

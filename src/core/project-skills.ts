@@ -12,6 +12,12 @@ import { createHash } from 'node:crypto';
 import { selectSkillEntries } from './rule-selection.js';
 import { AI_TOOLS } from './config.js';
 import {
+    SKILL_DIMENSIONS,
+    readCoverage,
+    reviewCoverage,
+    type CoverageReview,
+} from './skill-coverage.js';
+import {
     SKILLS_DIR_NAME,
     readProjectConfig,
     resolveActiveTools,
@@ -25,6 +31,22 @@ export type ProjectSkillPhases = 'design' | 'implement' | 'both';
 /** 技能角色范围 */
 export type ProjectSkillScope = 'frontend' | 'backend' | 'both';
 
+/**
+ * 技能维度（8 个维度 id 的可选标注；无该字段的存量技能为 null）。
+ *
+ * 维度定义与取值集合的单一源在 `skill-coverage.ts`；此处只做解析与类型收窄，
+ * MUST NOT 另立第二份维度清单。
+ */
+export type ProjectSkillDimension =
+    | 'domain'
+    | 'architecture'
+    | 'data-contracts'
+    | 'frontend'
+    | 'service'
+    | 'integration'
+    | 'testing'
+    | 'build-release';
+
 /** 完整性校验必需章节（与蒸馏自检共享） */
 export const REQUIRED_SKILL_SECTIONS = [
     '## 框架与版本',
@@ -36,11 +58,21 @@ export const REQUIRED_SKILL_SECTIONS = [
     '## 不适用项',
 ] as const;
 
+/**
+ * 维度技能追加的必需章节（仅当 frontmatter 声明了 `dimension` 时校验）。
+ *
+ * 存量侧别技能（无 `dimension`）不要求该章节，保持向后兼容。
+ */
+export const DIMENSION_REQUIRED_SECTION = '## 维度关注点';
+
 /** 占位符模式（与蒸馏自检共享） */
 export const SKILL_PLACEHOLDER_PATTERN = /\[待补充\]|\bTODO\b|\bTBD\b|<[^>\n]{1,40}>/;
 
 /** 规则行证据锚点模式（`文件:行`、`类.方法` 不强制，docs 章节亦可） */
 const EVIDENCE_PATTERN = /证据[:：]|`[^`\n]+:\d+`|[\w./-]+\.\w+:\d+|docs\/project\//;
+
+/** 维度取值集合（单一源：`skill-coverage.ts` 的 8 维度定义） */
+const SKILL_DIMENSION_VALUES: readonly string[] = SKILL_DIMENSIONS;
 
 /** 完整性校验结果 */
 export interface SkillValidation {
@@ -65,6 +97,8 @@ export interface ProjectSkillEntry {
     sha256: string | null;
     phases: ProjectSkillPhases | null;
     scope: ProjectSkillScope | null;
+    /** 维度标注（frontmatter 可选字段 `dimension`；无或非法为 null） */
+    dimension: ProjectSkillDimension | null;
     frameworks: string[];
     source: 'distilled' | 'user' | null;
     /** 不存在时为 null */
@@ -80,6 +114,12 @@ export interface ProjectSkillGroupOutput {
 /** `iagent skills` 输出 */
 export interface ProjectSkillsOutput {
     groups: ProjectSkillGroupOutput[];
+    /**
+     * 覆盖复核结果（维度化能力的确定性产物）。
+     *
+     * 增量字段：既有消费方只读 `groups` 时不受影响；`--dimension` 筛选态下同样输出。
+     */
+    coverage?: CoverageReview;
 }
 
 /** frontmatter 解析结果 */
@@ -87,6 +127,7 @@ export interface SkillFrontmatter {
     name: string | null;
     phases: ProjectSkillPhases | null;
     scope: ProjectSkillScope | null;
+    dimension: ProjectSkillDimension | null;
     frameworks: string[];
     source: 'distilled' | 'user' | null;
 }
@@ -110,6 +151,7 @@ export function parseSkillFrontmatter(content: string): SkillFrontmatter {
         name: null,
         phases: null,
         scope: null,
+        dimension: null,
         frameworks: [],
         source: null,
     };
@@ -146,6 +188,11 @@ export function parseSkillFrontmatter(content: string): SkillFrontmatter {
                 rawValue === 'frontend' || rawValue === 'backend' || rawValue === 'both'
                     ? rawValue
                     : null;
+        } else if (key === 'dimension') {
+            // 非法取值降级为 null（不视为整份技能无效）；由调用方按 WARN 口径呈现
+            result.dimension = SKILL_DIMENSION_VALUES.includes(rawValue)
+                ? (rawValue as ProjectSkillDimension)
+                : null;
         } else if (key === 'frameworks') {
             const inner = rawValue.replace(/^\[|\]$/g, '');
             result.frameworks = inner
@@ -205,15 +252,22 @@ function isBlankBody(lines: readonly string[]): boolean {
     return lines.every((line) => line.trim().length === 0 || line.trim().startsWith('<!--'));
 }
 
-/** 必需章节（按 phases 计算） */
-export function requiredSectionsForPhases(phases: ProjectSkillPhases | null): string[] {
-    if (phases === 'design') {
-        return REQUIRED_SKILL_SECTIONS.filter((section) => section !== '## 实现规范');
+/** 必需章节（按 phases 计算；声明 dimension 时追加维度关注点章节） */
+export function requiredSectionsForPhases(
+    phases: ProjectSkillPhases | null,
+    dimension?: ProjectSkillDimension | null,
+): string[] {
+    const base: string[] = phases === 'design'
+        ? REQUIRED_SKILL_SECTIONS.filter((section) => section !== '## 实现规范')
+        : phases === 'implement'
+          ? REQUIRED_SKILL_SECTIONS.filter((section) => section !== '## 设计规范')
+          : [...REQUIRED_SKILL_SECTIONS];
+    // 维度技能（frontmatter 声明 dimension）额外要求 `## 维度关注点`；
+    // 存量侧别技能无该字段，MUST NOT 因缺该章节被判不完整
+    if (dimension !== undefined && dimension !== null) {
+        base.push(DIMENSION_REQUIRED_SECTION);
     }
-    if (phases === 'implement') {
-        return REQUIRED_SKILL_SECTIONS.filter((section) => section !== '## 设计规范');
-    }
-    return [...REQUIRED_SKILL_SECTIONS];
+    return base;
 }
 
 /** 校验一份项目技能文档 */
@@ -223,7 +277,7 @@ export function validateProjectSkill(
     frontmatter: SkillFrontmatter
 ): SkillValidation {
     const sections = splitSections(content);
-    const required = requiredSectionsForPhases(frontmatter.phases);
+    const required = requiredSectionsForPhases(frontmatter.phases, frontmatter.dimension);
     const notApplicableBody = (sections.get('## 不适用项') ?? []).join('\n');
     const missingSections = required.filter((section) => {
         if (sections.has(section)) {
@@ -292,6 +346,7 @@ function describeSkill(
             sha256: null,
             phases: null,
             scope: null,
+            dimension: null,
             frameworks: [],
             source: null,
             validation: null,
@@ -309,6 +364,7 @@ function describeSkill(
         sha256: createHash('sha256').update(content, 'utf8').digest('hex').slice(0, 12),
         phases: frontmatter.phases,
         scope: frontmatter.scope,
+        dimension: frontmatter.dimension,
         frameworks: frontmatter.frameworks,
         source: frontmatter.source,
         validation: validateProjectSkill(name, content, frontmatter),
@@ -327,7 +383,7 @@ export function collectProjectSkills(
     for (const group of config?.skills ?? []) {
         const entries = group.entries.map((name) => describeSkill(projectRoot, group.role, name, tools));
         // 无筛选时 MUST 保持改造前的分组形状（含空组），避免破坏既有输出契约
-        if (filter.phase === undefined && filter.scope === undefined) {
+        if (filter.phase === undefined && filter.scope === undefined && filter.dimension === undefined) {
             groups.push({ role: group.role, entries });
             continue;
         }
@@ -337,15 +393,33 @@ export function collectProjectSkills(
             groups.push({ role: group.role, entries: filtered });
         }
     }
+    // 覆盖复核（无筛选时才计算：筛选态是「看某些维度」的子集视图，不是整体覆盖判定）
+    if (filter.phase === undefined && filter.scope === undefined && filter.dimension === undefined) {
+        const allEntries = groups.flatMap((group) => group.entries);
+        return {
+            groups,
+            coverage: reviewCoverage(
+                readCoverage(projectRoot),
+                allEntries.map((entry) => ({
+                    name: entry.name,
+                    path: entry.path,
+                    exists: entry.exists,
+                    dimension: entry.dimension,
+                })),
+            ),
+        };
+    }
     return { groups };
 }
 
-/** 技能筛选选项（`iagent skills --phase / --scope`） */
+/** 技能筛选选项（`iagent skills --phase / --scope / --dimension`） */
 export interface ProjectSkillFilter {
     /** 阶段：design 匹配 {design, both}；implement 匹配 {implement, both} */
     phase?: 'design' | 'implement';
     /** 范围：backend / frontend；不传时不做范围排除 */
     scope?: 'backend' | 'frontend';
+    /** 维度：只保留该维度技能（`dimension` 为空/NULL 的存量技能不排除） */
+    dimension?: ProjectSkillDimension;
 }
 
 /**
@@ -358,7 +432,7 @@ function applySkillFilter(
     entries: readonly ProjectSkillEntry[],
     filter: ProjectSkillFilter,
 ): ProjectSkillEntry[] {
-    if (filter.phase === undefined && filter.scope === undefined) {
+    if (filter.phase === undefined && filter.scope === undefined && filter.dimension === undefined) {
         return [...entries];
     }
     const selected = new Set(
@@ -369,8 +443,13 @@ function applySkillFilter(
                 exists: entry.exists,
                 phases: entry.phases,
                 scope: entry.scope,
+                dimension: entry.dimension,
             })),
-            { phase: filter.phase, scope: filter.scope ?? null },
+            {
+                phase: filter.phase,
+                scope: filter.scope ?? null,
+                dimension: filter.dimension ?? null,
+            },
         ).map((item) => item.name),
     );
     return entries.filter((entry) => selected.has(entry.name));
@@ -382,23 +461,36 @@ export function renderSkillsText(output: ProjectSkillsOutput): string {
     const entries = output.groups.flatMap((group) => group.entries);
     if (entries.length === 0) {
         lines.push('  （无技能配置）');
-        return lines.join('\n');
-    }
-    for (const entry of entries) {
-        if (!entry.exists) {
-            lines.push(`  - [${entry.role}] ${entry.name}（不存在）`);
-            continue;
+    } else {
+        for (const entry of entries) {
+            if (!entry.exists) {
+                lines.push(`  - [${entry.role}] ${entry.name}（不存在）`);
+                continue;
+            }
+            const validation = entry.validation;
+            const status =
+                validation === null
+                    ? '未校验'
+                    : validation.status === 'ok'
+                      ? '完整'
+                      : `不完整（缺章节 ${validation.missingSections.length} / 占位 ${validation.placeholders.length} / 无证据规则 ${validation.ruleLinesWithoutEvidence}）`;
+            const dimension = entry.dimension === null ? '—' : entry.dimension;
+            lines.push(
+                `  - [${entry.role}] ${entry.name}（维度 ${dimension}） → ${entry.path}（${entry.bytes} 字节 / ${entry.lines} 行 / sha256:${entry.sha256} / ${status}）`
+            );
         }
-        const validation = entry.validation;
-        const status =
-            validation === null
-                ? '未校验'
-                : validation.status === 'ok'
-                  ? '完整'
-                  : `不完整（缺章节 ${validation.missingSections.length} / 占位 ${validation.placeholders.length} / 无证据规则 ${validation.ruleLinesWithoutEvidence}）`;
+    }
+    const coverage = output.coverage;
+    if (coverage !== undefined) {
         lines.push(
-            `  - [${entry.role}] ${entry.name} → ${entry.path}（${entry.bytes} 字节 / ${entry.lines} 行 / sha256:${entry.sha256} / ${status}）`
+            `覆盖复核：项目类型 ${coverage.projectType}｜已生成 ${coverage.expected.length}｜缺失 ${coverage.missing.length}｜不适用 ${coverage.notApplicable.length}｜存量 ${coverage.legacy.length}`
         );
+        if (coverage.missing.length > 0) {
+            lines.push(`  缺失维度：${coverage.missing.join(' / ')}`);
+        }
+        if (coverage.legacy.length > 0) {
+            lines.push(`  存量（非维度）技能：${coverage.legacy.join(' / ')}`);
+        }
     }
     return lines.join('\n');
 }

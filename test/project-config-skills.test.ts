@@ -102,3 +102,72 @@ describe('skills 配置段', () => {
         expect(second.match(/- frontend-design/g)).toHaveLength(1);
     });
 });
+describe('skills 配置段：project 角色组', () => {
+    let projectRoot: string;
+
+    beforeEach(() => {
+        projectRoot = makeTempProject();
+        fs.mkdirSync(path.join(projectRoot, '.iagent'), { recursive: true });
+    });
+
+    afterEach(() => {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+
+    it('解析三组角色（frontend / backend / project）并保持顺序', () => {
+        const raw = `skills:
+  frontend:
+    - frontend
+  backend:
+    - service
+  project:
+    - testing
+    - domain`;
+        expect(readSkillsSection(raw)).toEqual([
+            { role: 'frontend', entries: ['frontend'] },
+            { role: 'backend', entries: ['service'] },
+            { role: 'project', entries: ['testing', 'domain'] },
+        ]);
+    });
+
+    it('缺 project 组视为空组：存量配置照常解析', () => {
+        const raw = `skills:
+  backend:
+    - backend-design`;
+        expect(readSkillsSection(raw)).toEqual([{ role: 'backend', entries: ['backend-design'] }]);
+    });
+
+    it('注册到 project 组时按需追加并保留注释与既有组（幂等）', () => {
+        const configPath = path.join(projectRoot, '.iagent', 'config.yaml');
+        fs.writeFileSync(
+            configPath,
+            `# 头注释
+context: |
+  背景
+skills:
+  backend:
+    - backend-design
+custom:
+  k: v`,
+            'utf8',
+        );
+        expect(registerSkillInConfig(projectRoot, 'project', 'testing')).toBe(true);
+        const written = fs.readFileSync(configPath, 'utf8');
+        expect(written).toContain('# 头注释');
+        expect(written).toContain('  backend:');
+        expect(written).toContain('    - backend-design');
+        expect(written).toContain('  project:');
+        expect(written).toContain('    - testing');
+        expect(written).toContain('custom:');
+        expect(registerSkillInConfig(projectRoot, 'project', 'testing')).toBe(false);
+    });
+
+    it('未知角色仍被忽略（不猜测）', () => {
+        const raw = `skills:
+  tools:
+    - x
+  project:
+    - testing`;
+        expect(readSkillsSection(raw)).toEqual([{ role: 'project', entries: ['testing'] }]);
+    });
+});

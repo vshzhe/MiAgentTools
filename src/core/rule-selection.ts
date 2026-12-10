@@ -122,6 +122,8 @@ export interface SkillEntryLike {
     phases: string | null;
     /** 范围标签：backend / frontend / null */
     scope: string | null;
+    /** 维度标签：8 维度之一 / null（存量技能无该字段） */
+    dimension?: string | null;
 }
 
 /** 技能筛选选项 */
@@ -130,6 +132,8 @@ export interface SelectSkillOptions {
     phase?: 'design' | 'implement';
     /** 范围过滤（可选）；不传或 null 时不做范围排除 */
     scope?: 'backend' | 'frontend' | null;
+    /** 维度过滤（可选）；不传或 null 或条目维度为空时不做排除（向后兼容） */
+    dimension?: string | null;
 }
 
 /**
@@ -149,6 +153,7 @@ export function selectSkillEntries<T extends SkillEntryLike>(
         if (entry.exists !== true) return false;
         if (options.phase !== undefined && !matchesPhase(entry.phases, options.phase)) return false;
         if (options.scope !== undefined && options.scope !== null && !matchesScope(entry.scope, options.scope)) return false;
+        if (options.dimension !== undefined && options.dimension !== null && !matchesDimension(entry.dimension, options.dimension)) return false;
         return true;
     });
 }
@@ -164,6 +169,12 @@ function matchesPhase(phases: string | null, phase: 'design' | 'implement'): boo
 function matchesScope(scope: string | null, expected: 'backend' | 'frontend'): boolean {
     if (scope === null || scope.trim() === '') return true;
     return scope.trim().toLowerCase() === expected;
+}
+
+/** 维度匹配：`null` / 空视为未声明（存量技能），不排除 */
+function matchesDimension(dimension: string | null | undefined, expected: string): boolean {
+    if (dimension === null || dimension === undefined || dimension.trim() === '') return true;
+    return dimension.trim().toLowerCase() === expected.trim().toLowerCase();
 }
 
 /** 该技能类型是否有规则文件映射（供诊断与文档使用） */
