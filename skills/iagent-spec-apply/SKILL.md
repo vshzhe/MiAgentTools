@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:e2e68880d4230948ccfd25f4085436dc177c4f63bf0ebb68d6557e16207cd1b5"
+  generatedFingerprint: "sha256:a0f4bc67c664dac1413e4455636d6f24f1afd7ad5415b0fec198ce22af6de644"
 ---
 
 **实现前按三层读取规则与技能（MUST NOT 全量读取）：① `iagent rules --json --type impl` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`coding-rules.md`）MUST 读、`onDemand` 层与本次实现相关时读；② `iagent skills --json --phase implement` → 读取筛选结果（design-only 不要求；范围明确时 MAY 追加 `--scope`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；`validation.status=incomplete` 记 WARN 并列入回执 `skillsIncomplete`；回执 SHALL 携带 `rulesRead` / `rulesSkipped` / `skillsRead` / `skillsSkipped`。三层细则见 `references/rule-loading.md`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
@@ -272,6 +272,8 @@ metadata:
    - **范围内失败处理**：范围内失败自动修复并重跑，至多 3 次；仍失败 → 暂停并报告，MUST NOT 把对应任务标为 `[x]`、MUST NOT 进入归档。
    - **证据**：写 `.openspec-tmp/pipeline-<change-name>/test-report.md`（九列 + `**summary**: status=<pass|fail|not-applicable|disabled>, commands=<n>, totalPass=<n>, totalFail=<n>`），向 handoff 包追加 `test` 行。
    - **实现一致性门**：运行 `iagent spec conformance --change "<name>" --strict --rules-read "<...>" --json` 并写 `conformance-report.md`；三层覆盖 + `rulesRead` / `skillsRead` 完整性（`skills-not-read` fail / `skills-incomplete` WARN）；`fail` / 证据缺失 → 暂停，MUST NOT 进入 Step 10。
+
+9.9 **收尾自评（非阻断）** **教训**（细则 `Read references/lessons-protocol.md`）：触发信号 §8 或 §9 曾失败并经修复通过；有教训则一次 `iagent lessons add`，无则直通。失败只 WARN，不阻断。
 
 10. **统一临时工作区清理（保留编译 / 测试 / 一致性证据与 handoff 包）** ⚠️ 强制
    - 编译检查（§8）与测试执行门（§9）都结束后执行**一次**清理；清理对象**只限临时脚本与草稿**（编译校验脚本、临时配置、草稿输出等）

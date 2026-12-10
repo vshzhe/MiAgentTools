@@ -293,3 +293,21 @@ _Avoid_: `<type>.md` 直拼（旧派生方式）、artifact-rules.md（统一语
 
 **rules 重建/修复（rules rebuild）**：init/update 的确定性 `.iagent/rules` 处理动作——文件缺失→常量重生成；人工域标记段外内容与常量对齐，**人工域内逐字保留**；`iagent update` 的新增挂点插在 legacy-migration 之后。
 _Avoid_: 整体覆盖（错误语义，人工域受保护）、刷新（易与整体重写混淆）
+
+**教训条目（lesson）**：`.iagent/lessons/<topic>.md` 中的一条结构化运行期记录，含症状 / 根因 / 正确做法 / 证据 / 适用范围 / 发现于 / 状态七个字段；由技能阶段收尾自评经 `iagent lessons add` 写入，承载「实现期实然反馈」，与 `rules/`（事前约束）、`skills/`（人写规范）、`explorations.md`（探索期记忆）语义分离。
+_Avoid_: 经验（过泛）、笔记、规则行（那是 rules/ 的载体）
+
+**教训库（lesson store）**：`.iagent/lessons/` 目录整体，按 topic 分文件、单文件可顺序承载多条教训。
+_Avoid_: 规则库（语义不同）、知识库（过泛）
+
+**教训指纹（lesson fingerprint）**：`sha256(normalize(标题) + "\n" + normalize(根因))` 的前 12 位十六进制；只取标题与根因，用于 `lessons add` 的去重判定（「正确做法」改动不构成新教训）。
+_Avoid_: 哈希（指代不清）、内容指纹（那是 `generatedFingerprint` / `sourceFingerprint`）
+
+**阶段收尾自评（phase-end self-review）**：接入技能在收尾段对本阶段失败 / 重试 / 修复的回顾，判定是否需要沉淀教训；判定为「无教训」时直通，MUST NOT 写入空条目或请求确认；写入失败只记 WARN，不阻断收尾与归档。首批接入 `debug` / `spec-apply` / `spec-verify-proposal` / `review` 四个技能。
+_Avoid_: 复盘（口语）、自检（与各技能的验证自检混淆）
+
+**教训加载（lesson loading）**：技能在**规则基线之后**调用 `iagent lessons list --json --type/--scope` 拉取相关教训的只读动作；有证据条目为必读、无证据仅参考，`待合并` / `superseded` 默认不加载，单次 ≤50 条。MUST NOT 在启动期全量读取，MUST NOT 并入规则三层（`always` / `phase` / `onDemand`）。
+_Avoid_: 规则注入（那是 config context）、全量加载（禁止行为）
+
+**待合并（pending-merge）**：教训状态之一——与既有条目标题 + 根因相同但内容不同的新条目落盘时，旧条目被置为该状态，等待人工裁决；与 `superseded（由 L-xx 取代）` 同属「非活跃」状态，默认不参与加载。
+_Avoid_: 冲突（与门/诊断语义混淆）、重复（那是 `duplicate` no-op 的语义）

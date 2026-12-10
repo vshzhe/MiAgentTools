@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:26c93663d1d1d455621222bc7f383abf10467a7a868c386f192b598c1a3d6ae8"
+  generatedFingerprint: "sha256:c60f751c6ed0854c635a999d09a134dfb5beccfcc43b746498efcf154821207e"
 ---
 
 
@@ -315,6 +315,10 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 **验证后自动合并（强制；语义见 `references/branch-isolation.md`）**
 
    读 `## 分支状态`，`branchMode=work-branch` 才执行。授权 = Phase 7 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`，**MUST NOT 写 `## 已确认门`**（域外 id 触发 `invalid-receipt`）。`iagent git merge <branch> --into <baseBranch> --json` → 成功删分支（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
+
+### 7.3.5 收尾自评
+
+**教训**（细则 `Read references/lessons-protocol.md`）：触发信号 存在「症状 → 根因」对且修复已验证通过；有教训则一次 `iagent lessons add`，无则直通。失败只 WARN，不阻断。
 
 ### 7.4 清理流程级调试工作区（强制）
 

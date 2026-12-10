@@ -7,6 +7,11 @@ import { skillDelegation } from '../tool-whitelist.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 import { DYNAMIC_RULE_LOADING_FULL } from '../rule-loading-protocol.js';
 import {
+    LESSONS_PROTOCOL_FULL,
+    LESSONS_PROTOCOL_REFERENCE,
+    renderLessonProtocolPointer,
+} from '../lessons-protocol.js';
+import {
     BRANCH_ISOLATION_FULL,
     renderApplyBranchAdmission,
     renderBranchStateSection,
@@ -508,6 +513,8 @@ ${renderDelegationModeContract()}
    - **证据**：写 \`.openspec-tmp/pipeline-<change-name>/test-report.md\`（九列 + \`**summary**: status=<pass|fail|not-applicable|disabled>, commands=<n>, totalPass=<n>, totalFail=<n>\`），向 handoff 包追加 \`test\` 行。
    - **实现一致性门**：运行 \`iagent spec conformance --change "<name>" --strict --rules-read "<...>" --json\` 并写 \`conformance-report.md\`；三层覆盖 + \`rulesRead\` / \`skillsRead\` 完整性（\`skills-not-read\` fail / \`skills-incomplete\` WARN）；\`fail\` / 证据缺失 → 暂停，MUST NOT 进入 Step 10。
 
+9.9 **收尾自评（非阻断）** ${renderLessonProtocolPointer('§8 或 §9 曾失败并经修复通过')}
+
 10. **统一临时工作区清理（保留编译 / 测试 / 一致性证据与 handoff 包）** ⚠️ 强制
    - 编译检查（§8）与测试执行门（§9）都结束后执行**一次**清理；清理对象**只限临时脚本与草稿**（编译校验脚本、临时配置、草稿输出等）
    - **MUST 保留** \`.openspec-tmp/pipeline-<change-name>/compile-report.md\`、\`test-report.md\`、\`conformance-report.md\` 与 \`handoff-pack.md\` 至**父流程归档收尾** —— 它们是父流程就绪检查的唯一判据，MUST NOT 在此删除；**迁移期同时识别旧前缀 \`apply-<change-name>/\`**
@@ -577,6 +584,7 @@ ${renderDelegationModeContract()}
         compatibility: '依赖 iagent CLI（spec 命令组）。',
         metadata: { author: 'mi-agent-tools' },
         references: [
+            { path: LESSONS_PROTOCOL_REFERENCE, content: LESSONS_PROTOCOL_FULL },
             { path: 'references/rule-loading.md', content: DYNAMIC_RULE_LOADING_FULL },
             { path: 'references/batch-scheduling.md', content: BATCH_SCHEDULING_FULL },
             { path: 'references/compile-check.md', content: COMPILE_CHECK_DETAIL },

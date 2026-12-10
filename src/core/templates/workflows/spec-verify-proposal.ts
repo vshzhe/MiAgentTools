@@ -4,6 +4,11 @@
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
+import {
+    LESSONS_PROTOCOL_FULL,
+    LESSONS_PROTOCOL_REFERENCE,
+    renderLessonProtocolPointer,
+} from '../lessons-protocol.js';
 import { VERIFY_ANCHORS, renderAnchorHeading } from '../../spec/validation/anchors.js';
 
 const CONDITIONAL_DIMENSIONS_FULL = `### Dimension 6: 交互细节完整性 [由前端关键词自动触发]
@@ -668,6 +673,10 @@ iagent spec status --change "<name>" --json
 先读取结构化证据：\`<change-dir>/proposal.md\`、\`design.md\`、\`specs/**/*.md\` 与 \`tasks.md\`；缺失时降级为存量 JSON 并记 WARN。
 <!-- /CMD:SKIP -->
 
+## 阶段收尾自评（教训沉淀）
+
+${renderLessonProtocolPointer('评分曾 FAIL 的维度经修复后转为 PASS（记录「判据不一致 / 证据缺失」类反复失分原因）')}
+
 ---
 
 ## Guardrails
@@ -683,6 +692,7 @@ iagent spec status --change "<name>" --json
         compatibility: '依赖 iagent CLI（spec 命令组）。',
         metadata: { author: 'mi-agent-tools' },
         references: [
+            { path: LESSONS_PROTOCOL_REFERENCE, content: LESSONS_PROTOCOL_FULL },
             { path: 'references/conditional-dimensions.md', content: CONDITIONAL_DIMENSIONS_FULL },
             { path: 'references/impact-consistency.md', content: IMPACT_CONSISTENCY_FULL },
         ],

@@ -38,6 +38,7 @@ import { buildRulesCommand } from '../commands/rules.js';
 import { buildSkillsCommand } from '../commands/skills.js';
 import { buildGitCommand } from '../commands/git.js';
 import { buildDoctorCommand } from '../commands/doctor.js';
+import { buildLessonsCommand } from '../commands/lessons.js';
 import { ensureDependencies, renderDependencyReport } from '../core/dependencies.js';
 import { renderScanReport } from '../core/project-scan.js';
 import { AI_TOOLS, SKILL_TYPES } from '../core/config.js';
@@ -473,6 +474,7 @@ export function buildProgram(): Command {
     program.addCommand(buildGitCommand());
     program.addCommand(buildSkillsCommand());
     program.addCommand(buildDoctorCommand());
+    program.addCommand(buildLessonsCommand());
 
     return program;
 }

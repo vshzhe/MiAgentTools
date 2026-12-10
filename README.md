@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 5.0.0
+iagent --version    # 输出 5.1.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@5.0.0 --version
+npx mi-agent-tools@5.1.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@5.0.0
+npm install --save-dev mi-agent-tools@5.1.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -268,6 +268,7 @@ your-project/
 | `iagent show <query>` | 查看技能详情（frontmatter / 类型 / 白名单 / 正文预览） | `--json` |
 | `iagent validate` | 校验已安装技能规范符合性（frontmatter / 类型 / 命名，多工具间去重） | `--json` |
 | `iagent rules` | 枚举项目规则源（`config.yaml` / `rules/*.md` / `CLAUDE.md` / `AGENTS.md`） | `--json` |
+| `iagent lessons` | 教训库：记录使用中发现的问题，后续技能按类型自动加载（`add` / `list` / `verify`） | `--topic`、`--type`、`--scope`、`--json` |
 | `iagent skills` | 枚举项目技能并校验完整性（`.iagent` 优先、宿主目录回退） | `--json` |
 | `iagent update` | 更新技能到内置模板最新版（手改保护） | `--tools <ids>`、`--force`、`--no-migrate` |
 | `iagent generate` | 按类型生成新技能骨架（写入 `skills/` 并安装） | `--type`、`--name`、`--desc`、`--force` |
@@ -350,9 +351,11 @@ iagent completion uninstall
 │   ├── testing-rules.md     # test 域规则
 │   ├── spec.md              # spec 域规则
 │   └── commit.md            # 映射外类型仍在 rules/ 建 <type>.md（示例：commit）
-└── skills/                  # 项目专属前后端设计与实现技能（可蒸馏生成或手写）
-    ├── frontend-design.md
-    └── backend-design.md
+├── skills/                  # 项目专属前后端设计与实现技能（可蒸馏生成或手写）
+│   ├── frontend-design.md
+│   └── backend-design.md
+└── lessons/                 # 教训库：运行期反馈（技能收尾自评自动写入，按类型加载）
+    └── template-generation.md
 ```
 
 **config.yaml 通过 `rules` 列表显式引用规则文件**（列表项写**类型 id**（canonical）或**语义名**（等价写法），两者都生效）：
@@ -401,6 +404,47 @@ skills:                          # 项目专属前后端设计 / 实现技能（
 
 `iagent generate` 生成的骨架会自动带上 `context`（引用块）与该类型被引用的 `rules`（约束列表）；
 未在 config.yaml 引用的规则文件不生效。引用了但文件缺失的类型会记入 `missingRuleFiles`。
+
+### 教训库（.iagent/lessons/）
+
+`.iagent/lessons/<topic>.md` 沉淀**使用过程中踩过的坑**：`iagent` 的 4 个技能
+（`debug` / `spec-apply` / `spec-verify-proposal` / `review`）在阶段收尾自评时，若本阶段出现过
+失败、重试或修复，会经 `iagent lessons add` **自动写入**一条教训；后续技能在规则基线之后按
+类型加载相关条目，避免重复犯错。
+
+教训与既有载体**语义分离、互不替代**：
+
+| 载体 | 语义 | 写入方 |
+| :--- | :--- | :--- |
+| `.iagent/rules/*.md` | 事前约束（应然） | 人写 / `project-init` 蒸馏 |
+| `.iagent/skills/*.md` | 人写设计规范 | `project-init` 蒸馏 / 手写 |
+| `openspec/specs/<cap>/explorations.md` | 探索期记忆 | 归档技能 |
+| `.iagent/lessons/*.md` | 运行期反馈（实然） | 技能收尾自评 |
+
+条目形态（每文件可顺序承载多条，`topic` 为 kebab-case）：
+
+```markdown
+## L-1 改模板后必须重生成快照
+- **症状**：skills-parity 测试失败
+- **根因**：改了 src/core/templates/ 但未重生成 skills/ 快照
+- **正确做法**：pnpm build && pnpm generate:skills
+- **证据**：src/core/templates/workflows/debug.ts:1
+- **适用范围**：spec, impl | src/core/templates/**
+- **发现于**：add-lesson-capture / apply / 2026-12-10
+- **状态**：active
+```
+
+`状态` 取 `active` / `待合并` / `superseded（由 L-xx 取代）`。`add` 以「标题 + 根因」指纹去重：
+完全一致返回 `duplicate`（不写盘），内容不同则新增条目并把旧条目标「待合并」，**不覆盖、不删除**
+历史条目。
+
+```bash
+iagent lessons add --topic template-generation --title "..." --root-cause "..." --fix "..." --evidence "a.ts:1"
+iagent lessons list --json --type spec --scope "src/core/templates/**"   # 后续技能按此加载
+iagent lessons verify                                                    # 无证据 / 待合并 / 悬空取代 / 超大 topic
+```
+
+失败处置：写入 / 读取失败只记 WARN，**不会阻断**技能收尾或归档。
 
 ### 项目技能（.iagent/skills/）
 

@@ -12,6 +12,7 @@
  *   skills      项目技能声明与实际文件（iagent projects skills 单一源）
  *   orphans     已装但不在生效 workflow 集的产物（reconcile 单一源）
  *   git         Git 可用性与仓库状态（git-capability 单一源，无则判但我）。
+ *   lessons     教训库健康度（无证据 / 待合并 / 悬空取代 / 超大 topic，见 lessons.ts）
  *   deps        外部 CLI 依赖（codegraph）
  */
 
@@ -23,13 +24,14 @@ import { getChangeStatus } from './spec/status.js';
 import { collectProjectSkills } from './project-skills.js';
 import { scanReconcileOrphans } from './reconcile.js';
 import { detectGit } from './git-capability.js';
+import { verifyLessons } from './lessons.js';
 
 /** 体检严重级别 */
 export type DoctorSeverity = 'error' | 'warning' | 'info';
 
 /** 单条体检发现 */
 export interface DoctorFinding {
-    /** 检查面：config / changes / skills / orphans / git / deps */
+    /** 检查面：config / changes / skills / orphans / git / lessons / deps */
     area: string;
     severity: DoctorSeverity;
     /** snake_case 诊断码 */
@@ -251,6 +253,42 @@ export function runDoctor(projectRoot: string, options: DoctorOptions = {}): Doc
             severity: 'info',
             code: 'git-ready',
             message: `Git 可用${git.version !== undefined ? `（${git.version}）` : ''}，仓库已初始化`,
+        });
+    }
+
+    // —— lessons（教训库健康度，只报不修）——
+    // 与 `iagent doctor` 既有发现项并列：全部为 warning / info 级，MUST NOT 改变 ok 语义。
+    try {
+        const lessonHealth = verifyLessons(projectRoot);
+        for (const diagnostic of lessonHealth.diagnostics) {
+            add({
+                area: 'lessons',
+                severity: diagnostic.severity,
+                code: diagnostic.code,
+                message: diagnostic.message,
+                fix: 'iagent lessons verify --json',
+                path: diagnostic.filePath,
+            });
+        }
+        if (lessonHealth.total > 0) {
+            add({
+                area: 'lessons',
+                severity: 'info',
+                code: 'lessons-summary',
+                message:
+                    `教训库：${lessonHealth.topics.length} 个 topic / ${lessonHealth.total} 条` +
+                    `（活跃 ${lessonHealth.summary.active} / 待合并 ${lessonHealth.summary.pendingMerge} / ` +
+                    `已取代 ${lessonHealth.summary.superseded} / 无证据 ${lessonHealth.summary.withoutEvidence}）`,
+            });
+        }
+    } catch (error) {
+        // 教训库是旁路能力：读取异常不阻断体检
+        add({
+            area: 'lessons',
+            severity: 'info',
+            code: 'lessons-unreadable',
+            message: `教训库读取失败（已跳过）：${error instanceof Error ? error.message : String(error)}`,
+            fix: 'iagent lessons verify --json',
         });
     }
 

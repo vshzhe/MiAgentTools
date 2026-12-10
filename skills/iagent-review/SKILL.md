@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: review
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:112686f63fbc7754617012621fc44724e351180010bd2e7b6cc416556fd0889a"
+  generatedFingerprint: "sha256:61c52d6e2a58eb6f3f626bdcd04c23ebc693c2a9ab49d2918230aabbc8bcc5e0"
 ---
 
 审查代码 —— 按维度检查，只报告经过验证的问题，严重程度分级呈现。
@@ -77,6 +77,10 @@ metadata:
    每条包含：文件:行号、问题描述、触发场景、修复建议。
 
    检出变更关联时：报告标注关联变更名与「提案与实现一致性检查」结论（语义层结论与结构层结论并列呈现）。
+
+## 阶段收尾自评（教训沉淀）
+
+**教训**（细则 `Read references/lessons-protocol.md`）：触发信号 报告中存在 CRITICAL 或 WARNING 级发现（SUGGESTION 不写教训）；有教训则一次 `iagent lessons add`，无则直通。失败只 WARN，不阻断。
 
 ## 约束
 

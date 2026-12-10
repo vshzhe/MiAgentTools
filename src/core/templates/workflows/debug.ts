@@ -17,6 +17,11 @@ import {
     renderCodegraphProbeOrder,
 } from '../codegraph-protocol.js';
 import { BRANCH_ISOLATION_FULL, renderAutoMergeSection } from '../branch-isolation.js';
+import {
+    LESSONS_PROTOCOL_FULL,
+    LESSONS_PROTOCOL_REFERENCE,
+    renderLessonProtocolPointer,
+} from '../lessons-protocol.js';
 import { deriveCommandContent } from '../derive-command.js';
 
 /** 提示词校验门全文（写入 references/prompt-gate.md，AI 在 Gate 触发时按需读取） */
@@ -498,6 +503,10 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 
    ${renderAutoMergeSection('Phase 7')}
 
+### 7.3.5 收尾自评
+
+${renderLessonProtocolPointer('存在「症状 → 根因」对且修复已验证通过')}
+
 ### 7.4 清理流程级调试工作区（强制）
 
 验证收尾后 MUST **清理调试工作区** —— 统一清理 \`.openspec-tmp/debug-<keyword>/\`（以 \`path.join()\` 构造），覆盖**所有退出路径**：
@@ -554,6 +563,7 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
         metadata: { author: 'mi-agent-tools' },
         references: [
             { path: 'references/prompt-gate.md', content: PROMPT_GATE_BUG_FULL },
+            { path: LESSONS_PROTOCOL_REFERENCE, content: LESSONS_PROTOCOL_FULL },
             { path: 'references/flowchart-gate.md', content: FLOWCHART_FAULT_FULL },
             { path: 'references/investigation-protocol.md', content: INVESTIGATION_PROTOCOL_FULL },
             { path: 'references/grill-discipline.md', content: GRILL_DISCIPLINE_FULL },
