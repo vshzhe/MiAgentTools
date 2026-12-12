@@ -26,6 +26,10 @@
 - **裸文件名多义锚点的行号判定取首个候选**（`src/core/project-skills.ts`）：`resolveAnchorPath` 在
   `README.md` 这类同名文件存在多个时取字典序首个，会把指向根 README（521 行）的 `README.md:300`
   与 `apps/codegraph/README.md`（40 行）比较而误判越界。现返回全部候选，行号「任一候选可容纳即通过」。
+- **HTML / JSX 标签被误判为占位符**（`src/core/project-skills.ts`）：占位符模式的 `<...>` 分支把技能正文里的
+  `<div className="page-head">`、`<table>`、`<Shell>` 等内联标签也算作占位符（knowledge-hub 的
+  `frontend-design.md` 11 处误报，判「不完整」）。现以「已知 HTML 标签名 + 空白/`/`/`>`」区分代码标签与
+  真正的尖括号占位（如 `run <change-name>`、`src/<module>/` 仍判占位）。
 
 ## [5.4.0] - 2026-12-12
 

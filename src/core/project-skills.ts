@@ -72,8 +72,29 @@ export const REQUIRED_SKILL_SECTIONS = [
  */
 export const DIMENSION_REQUIRED_SECTION = '## 维度关注点';
 
-/** 占位符模式（与蒸馏自检共享） */
+/**
+ * 占位符模式（与蒸馏自检共享）。
+ *
+ * `<...>` 分支是给「示例占位」用的，必须区分**真正的尖括号占位**与**代码里的 HTML/JSX 标签**：
+ * 后者是技能正文的合法内容（前端技能常以内联 JSX 说明骨架），此前一律误判为占位符
+ * （knowledge-hub 的 `frontend-design.md` 有 11 处 `<div className="...">` 被误报）。
+ *
+ * 判据：紧跟已知 HTML 标签名 + 空白/`/`/`>` 结尾者视为代码，不算占位符。
+ */
 export const SKILL_PLACEHOLDER_PATTERN = /\[待补充\]|\bTODO\b|\bTBD\b|<[^>\n]{1,40}>/;
+
+/** HTML / JSX 常见标签名（`<div ...>` / `<Component ... />` 判为代码而非占位符） */
+const HTML_TAG_PATTERN =
+    /^<\/?(?:html|head|body|div|span|p|a|ul|ol|li|table|thead|tbody|tr|td|th|form|input|button|select|option|textarea|label|img|h[1-6]|section|header|footer|nav|main|aside|pre|code|br|hr|svg|path|[A-Z][A-Za-z0-9]*)\b/;
+
+/**
+ * 判断一处尖括号匹配是否为代码标签（而非占位符）。
+ *
+ * `match` 形如 `<div className="x">`；取 `<` 后的标签名判定。
+ */
+function isHtmlTagPlaceholder(match: string): boolean {
+    return HTML_TAG_PATTERN.test(match);
+}
 
 /** 规则行证据锚点模式（`文件:行`、`类.方法` 不强制，docs 章节亦可） */
 const EVIDENCE_PATTERN = /证据[:：]|`[^`\n]+:\d+`|[\w./-]+\.\w+:\d+|docs\/project\//;
@@ -498,7 +519,8 @@ export function validateProjectSkill(
     const placeholders: string[] = [];
     for (const line of content.split(/\r?\n/)) {
         const match = SKILL_PLACEHOLDER_PATTERN.exec(line);
-        if (match) {
+        // HTML / JSX 标签是合法内容（前端技能常以内联标签说明骨架），不算占位符
+        if (match && !isHtmlTagPlaceholder(match[0])) {
             placeholders.push(match[0]);
         }
     }

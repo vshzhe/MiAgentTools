@@ -125,6 +125,32 @@ describe('项目技能载体', () => {
         expect(entry?.validation?.status).toBe('incomplete');
     });
 
+    it('HTML / JSX 标签不算占位符（前端技能常以内联标签说明骨架）', () => {
+        const jsxLines = [
+            '<div className="page-head">',
+            '<table>',
+            '<select>',
+            '<input type="checkbox">',
+            '<Shell>{children}</Shell>',
+        ];
+        const content = skillBody().replace(
+            '## 不适用项\n- 无\n',
+            ['## 不适用项', '- 无', '', '```jsx', ...jsxLines, '```', ''].join(String.fromCharCode(10)),
+        );
+        const validation = validateProjectSkill('frontend-design', content, parseSkillFrontmatter(content));
+        expect(validation.placeholders).toEqual([]);
+    });
+
+    it('真正的尖括号占位仍被判占位符', () => {
+        const content = skillBody().replace(
+            '## 不适用项\n- 无\n',
+            '## 不适用项\n- 命令：`run <change-name>`；路径 `src/<module>/`\n',
+        );
+        const validation = validateProjectSkill('frontend-design', content, parseSkillFrontmatter(content));
+        expect(validation.placeholders.length).toBeGreaterThan(0);
+        expect(validation.status).toBe('incomplete');
+    });
+
     it('拆分产物按 phases 计算必需章节', () => {
         fs.writeFileSync(
             path.join(projectRoot, '.iagent', 'skills', 'frontend-design.md'),
