@@ -1,6 +1,6 @@
 ---
 name: iagent-proposal-review
-description: "检查变更提案完整性与实现合规性——深度代码库探索、8 维度完整性检查、合规性验证、量化评分与遗漏场景补充。触发词\"检查提案 / 检查设计 / review proposal / 检查遗漏 / 提案完整性 / 检查合规性 / 验证实现方式\"；在 /iagent:spec-propose 或 /iagent:workflow 验证通过后自动调用，也可手动调用；NOT for 代码审查（改用 iagent-review）"
+description: "检查变更提案完整性与实现合规性——深度代码库探索、多维度完整性检查（引用 R1-R9 审查维度单一源）、合规性验证、量化评分与遗漏场景补充。触发词\"检查提案 / 检查设计 / review proposal / 检查遗漏 / 提案完整性 / 检查合规性 / 验证实现方式\"；在 /iagent:spec-propose 或 /iagent:workflow 验证通过后自动调用，也可手动调用；NOT for 代码审查（改用 iagent-review）"
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash(iagent:*)
 license: MIT
 compatibility: 依赖 iagent CLI（spec 命令组，可选加载变更）；检查点语言无关，语言/框架专项检查按项目特征与项目实际信息触发。
@@ -8,12 +8,12 @@ metadata:
   author: mi-agent-tools
   type: review
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:7028b757fbfa7872c43bbab522b75c93bea95eedc314e8b587cd078abce0d703"
+  generatedFingerprint: "sha256:dfeb2f5bbf0314f13870078de7d8750bace0d8acd6c960d7c63c80e2f597007a"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
 
-检查变更提案完整性与实现合规性——深度代码库探索、8 维度完整性检查、合规性验证、量化评分与遗漏场景补充。在 /iagent:spec-propose 创建提案后，或经过 /iagent:spec-explore 探索分析后，使用此 skill 验证提案是否完整覆盖需求场景、是否符合项目规范。确保每个变更提案都经过完整性验证和合规性检查后再进入实现阶段。
+检查变更提案完整性与实现合规性——深度代码库探索、多维度完整性检查（引用 R1-R9 审查维度单一源）、合规性验证、量化评分与遗漏场景补充。在 /iagent:spec-propose 创建提案后，或经过 /iagent:spec-explore 探索分析后，使用此 skill 验证提案是否完整覆盖需求场景、是否符合项目规范。确保每个变更提案都经过完整性验证和合规性检查后再进入实现阶段。
 
 **输入**：待审查的变更名称（kebab-case，可选；未指定时自动扫描活跃变更）。
 
@@ -84,7 +84,11 @@ iagent spec status --change "<change-name>" --json
 
 ## Phase 3: 多维度完整性检查
 
-使用以下检查清单逐一验证（8 个维度，按项目实际分层对照）：
+**维度来源（强制，单一源）**：审查维度目录 R1-R9 只在 `src/core/templates/review-dimensions.ts` 维护，本技能以引用方式消费，MUST NOT 另写维度清单副本。下表是**提案阶段**的检查场景展开（按项目实际分层对照），维度归属见「审查维度映射」。
+
+**审查维度映射**（与单一源一致的维度归属）：0.1 参数配置 / 0.2 输入输出 → R1 正确性 + R9 兼容性；0.3 数据库操作 → R4 数据库；0.4 前端交互 → R2 前端实现；0.5 错误处理 / 0.6 日志记录 → R3 后端服务；0.7 安全性 → R5 数据安全 + R6 通用安全；0.8 兼容性 → R9 兼容性。分级沿用 P0 / P1 / P2（与单一源一致：P0 正确性与可被利用的安全缺陷、P1 性能与规范与契约风险、P2 可读性）。
+
+使用以下检查清单逐一验证（8 组场景，按项目实际分层对照）：
 
 ### 3.1 参数配置维度（6 场景）
 

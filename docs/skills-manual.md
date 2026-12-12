@@ -125,7 +125,7 @@ MiAgentTools 是 AI Agent 技能生成与管理 CLI，按技能类型生成 `iag
 | `iagent_workflow` | `/iagent:workflow` | **一站式引导工作流**：委派 `spec_explore`（探索，grill 追问）→ 委派 `spec_propose`（提案生成）→ 自动验证门（D1-D10）→ 深度复查收束 + 需求文档 → 实现桥委派 `spec_apply` → 实现验证 `spec_verify` → 归档桥委派 `spec_archive`。全流程有确认桥。 |
 | `iagent_auto_workflow` | `/iagent:auto-workflow` | **全自动管线**：探索→提案→内联验证→自动实现→测试门→实现验证桥→review→归档确认门→自动归档；仅 L1-L5 与功能流程图门需用户确认，归档前经归档确认门拍板功能完成。 |
 | `iagent_debug` | `/iagent:debug` | **一站式调试**：复现 → CodeGraph + 能力记忆定位根因 → 关联变更 → 修复（强制回归测试）→ 编译检查 → 同步提案 → 验证。 |
-| `iagent_proposal_review` | `/iagent:proposal-review` | **提案深度复查**：深度代码库探索 + 8 维度完整性检查 + 合规性验证 + 量化评分与遗漏场景补充。 |
+| `iagent_proposal_review` | `/iagent:proposal-review` | **提案深度复查**：深度代码库探索 + 多维度完整性检查（引用 R1-R9 审查维度单一源）+ 合规性验证 + 量化评分与遗漏场景补充。 |
 
 > `workflow` / `auto_workflow` / `debug` 三者的差别是「人在环程度与终点」：`workflow` 引导到归档、
 > `auto_workflow` 全自动到归档、`debug` 从缺陷逆向进入生命周期。
@@ -154,7 +154,7 @@ MiAgentTools 是 AI Agent 技能生成与管理 CLI，按技能类型生成 `iag
 | `iagent_test` | `/iagent:test` | 生成测试：多 schema（Java JUnit4/5+Mockito/EasyMock/AssertJ；Node Vitest/Jest/Mocha） |
 | `iagent_commit` | `/iagent:commit` | Git 提交：变更检查、规范提交信息、暂存管理 |
 | `iagent_svn_commit` | `/iagent:svn-commit` | SVN 交互式提交（四环节确认）+ 提案分类提交 |
-| `iagent_review` | `/iagent:review` | 代码审查：正确性/安全性/性能/可维护性/规范，分级报告（只审不改） |
+| `iagent_review` | `/iagent:review` | 代码审查：R1-R9 九维（正确性/前端/后端/数据库/数据安全/通用安全/性能/可维护性/兼容性），P0/P1/P2 分级，设计/实现/代码三阶段可用（只审不改） |
 
 > 版本号管理由 CLI 承担：`iagent --version` 显示工具版本；`iagent version` 按实际实现影响面
 > 判定大 / 次 / 小版本，`iagent version bump` 写回项目版本号、归档 CHANGELOG 并同步 README。

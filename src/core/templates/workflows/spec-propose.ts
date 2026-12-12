@@ -5,7 +5,10 @@ import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 import { skillDelegation } from '../tool-whitelist.js';
-import { renderVerifyChecklist } from '../verify-checklist.js';import {
+import { renderVerifyChecklist } from '../verify-checklist.js';
+import { REVIEW_DIMENSIONS_REFERENCE, REVIEW_DIMENSIONS_REFERENCE_FULL } from '../review-dimensions.js';
+
+import {
     GATE_SKIP_IDS,
     LEGACY_AUTO_MODE_PARAM,
     renderDelegationModeOption,
@@ -191,7 +194,7 @@ ${renderGateWhitelistSection({ variant: 'no-gate' })}
    **5.1.a 压缩自检清单（与验证清单同源的确定性可判子集，不构成用户停门）**
 
 ${renderVerifyChecklist({ variant: 'propose-selfcheck' })}
-
+   **5.1.a.1 设计阶段审查自检（与压缩自检同轮，不构成用户停门）**：按 R1-R9（单一源 \`src/core/templates/review-dimensions.ts\`，细则 \`references/review-dimensions.md\`）核对数据安全面（R5）敏感字段与脱敏落点、契约面（R9）破坏性变更标注；\`not-applicable\` 维度跳过。P0 就地修正后重跑（≤3），P1/P2 记录不阻断；MUST NOT 新增用户确认门。
    **5.1.b 就绪门（确定性组合校验）**
    \`\`\`bash
    iagent spec validate --change "<name>" --ready
@@ -341,6 +344,9 @@ ${renderVerifyChecklist({ variant: 'propose-selfcheck' })}
         license: 'MIT',
         compatibility: '依赖 iagent CLI（spec 命令组）与 CodeGraph MCP（可选）。',
         metadata: { author: 'mi-agent-tools' },
+        references: [
+            { path: REVIEW_DIMENSIONS_REFERENCE, content: REVIEW_DIMENSIONS_REFERENCE_FULL },
+        ],
     };
 }
 

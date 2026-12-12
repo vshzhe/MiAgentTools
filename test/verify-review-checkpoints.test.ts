@@ -303,7 +303,7 @@ describe('review：变更关联检测（N17 触发矩阵）', () => {
     const instructions = getReviewSkillTemplate().instructions;
 
     it('检测步骤存在：活跃变更枚举与求交口径', () => {
-        expect(instructions).toContain('2. **变更关联检测（条件步骤，流程节点 N17）**');
+        expect(instructions).toContain('3. **变更关联检测（条件步骤，流程节点 N17）**');
         expect(instructions).toContain('枚举活跃变更：`openspec/changes/` 下非 `archive` 的变更目录');
         // 声明影响面 / tasks 涉及文件与审查范围求交
         expect(instructions).toContain('读取 `proposal.md` 声明影响面（`## Impact` 下影响面分析小节 / `### 直接影响的文件` 小节）与 `tasks.md` 涉及文件（任务正文出现的文件路径），与本次审查范围求交');
@@ -312,23 +312,21 @@ describe('review：变更关联检测（N17 触发矩阵）', () => {
     });
 
     it('检测到变更关联：触发一致性检查并标注关联变更名', () => {
-        expect(instructions).toContain('**相交**（声明影响面或 tasks 涉及文件与审查范围有交集）→ 触发步骤 5 的「提案与实现一致性检查」，并在报告中标注关联的变更名');
+        expect(instructions).toContain('**相交**（声明影响面或 tasks 涉及文件与审查范围有交集）→ 触发步骤 6 的「提案与实现一致性检查」，并在报告中标注关联的变更名');
     });
 
-    it('无变更关联：一致性检查点不触发且五维度行为保持不变（BS-3）', () => {
-        expect(instructions).toContain('**不相交 / 无活跃变更** → 一致性检查点不触发，按既有五维度审查输出报告，五维度行为保持不变（BS-3）');
+    it('无变更关联：一致性检查点不触发且维度行为保持不变（BS-3）', () => {
+        expect(instructions).toContain('**不相交 / 无活跃变更** → 一致性检查点不触发');
+        expect(instructions).toContain('维度行为保持不变（BS-3）');
     });
 
-    it('既有五维度清单文本不被改写（逐条锁定）', () => {
-        for (const head of [
-            '1. **正确性**：逻辑错误、边界条件遗漏、空指针风险、异常分支缺失',
-            '2. **安全性**：SQL 注入（${} 拼接）、未校验输入入库、敏感信息泄露、越权访问',
-            '3. **性能**：循环内数据库/Redis 请求、重复计算、集合未指定初始容量、不必要的对象创建',
-            '4. **可维护性**：命名见名知意、方法职责单一、重复代码、魔法数字',
-            '5. **规范符合度**：分层是否越界（Controller 直接调 DAO）、对象是否混用（Entity 直接返回前端）、过期 API 使用',
-        ]) {
-            expect(instructions, `五维度清单被改写：${head}`).toContain(head);
+    it('维度清单由单一源渲染（R1-R9 齐备，禁正文副本）', () => {
+        // 变更 upgrade-review-multistage-dimensions：五维升级为 R1-R9，定义只在 review-dimensions.ts 维护
+        for (const id of ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9']) {
+            expect(instructions, `维度缺失：${id}`).toContain(`**${id} `);
         }
+        expect(instructions).toContain('MUST NOT 另写维度清单副本');
+        expect(instructions).not.toMatch(/五维度|五个维度/);
     });
 });
 
@@ -336,7 +334,7 @@ describe('review：提案与实现一致性检查（N19）', () => {
     const instructions = getReviewSkillTemplate().instructions;
 
     it('三类语义核对关键词存在且为语义层能力', () => {
-        expect(instructions).toContain('5. **提案与实现一致性检查（条件步骤，流程节点 N19，仅步骤 2 检出变更关联时执行）**');
+        expect(instructions).toContain('6. **提案与实现一致性检查（条件步骤，流程节点 N19，仅步骤 3 检出变更关联时执行）**');
         expect(instructions).toContain('对实现产出做**语义层**核对，三类核对：');
         expect(instructions).toContain('**设计决策遵循**：对照 `design.md` 的 Decisions（决策 / 选择 / 理由）');
         expect(instructions).toContain('**场景实现情况**：对照 `specs/**/*.md` 的 `#### Scenario:` 标记');
@@ -344,15 +342,18 @@ describe('review：提案与实现一致性检查（N19）', () => {
     });
 
     it('设计决策未遵循：WARNING 或 CRITICAL（按影响）+ 决策条目与实现证据（文件:行）', () => {
-        expect(instructions).toContain('决策在实现中被违背（选型 / 分层与决策相反）→ 报 WARNING 或 CRITICAL（按影响），逐条列出决策条目与实现证据（`文件:行`）及触发场景');
+        expect(instructions).toContain('决策在实现中被违背（选型 / 分层与决策相反）→ 报 P1 或 P0（按影响），逐条列出决策条目与实现证据（`文件:行`）及触发场景');
     });
 
     it('影响面越界：WARNING 逐条（BS-4 口径）且结构层拦截不重复执行', () => {
-        expect(instructions).toContain('实现改动越出声明影响面 → 报 WARNING 并逐条列出越面文件（BS-4 口径）；结构层拦截由 `iagent spec conformance` 承担，本检查点不重复执行');
+        expect(instructions).toContain('实现改动越出声明影响面 → 报 P1 并逐条列出越面文件（BS-4 口径）；结构层拦截由 `iagent spec conformance` 承担，本检查点不重复执行');
     });
 
-    it('分级与证据口径：CRITICAL/WARNING/SUGGESTION + 制品锚点 + 文件:行', () => {
-        expect(instructions).toContain('分级沿用输出报告的 CRITICAL / WARNING / SUGGESTION');
+    it('分级与证据口径：P0/P1/P2 + 制品锚点 + 文件:行', () => {
+        // 变更 upgrade-review-multistage-dimensions：分级由三档标签统一为 P0/P1/P2（语义一一对应）
+        expect(instructions).toContain('| P0 | 必须修复 |');
+        expect(instructions).toContain('| P1 | 应当修复 |');
+        expect(instructions).toContain('| P2 | 建议改进 |');
         expect(instructions).toContain('每条发现 MUST 给出制品锚点（哪个制品哪个小节）与实现证据（`文件:行`）');
     });
 

@@ -148,8 +148,9 @@ describe('6.5 实现后 review 环节 [N6]', () => {
             const body = instructionsOf(name);
             expect(body, `${name} 缺 iagent_review 调用`).toContain('iagent_review');
             expect(body, `${name} 缺 review-report.md 落盘`).toContain('review-report.md');
+            // 变更 upgrade-review-multistage-dimensions：汇总行扩为 status=... + stage/p0/p1/p2，status 仍为首值
             expect(body, `${name} 缺 summary 汇总行口径`).toContain(
-                '**summary**: pass|not-applicable|fail'
+                '**summary**: status=pass|not-applicable|fail'
             );
             // Scenario: P0 或 P1 未收束时不进入归档门 —— 未收束阻断后续归档推进
             expect(body, `${name} 缺未收束阻断表述`).toContain('P0/P1 未修复');

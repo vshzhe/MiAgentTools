@@ -179,7 +179,7 @@ const GATES_AND_RULES_FULL = `### 6.3 Markdown 校验（章节清单）
 ### 7.3 实现后 review 环节（细则）
 
 - **调用形态**：由主 agent 内联调用 \`iagent_review\` skill（\`executionMode=inline\` / \`independence=self\`，self 记 WARN），MUST NOT 派发子代理；review 检查修复实现完整度（缺陷链路覆盖、修复遗漏、明显缺陷），MUST NOT 重复 spec_verify_proposal 的一致性清单。
-- **报告落盘（强制）**：结论写入 \`.openspec-tmp/pipeline-<change-name>/review-report.md\`，文末汇总行 \`**summary**: pass|not-applicable|fail\`；收束判定读取该汇总行。
+- **报告落盘（强制）**：结论写入 \`.openspec-tmp/pipeline-<change-name>/review-report.md\`，文末汇总行 \`**summary**: status=pass|not-applicable|fail\`（首值）。
 - **问题分级与预算**：P0/P1 → 回 Phase 4 修复循环（与编译 / 测试共用既有 ≤3 预算）后重跑 review，3 次耗尽仍未收束 → 暂停并报告；未收束（\`fail\`）MUST NOT 输出「已可归档」收束提示。P2 → 记录到 review 报告，不阻断流程推进。
 - **not-applicable 直通**：变更范围无代码改动（纯制品 / 文档变更）→ review 判定 \`not-applicable\` 并留痕，直接收束。
 - **降级二分（strict / 显式 degraded）**：\`iagent_review\` 不可用（宿主不支持内联调用且未经显式 degraded 协商）→ strict 阻断并报告，记录「本阶段未发生内联技能调用」，MUST NOT 静默跳过、MUST NOT 伪装为「已审查」；仅宿主显式协商 degraded 时才降级为本地深度复查 + WARN 透明记录。
@@ -532,7 +532,7 @@ ${renderLessonProtocolPointer('存在「症状 → 根因」对且修复已验�
 - **非缺陷退出**：MUST NOT 新建变更，MUST NOT 修改代码；输出诊断报告并保留归档来源追溯（进行中 / 新建 / 已归档 / 非缺陷四类）。
 - **合并包口径**：**同一个**确认包中一次呈现，等待**一次**确认；同一**确认包内呈现据此生成的缺陷链路与修复方案；**方案在 2.4 合并包内一次确认**。
 - **回归测试口径**：修复前 FAIL、修复后 PASS；无法建立可执行断言时只报告候选，MUST NOT 凭假设修复。
-- **review 汇总**：报告文末 \`**summary**: pass|not-applicable|fail\`；无代码改动记 \`not-applicable\`；未收束 MUST NOT 输出「已可归档」收束提示。
+- **review 汇总**：报告文末 \`**summary**: status=pass|not-applicable|fail\`；无代码改动记 \`not-applicable\`；未收束 MUST NOT 输出「已可归档」收束提示。
 - **唯一方案需证据（生效位置为 2.4 合并包）**：唯一性证据 MUST 随 2.4 合并包一并呈现。
 - **无需求文档桥**：MUST NOT 展示需求文档桥；归档走 /iagent:spec-archive，debug 不自动归档。
 - **3.5 非缺陷退出（诊断报告收尾）**：输出诊断报告且不新建变更、不修改代码；与 1.3 证据不足出口的区别：无硬证据时只报告候选、不修复。

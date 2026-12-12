@@ -7,6 +7,7 @@ import { buildPromptGateBlock, buildPromptGateCompact, GATE_PROTOCOL_PREAMBLE, r
 import { buildFlowchartBlock, buildFlowchartCompact, REQUIREMENT_FLOW_COLUMNS } from '../flowchart-gate.js';
 import { DYNAMIC_RULE_LOADING_FULL } from '../rule-loading-protocol.js';
 import { DIVERGENCE_ANALYSIS_FULL, renderDivergenceSection } from '../divergence.js';
+import { REVIEW_DIMENSIONS_REFERENCE, REVIEW_DIMENSIONS_REFERENCE_FULL, renderReviewSection } from '../review-dimensions.js';
 import { CODEGRAPH_CLI, CODEGRAPH_MCP } from '../tool-whitelist.js';
 import {
     CODEGRAPH_BUSY_LADDER,
@@ -552,6 +553,12 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
 - 节点数超 50 时按子流程分节；本块 MUST NOT 含任何 Bash 命令示例
 
 ${renderDivergenceSection()}
+
+**设计阶段审查镜头（与流程最终确认门同轮呈现，不新增用户停点）**
+
+${renderReviewSection('design')}
+
+> 设计阶段审查结论并入既有容器（\`## Decisions\` / \`## 边界场景\` / \`## Pending\`），与流程图、需求发散**同一轮呈现**；MUST NOT 新增第二次用户停顿（门预算保持一个流程级阻塞门）。审查维度定义只在 \`src/core/templates/review-dimensions.ts\` 维护，MUST NOT 在本正文另写副本。
 
 > **完整流程图细则**见 references/flowchart-gate.md。**仅在流程浮现时**读取全文细则。
 
@@ -1382,7 +1389,7 @@ ${FLOWCHART}
 
 ${renderDivergenceSection()}
 
-> 完整镜头细则见 \`references/divergence-analysis.md\`。
+> 完整镜头细则见 \`references/divergence-analysis.md\`。**设计阶段审查镜头**（与流程图、需求发散同轮，不新增停点）：按 R1-R9 复核需求 / 契约 / 数据安全面（单一源 \`review-dimensions.ts\`，细则 \`references/review-dimensions.md\`）；P0 进入实现前 MUST 修复，结论并入 \`## Decisions\` / \`## 边界场景\`。
 
 ---
 
@@ -1440,6 +1447,7 @@ ${renderDivergenceSection()}
             { path: 'references/grill-playbook.md', content: GRILL_PLAYBOOK_FULL },
             { path: 'references/deep-analysis.md', content: DEEP_ANALYSIS_FULL },
             { path: 'references/divergence-analysis.md', content: DIVERGENCE_ANALYSIS_FULL },
+            { path: REVIEW_DIMENSIONS_REFERENCE, content: REVIEW_DIMENSIONS_REFERENCE_FULL },
         ],
     };
 }

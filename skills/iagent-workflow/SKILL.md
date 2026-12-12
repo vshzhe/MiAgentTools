@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:49746c64aff050f3c8ed5217de8dcdcfe704638619c3856cc2cb751c26c8f530"
+  generatedFingerprint: "sha256:9c39b97a6036ee7a1e8f2b766c683c8c8827a67a2a3664bf5d63fbda66b7047c"
 ---
 
 
@@ -273,7 +273,7 @@ Phase 2.0 预迁移验证与影响分析完成后，探索文件迁移与全部�
 
 ### 4.4 实现后 review 环节（主 agent 内联，强制）
 
-实现验证桥（4.3）通过后、Phase 5 归档桥之前，MUST 由主 agent 内联调用 `iagent-review` skill 执行代码审查（`executionMode=inline`），检查功能实现完整度；结论写入 `.openspec-tmp/pipeline-<change-name>/review-report.md`（文末 `**summary**: pass|not-applicable|fail`）并纳入归档桥前置——未收束（`fail`，P0/P1 未修复）MUST NOT 进入 5.1 归档确认门；**P0/P1** → 回 Phase 4 修复循环（与编译 / 测试共用既有 ≤3 预算）后重跑，3 次耗尽仍未收束 → 暂停并报告；**P2 问题** 记录不阻断；**无代码改动** → `not-applicable` 留痕直通；**`iagent-review` 不可用**（未经显式 degraded 协商）→ **strict 阻断并报告**，记录「本阶段未发生内联技能调用」，MUST NOT 静默跳过、MUST NOT 伪装为「已审查」，仅显式协商 degraded 时降级为本地深度复查 + WARN（分级与降级细则见 `references/review-protocol.md`，执行本步前 MUST 先 `Read`）。
+实现验证桥（4.3）通过后、Phase 5 归档桥之前，MUST 由主 agent 内联调用 `iagent-review` skill 执行代码审查（`executionMode=inline`），检查功能实现完整度；结论写入 `.openspec-tmp/pipeline-<change-name>/review-report.md`（`stage=code`，文末 `**summary**: status=pass|not-applicable|fail, stage=..., p0=<n>, p1=<n>, p2=<n>`，status 为首值）并纳入归档桥前置——未收束（`fail`，P0/P1 未修复）MUST NOT 进入 5.1 归档确认门；**P0/P1** → 回 Phase 4 修复循环（与编译 / 测试共用既有 ≤3 预算）后重跑，3 次耗尽仍未收束 → 暂停并报告；**P2 问题** 记录不阻断；**无代码改动** → `not-applicable` 留痕直通；**`iagent-review` 不可用**（未经显式 degraded 协商）→ **strict 阻断并报告**，记录「本阶段未发生内联技能调用」，MUST NOT 静默跳过、MUST NOT 伪装为「已审查」，仅显式协商 degraded 时降级为本地深度复查 + WARN（分级与降级细则见 `references/review-protocol.md`，执行本步前 MUST 先 `Read`）。
 
 ---
 ## Phase 5: 归档（委派 iagent-spec-archive）

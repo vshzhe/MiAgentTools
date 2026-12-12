@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:cd83ea1c1dce184403d2b9f6ddab3bf8291519750bb7e61eee6ddc7d52fad7e6"
+  generatedFingerprint: "sha256:17653ad62df741d193cf9738f2e3ae9bcdca89a9d0950b6e0c18e5752bf86dbc"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -133,7 +133,7 @@ metadata:
 
 **影响面推理镜头（嵌入既有步骤，非独立制品、非独立停点；细则见 `references/divergence-analysis.md`）**：在 grill L4（跨决策一致性）与 L5（边界场景）中按五维追问 —— 直接影响 / 间接影响 / 契约影响 / 同类场景 / 非功能影响；结论**不新建独立段落**，分别写入 `## Decisions`（决策型）/ `## 边界场景`（非功能与边界）/ `### Impact Analysis`（proposal 符号级影响）与探索侧 `## Pending > For Phase 2 Impact Analysis`。每条 MUST 带 `文件:行` 或 `[推断]` / `[新建]`；确认无影响的维度**不必留痕占位**。与功能流程图**同一轮呈现**、不新增用户停顿，改图时 MUST 重新评估受影响维度并写回容器；存量旧发散段与旧承接小节静默忽略，MUST NOT 报错或要求迁移。
 
-> 完整镜头细则见 `references/divergence-analysis.md`。
+> 完整镜头细则见 `references/divergence-analysis.md`。**设计阶段审查镜头**（与流程图、需求发散同轮，不新增停点）：按 R1-R9 复核需求 / 契约 / 数据安全面（单一源 `review-dimensions.ts`，细则 `references/review-dimensions.md`）；P0 进入实现前 MUST 修复，结论并入 `## Decisions` / `## 边界场景`。
 
 ---
 

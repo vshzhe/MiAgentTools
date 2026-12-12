@@ -7,6 +7,35 @@
 
 ## [Unreleased]
 
+## [5.7.0] - 2026-12-12
+
+### Added
+
+- **审查维度单一源**（新增 `src/core/templates/review-dimensions.ts`）：审查维度由五维扩展为 R1-R9 九维 ——
+  正确性 / 前端实现 / 后端服务 / 数据库 / 数据安全 / 通用安全 / 性能 / 可维护性与规范 / 兼容性；每维含覆盖范围、
+  逐条检查项与默认分级（P0/P1/P2）。维度定义、分级规则与三阶段渲染函数均只在此处维护，任一技能正文
+  MUST NOT 另写副本。
+- **维度适用性判定**（`resolveReviewApplicability()`，纯函数）：按扫描基线 `projectType` 判定每维
+  `applicable` / `not-applicable` / `conditional`；基线缺失回退配置 `context` 关键词，两者皆无则全部
+  `conditional` 并记 WARN；monorepo 取各 app 并集。`not-applicable` 维度不计入分母、不判缺陷。
+- **三阶段审查接入**：设计阶段（探索流程最终确认门同轮 + 提案压缩自检，**不新增用户停点**）、
+  实现阶段（apply 批后增量审查，仅覆盖本批改动文件）、代码阶段（实现验证桥后 9 维全量终审，
+  保留既有变更关联检测与提案↔实现一致性检查）。
+- **分级阻断阈值**：设计 / 实现阶段阻断 P0（实现期阻断本批且不勾选任务），代码阶段阻断 P0+P1；
+  P2 全程仅记录；修复在同一主上下文按 `fixDiff` 进行，循环 ≤3。
+
+### Changed
+
+- **`review-report.md` 证据形态**：新增 `stage` 列（`design` / `implement` / `code`），汇总行扩展为
+  `**summary**: status=pass|not-applicable|fail, stage=..., p0=<n>, p1=<n>, p2=<n>`；**status 仍为首值**，
+  既有归档就绪检查按首值解析的口径不变，旧报告缺 `stage` 列按 `code` 阶段处理。
+- **`iagent_review` 维度与分级**：正文五维清单改为引用 R1-R9 单一源；分级由 `CRITICAL` / `WARNING` /
+  `SUGGESTION` 统一为 `P0` / `P1` / `P2`（语义一一对应）；逐维检查项细则下沉 `references/review-dimensions.md`。
+- **`iagent_proposal_review` 维度来源**：Phase 3 的八维检查段改为「引用 R1-R9 单一源 + 保留框架专项检查」，
+  既有检查场景与报告模板十节全部保留。
+- **`spec-explore` / `spec-propose` / `spec-apply`**：分别接入设计阶段审查镜头、设计阶段审查自检、
+  批后增量审查；`workflow` / `auto-workflow` 的 review 汇总行口径对齐新形态。
+
 ## [5.6.0] - 2026-12-12
 
 ### Fixed
@@ -2334,7 +2363,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.6.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.7.0...HEAD
+[5.7.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.6.0...v5.7.0
 [5.6.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.4.0...v5.5.0
 [5.4.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.3.0...v5.4.0
