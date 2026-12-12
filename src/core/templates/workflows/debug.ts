@@ -80,7 +80,7 @@ ${CODEGRAPH_CLI_BOUNDARY}
 - **(a) 影响半径**：\`codegraph_impact\` 在 depth ≤ 2 的受影响符号数 **≥ 5**，或受影响文件数 **≥ 3**
 - **(b) 跨模块**：受影响范围跨 **≥ 2** 个模块 / 目录
 - **(c) 根因清晰度**：2.2.2（主通道 \`codegraph_explore\` 的任务级上下文）**未能**一步定位单一高置信根因
-- **(d) 需求面扩展**：受影响模块 **超出** 原需求 / 提案声明的影响面（对照变更 \`proposal.md\` 的 \`### 需求发散承接\` 与 \`### Impact Analysis\`，或变更 \`exploration.md\` 的 \`## 需求发散\` 段）—— 命中即倾向深度路径，因为「面外」往往是共享契约或同类调用点被遗漏
+- **(d) 需求面扩展**：受影响模块 **超出** 原需求 / 提案声明的影响面（对照变更 \`proposal.md\` 的 \`### Impact Analysis\` 与 \`### 直接影响的文件\`）—— 命中即倾向深度路径，因为「面外」往往是共享契约或同类调用点被遗漏
 
 **分级结果（两条路径）**：
 
@@ -172,7 +172,7 @@ const GATES_AND_RULES_FULL = `### 6.3 Markdown 校验（章节清单）
 ### 6.4 一致性证据与就绪门（细则）
 
 - **一致性**：运行 \`iagent spec conformance --strict\`，写 \`.openspec-tmp/pipeline-<change-name>/conformance-report.md\`；\`fail\` / 缺失 → 回 Phase 4
-- **就绪门**：运行 \`iagent spec validate --change "<name>" --ready\`（与 propose 侧同一 \`readiness.ts\`，MUST NOT 另立判定口径）：五类判定为结构 / 覆盖 / 锚点 / 能力对齐 / 需求发散；\`fail\` → 按逐条诊断就地修正后重跑（≤3），超限回 Phase 4
+- **就绪门**：运行 \`iagent spec validate --change "<name>" --ready\`（与 propose 侧同一 \`readiness.ts\`，MUST NOT 另立判定口径）：五类判定为结构 / 覆盖 / 锚点 / 能力对齐 / 影响承接；\`fail\` → 按逐条诊断就地修正后重跑（≤3），超限回 Phase 4
 - **存量兼容**：锚点缺失对新变更记 error、对存量变更记 WARN + SKIP（不阻断）
 - **推进条件**：仅当制品反映全部修复、且两项证据均通过后才进入 Phase 7
 

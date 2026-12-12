@@ -59,7 +59,7 @@ export const PROPOSE_SELF_CHECK_ITEMS = [
     '影响面三锚点齐备：`### Impact Analysis` / `### 架构影响` / `### Caller Updates`',
     '`proposal` 声明的能力 ↔ `specs/<capability>/` 目录逐一对应',
     '每个任务标注对应的流程图节点 `[N<id>]`（变更含功能流程图时）',
-    '需求发散承接：探索含 `## 需求发散` 段时，`proposal` 的 `## Impact` 下存在 `### 需求发散承接` 表且逐维度承接到能力 / 节点',
+    '影响承接：`proposal` 的 `## Impact` 下存在非占位承接内容（`### Impact Analysis` 符号级条目或 `### 直接影响的文件` 条目）',
 ] as const;
 
 /**

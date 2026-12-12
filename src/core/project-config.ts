@@ -511,7 +511,7 @@ const RULE_CONSTANT_LINES: Readonly<Partial<Record<SkillType, readonly string[]>
         '变更目录不存在时先 `iagent spec new`；已存在则询问复用或改名',
         '变更级 handoff 包：propose 一次性产出、跨阶段只读并只追加阶段结论，MUST NOT 逐阶段重复蒸馏（`.openspec-tmp/pipeline-<change>/handoff-pack.md`）',
         '生成制品必须含验证锚点：proposal `### Impact Analysis` / design `### 架构影响` / tasks `### Caller Updates`（单一源 anchors.ts）',
-        '定稿前必过就绪门：`iagent spec validate --ready`（结构 / 覆盖 / 锚点 / 能力对齐 / 需求发散五判定）',
+        '定稿前必过就绪门：`iagent spec validate --ready`（结构 / 覆盖 / 锚点 / 能力对齐 / 影响承接五判定）',
         '终检顺序固定 partial → ready → strict → handoff 包，MUST NOT 重排',
     ],
     review: ['（待补充）审查/检查类技能的项目约束：评审与检查走只读，不在审查阶段改码'],

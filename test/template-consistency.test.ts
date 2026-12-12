@@ -430,3 +430,81 @@ describe('宿主中立与规则基线（fix-skill-contract-drift）', () => {
         expect(skillBody('iagent_spec_apply')).toContain('⛔ GATE: 5.5 设计确认门');
     });
 });
+
+describe('提示词简化：重复副本收敛与约束不放松（skill-prompt-simplification）', () => {
+    const CORE = ['iagent_spec_explore', 'iagent_spec_propose', 'iagent_workflow', 'iagent_auto_workflow'];
+
+    it('Scenario: 新增同类规则时只改一处 —— 核心技能经单一源插值而非复制正文', () => {
+        const GATE_WHITELIST_MARKER = '必留门（正向枚举 5 类，缺一即流程安全缺陷）';
+        const offenders: string[] = [];
+        for (const name of CORE) {
+            const entry = skills.find((s) => s.template.name === name);
+            const raw = fs.readFileSync(
+                path.join(WORKFLOWS_DIR, `${name.replace('iagent_', '').replaceAll('_', '-')}.ts`),
+                'utf8',
+            );
+            // 模板源不得出现门白名单正文（应由 renderGateWhitelistSection 插值）
+            if (raw.includes(GATE_WHITELIST_MARKER)) offenders.push(`${name}: 手写门白名单正文`);
+            expect(entry, name).toBeDefined();
+        }
+        expect(offenders).toEqual([]);
+        expect(fs.readFileSync(PROMPT_GATE_FILE, 'utf8')).toContain(GATE_WHITELIST_MARKER);
+    });
+
+    it('Scenario: 重复副本被识别并收敛 —— 主文件不重复成段承载 references 内容', () => {
+        const offenders: string[] = [];
+        for (const name of CORE) {
+            const entry = skills.find((s) => s.template.name === name);
+            const main = entry!.template.instructions;
+            for (const ref of entry!.template.references ?? []) {
+                // 取 references 中一段 80 字符以上的连续正文，主文件不应原样重复
+                const probe = ref.content
+                    .split('\n')
+                    .find((line) => line.trim().length >= 80 && !line.startsWith('#'));
+                if (probe === undefined) continue;
+                if (main.includes(probe)) offenders.push(`${name}: 主文件重复 ${ref.path} 正文`);
+            }
+        }
+        expect(offenders).toEqual([]);
+    });
+});
+
+describe('提示词简化：简化不得放松的约束清单', () => {
+    const CORE = ['iagent_spec_explore', 'iagent_spec_propose', 'iagent_workflow', 'iagent_auto_workflow'];
+
+    it('Scenario: 简化后约束等价 —— 门白名单 5 类类别 id 仍齐备', () => {
+        for (const name of CORE) {
+            const entry = skills.find((s) => s.template.name === name);
+            const text = [entry!.template.instructions, ...(entry!.template.references ?? []).map((r) => r.content)].join('\n');
+            // 门白名单由 renderGateWhitelistSection 渲染：类别 id 与标签双写
+            for (const id of ['prompt-gate', 'flow-final-confirmation', 'implementation-bridge', 'archive-confirmation']) {
+                expect(text, `${name} 缺门类别 ${id}`).toContain(id);
+            }
+            expect(text, `${name} 缺破坏性改动确认门`).toContain('破坏性改动确认');
+        }
+    });
+
+    it('Scenario: 门结构不变 —— 破坏性改动的不可豁免与 D1-D10 / B1-B7 / 90% 表述仍在', () => {
+        const workflow = skills.find((s) => s.template.name === 'iagent_workflow')!.template;
+        const auto = skills.find((s) => s.template.name === 'iagent_auto_workflow')!.template;
+        for (const template of [workflow, auto]) {
+            const text = [template.instructions, ...(template.references ?? []).map((r) => r.content)].join('\n');
+            expect(text).toContain('破坏性改动确认');
+            expect(text).toContain('不可豁免');
+            expect(text).toContain('D1');
+            expect(text).toContain('D10');
+            expect(text).toContain('B7');
+            expect(text).toContain('90%');
+        }
+    });
+
+    it('allowedTools 未扩大（核心技能委派清单保持原集合）', () => {
+        for (const name of CORE) {
+            const entry = skills.find((s) => s.template.name === name);
+            const tools = entry!.template.allowedTools ?? '';
+            // 禁止出现整类放行
+            expect(tools, name).not.toContain('Skill(*)');
+            expect(tools, name).not.toContain('Bash(*)');
+        }
+    });
+});

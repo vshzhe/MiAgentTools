@@ -784,7 +784,7 @@ export interface SpecValidateOptions {
     artifact?: string;
     /** 一致性严格模式：未覆盖 Requirement / Scenario 与缺测试任务升级为 error */
     conformance?: boolean;
-    /** 就绪门模式：确定性组合校验（结构 + 覆盖 + 锚点 + 能力对齐 + 需求发散）；与 partial 互斥 */
+    /** 就绪门模式：确定性组合校验（结构 + 覆盖 + 锚点 + 能力对齐 + 影响承接）；与 partial 互斥 */
     ready?: boolean;
 }
 

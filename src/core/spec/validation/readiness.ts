@@ -1,11 +1,12 @@
 /**
  * 提案就绪门（`spec-readiness-gate`）。
  *
- * 确定性组合校验（纯函数、无 I/O —— 证据由调用方注入），四类判定：
+ * 确定性组合校验（纯函数、无 I/O —— 证据由调用方注入），五类判定：
  *   1. 结构完整：四类制品存在且无 error 级诊断；
  *   2. 覆盖完整：每个 Requirement 有承接任务、每个 Scenario 有 [测试] 任务；
  *   3. 锚点齐备：影响面三锚点存在且非空；
- *   4. 能力对齐：proposal 声明的能力 ↔ specs/<capability>/ 目录逐一对应。
+ *   4. 能力对齐：proposal 声明的能力 ↔ specs/<capability>/ 目录逐一对应；
+ *   5. 影响承接：proposal 的 `## Impact` 下存在非占位承接内容。
  *
  * MUST NOT 含 AI 语义判定 —— 语义判定留在验证阶段（Phase 3），作为确定性判定之外的增量。
  * 存量/新变更严格度依据变更目录 `.openspec.yaml` 的 `created`（D3）。
@@ -20,15 +21,15 @@ import type {
 import { validateParsedChange } from './artifact-validator.js';
 import { buildConformance } from './conformance.js';
 import { VERIFY_ANCHORS, ANCHOR_ARTIFACTS } from './anchors.js';
-import { DIVERGENCE_HANDOFF_ANCHOR } from '../../templates/divergence.js';
-import { findDivergenceGaps } from './divergence-check.js';
+import { IMPACT_FILES_ANCHOR, IMPACT_HANDOFF_ANCHOR } from '../../templates/divergence.js';
+import { findImpactHandoffGaps } from './divergence-check.js';
 
 /** 就绪门能力生效日期（此日之后创建的变更按新变更严格度判定） */
 export const READINESS_EFFECTIVE_DATE = '2026-11-22';
 
 /** 单类判定结果 */
 export interface ReadinessCheck {
-    /** 判定名：structure / coverage / anchors / capabilities / divergence */
+    /** 判定名：structure / coverage / anchors / capabilities / divergence（`divergence` 历史字面量，语义为「影响承接」） */
     id: 'structure' | 'coverage' | 'anchors' | 'capabilities' | 'divergence';
     /** 判定标题（用于输出） */
     label: string;
@@ -106,7 +107,7 @@ export function buildReadiness(change: ParsedChange, options: ReadinessOptions =
     checks.push(capabilities);
     if (capabilities.status === 'skipped') skipped.push(capabilities.id);
 
-    // ── 5. 需求发散（变更 git-branch-isolation） ───────────────────
+    // ── 5. 影响承接（变更 skill-divergence-integrate） ──────────────
     const divergence = checkDivergence(change, newChange, diagnostics, legacyWarnings);
     checks.push(divergence);
     if (divergence.status === 'skipped') skipped.push(divergence.id);
@@ -350,10 +351,12 @@ function hasHeadingInRaw(rawContent: string | undefined, anchor: string): boolea
 }
 
 /**
- * 判定 5：需求发散段齐备（变更 `git-branch-isolation`）。
+ * 判定 5：影响承接（变更 `skill-divergence-integrate`）。
  *
- * 只做**确定性存在性校验**（段存在 + 五维小节非空或固定字面量 `无`），
- * MUST NOT 含 AI 语义判定 —— 质量由验证阶段的 D2/D3 以承接表为证据评估。
+ * 确定性存在性校验：proposal 的 `## Impact` 之下是否存在非占位承接内容
+ * （`### Impact Analysis` 符号级条目或 `### 直接影响的文件` 条目）。
+ * 只读已解析 proposal，MUST NOT 读取 `exploration.md` 或 `## 需求发散` 段。
+ * 质量由验证阶段的 D2/D3 以 `### Impact Analysis` 为证据评估。
  * 严格度沿用 `isNewChange`：新变更缺项记 error 并 fail；存量变更记 WARN 并 skipped。
  */
 function checkDivergence(
@@ -362,23 +365,23 @@ function checkDivergence(
     diagnostics: ArtifactDiagnostic[],
     legacyWarnings: ArtifactDiagnostic[],
 ): ReadinessCheck {
-    const gaps = findDivergenceGaps(change.explorationRaw);
+    const gaps = findImpactHandoffGaps(change.proposal);
     if (gaps.length === 0) {
-        return { id: 'divergence', label: '需求发散', status: 'pass' };
+        return { id: 'divergence', label: '影响承接', status: 'pass' };
     }
-    const filePath = path.join(change.changeRoot, 'exploration.md');
+    const filePath = change.proposal?.filePath ?? path.join(change.changeRoot, 'proposal.md');
     const message =
-        `需求发散不完整：${gaps.join('；')}`
-        + `（proposal 可在 \`### ${DIVERGENCE_HANDOFF_ANCHOR}\` 承接，但探索段是判定来源）`;
+        `影响承接不完整：${gaps.join('；')}`
+        + `（承接写入 \`## Impact\` 的 \`### ${IMPACT_HANDOFF_ANCHOR}\` 或 \`### ${IMPACT_FILES_ANCHOR}\`）`;
     if (newChange) {
-        diagnostics.push({ severity: 'error', code: 'divergence-incomplete', message, filePath, line: 1 });
-        return { id: 'divergence', label: '需求发散', status: 'fail' };
+        diagnostics.push({ severity: 'error', code: 'impact-handoff-missing', message, filePath, line: 1 });
+        return { id: 'divergence', label: '影响承接', status: 'fail' };
     }
-    legacyWarnings.push({ severity: 'warning', code: 'divergence-incomplete-legacy', message, filePath, line: 1 });
+    legacyWarnings.push({ severity: 'warning', code: 'impact-handoff-missing-legacy', message, filePath, line: 1 });
     return {
         id: 'divergence',
-        label: '需求发散',
+        label: '影响承接',
         status: 'skipped',
-        skipReason: `存量变更需求发散不完整（记 WARN，不阻断）：${gaps.join('；')}`,
+        skipReason: `存量变更影响承接不完整（记 WARN，不阻断）：${gaps.join('；')}`,
     };
 }

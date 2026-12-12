@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:8ff287a8bbc87fc890c5c18e27bb9aae13e4ad9dd3c9e60d6b5ea2b725627cb8"
+  generatedFingerprint: "sha256:f96e62a2b569ddf7fc572dec5c0b14f1b94dec0254a47e5289d9bd1c3473d220"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -211,7 +211,7 @@ metadata:
 3. 影响面三锚点齐备：`### Impact Analysis` / `### 架构影响` / `### Caller Updates`
 4. `proposal` 声明的能力 ↔ `specs/<capability>/` 目录逐一对应
 5. 每个任务标注对应的流程图节点 `[N<id>]`（变更含功能流程图时）
-6. 需求发散承接：探索含 `## 需求发散` 段时，`proposal` 的 `## Impact` 下存在 `### 需求发散承接` 表且逐维度承接到能力 / 节点
+6. 影响承接：`proposal` 的 `## Impact` 下存在非占位承接内容（`### Impact Analysis` 符号级条目或 `### 直接影响的文件` 条目）
 
 > 本清单由 `src/core/templates/verify-checklist.ts` 的 `propose-selfcheck` 变体渲染。
 > FAIL 时自动修复并重跑（≤3）；超限后走既有三出口，MUST NOT 新增确认门。
@@ -220,7 +220,7 @@ metadata:
    ```bash
    iagent spec validate --change "<name>" --ready
    ```
-   - 五类判定：结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 需求发散；FAIL 时诊断逐条给出 `filePath:line` 与缺失项，按诊断就地修复后重跑（≤3 次）
+   - 五类判定：结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 影响承接；FAIL 时诊断逐条给出 `filePath:line` 与缺失项，按诊断就地修复后重跑（≤3 次）
    - 超限 → 走既有三出口（手动编辑 / 返回探索 / 查看差异），MUST NOT 新增确认门
    - 与 `--partial` 互斥：就绪门 MUST NOT 在起草期模式下调
 
@@ -307,7 +307,7 @@ metadata:
 - 逐个遍历 `specs/**/*.md` 的 Requirement/Scenario 块，判定每个是否可测（历史 JSON-only 变更仅只读降级）
 - **可测场景** → MUST 生成一个带层级 + 优先级的 `[测试]` 任务
 - **硬约束覆盖**：handoff `## 硬约束` 每行列出的约束 MUST 至少有一个 `[测试]` 任务覆盖（测试任务覆盖相关硬约束），其 Scenario Ref 或验证描述能与对应 Spec Requirement 对齐
-- **不可测场景**（无可验证行为的纯文档 / 配置变更）→ MUST 仍然生成一个记录判定结论及其依据的 `[测试]` 任务，例如 `- [ ] [测试][单元][P2] 4.2 评估：纯文档变更，无需测试（依据：无可验证行为）`
+- **不可测场景**（无可验证行为的纯文档 / 配置变更）→ MUST 仍然生成一个记录判定结论及其依据的 `[测试]` 任务，即「已评估、无需测试」，例如 `- [ ] [测试][单元][P2] 4.2 评估：纯文档变更，无需测试（依据：无可验证行为）`
   - 理由：留痕的判定结论使"未编写测试"可与"从未评估"区分 —— 与 `iagent-test` 的不测闸门同一原则
 - 测试任务依赖其对应的实现任务 —— 当某测试任务覆盖由另一任务实现的行为时，在任务描述中标注依赖，使 apply 串行调度它们
 - **可测场景任务配对（强制）**：每个可测 Scenario MUST 同时有实现类任务与 `[测试]` 任务以 `Scenario Ref` 覆盖；仅有实现任务时，提案自检 MUST 报 `scenario-without-test` 并补齐 `[测试]` 任务（或按不测清单留痕），MUST NOT 静默省略
@@ -317,10 +317,11 @@ metadata:
 - `exploration.md` 的 `## Decisions` 每条 MUST 带稳定 id `D<n>`；id 一经分配 MUST NOT 复用、重排或删除后重编号
 - 本技能生成的 `specs/**/spec.md` 与 `design.md` MUST 在受某决策约束的内容处标注 `(D<n>)`；未标注来源的硬约束 SHALL 被判为可追溯性缺失
 
-**需求发散承接（变更 `git-branch-isolation`，强制）：**
-- 探索产物含 `## 需求发散` 段时，本技能 MUST 在 proposal `## Impact` 下产出 `### 需求发散承接` 表（`能力 / 影响类别 | 影响条目 | 承接需求 / 任务`）
-- 逐维度承接：段内写 `无` 的维度可省略；有影响的维度 MUST 逐条映射到已生成的 Requirement 或任务 id，MUST NOT 留空或写「见上文」
-- 该表是验证阶段 D2/D3 影响范围一致性检查的证据源；发散段缺失时记 WARN 并跳过（存量变更向后兼容），MUST NOT 臆造条目
+**影响承接（强制，变更 `skill-divergence-integrate`）：**
+- 本技能 MUST 在 proposal `## Impact` 下产出 `### Impact Analysis` 符号级表（符号 / 位置 / 直接上游影响 / 波及的测试面 / 改动要求）与 `### 直接影响的文件`；两者至少一个含非占位条目
+- 承接即就绪门第 5 判定（label「影响承接」）与验证阶段 D2/D3 的证据源；MUST NOT 另建 `### 需求发散承接` 表或任何独立承接小节
+- 影响面结论来自探索既有容器（`## Decisions` / `## 边界场景` / `## Pending`）；来源缺失时按 `### Impact Analysis` 自行补齐并标 `[推断]`，MUST NOT 臆造符号
+- 存量变更的 proposal 仍含旧小节时视为普通小节忽略，MUST NOT 报错或告警
 
 **流程基准消费规则**
 
@@ -359,9 +360,5 @@ metadata:
 
 **追溯规范形态（与 spec-verify-proposal 的 D3 同一口径）**：`Spec Ref = capability / Requirement`、`Scenario Ref = <Scenario>`（场景叶子名，只写 `#### Scenario:` 的名称，由同一任务的 Spec Ref 补全 `capability / Requirement / Scenario` 全路径后参与覆盖校验）。只写 capability 不是有效 Spec Ref（缺少 Requirement，会被报 `spec-ref-missing-requirement`），MUST NOT 计为 Requirement 覆盖；任务无 Spec Ref 却写叶子名时报 `scenario-ref-missing-context`（缺少上下文），任务有 ≥2 条 Spec Ref 且场景为叶子名时报 `ambiguous-scenario-ref`（歧义），两者 MUST 写全路径，MUST NOT 猜测归属；HTML 注释式与一行双引用等价计分，但规范形态仍是两行。
 - 依赖文件必须从磁盘重新读取；context/rules 只作为本技能约束，不复制进制品。
-
-**任务类型标签**：`[代码]` / `[测试][单元|功能][P0|P1|P2]` / `[DB脚本]` / `[使用说明]`。补充文档任务写 `产出:`，测试任务不走 attachments 路径。
-
-**测试规划**：逐个读取 specs Markdown 的 Scenario；可测场景生成 [测试] 任务，不可测场景也生成记录“已评估、无需测试”的任务。测试任务依赖被测实现任务。
 
 **流程基准**：若 exploration.md 含经确认的功能流程图，design.md 引用原流程，tasks.md 标注节点 id；未确认流程图不得作为既定前提并在报告中记录降级。

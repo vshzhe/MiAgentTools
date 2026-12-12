@@ -133,7 +133,7 @@ describe('压缩自检清单与验证清单同源', () => {
         expect(PROPOSE_SELF_CHECK_ITEMS.length).toBeGreaterThanOrEqual(5);
         // 每个子项均描述可机械核验的条件
         for (const item of PROPOSE_SELF_CHECK_ITEMS) {
-            expect(item).toMatch(/Spec Ref|Scenario Ref|锚点|能力|节点/);
+            expect(item).toMatch(/Spec Ref|Scenario Ref|锚点|能力|节点|承接/);
         }
     });
 });

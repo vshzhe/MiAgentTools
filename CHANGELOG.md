@@ -7,7 +7,7 @@
 
 ## [Unreleased]
 
-## [5.3.0] - 2026-12-12
+## [5.4.0] - 2026-12-12
 
 ### Fixed
 
@@ -36,6 +36,33 @@
 
 - `openspec/specs/project-skill-distillation/spec.md` 退役与维度化冲突的旧形态场景（`默认单文档` /
   `复杂时拆分` / `多侧同文档分节` / `逐侧报告`），改为维度粒度；新增 `旧形态不再产出` 场景
+
+## [5.3.0] - 2026-12-10
+
+### Added
+
+- 新增能力 `skill-prompt-simplification`：跨模板重复表述的收敛、简化不得放松的约束清单、技能体积验收口径
+- 新增 `docs/impact-handoff.md`（影响面推理镜头与就绪门判定的读者版说明）
+- 新增 ADR `openspec/docs/adr/0004-retire-standalone-divergence-artifact.md`
+
+### Changed
+
+- **「需求发散」不再作为独立制品存在**（`skill-divergence-integrate`）：删除探索产物 `## 需求发散` 段与
+  1.5.6 独立检查点编号，五维（直接 / 间接 / 契约 / 同类 / 非功能）降级为**推理镜头**，嵌入 grill L4/L5
+  两个既有追问批次；结论归入既有容器（`## Decisions` / `## 边界场景` / proposal `### Impact Analysis`）。
+  存量变更的旧段与旧 `### 需求发散承接` 表**静默忽略**，不产生诊断、不阻断就绪门。
+- **就绪门第 5 判定语义变更**：`id='divergence'` 保留（避免下游断链，`checks` 仍为 5 项），`label` 由
+  「需求发散」改为「影响承接」，判定对象由探索段改为已解析 proposal（不读 `exploration.md`）；诊断码
+  `divergence-incomplete` → `impact-handoff-missing`。存量变更缺项仍记 WARN 降级，不阻断。
+- 四份核心技能提示词去重与合并同类门（不降低任何 MUST 强度，门白名单 5 类不减）：
+  `spec-explore` 18430 → 8855 字符（−52%）、`spec-propose` 34414 → 19380（−44%）、
+  `workflow` 33923 → 18925（−44%）、`auto-workflow` 29262 → 16861（−42%）；行数亦均下降
+- `divergence.ts` 改为「影响面推理镜头单一源」，新增 `IMPACT_LENS_TARGETS`
+- `divergence-check.ts` 改为 `findImpactHandoffGaps(proposal)` / `hasHandoffContent`；
+  表格表头识别改为结构判断（下一行是分隔行即表头），不再依赖中文列名硬编码
+- `PROPOSAL_TEMPLATE` 删除 `### 需求发散承接` 小节，`### Impact Analysis` 成为唯一承接锚点
+- `debug` 信号 (d)「需求面扩展」证据源改为 proposal `### Impact Analysis` 与 `### 直接影响的文件`
+- 五判定文案统一为「影响承接」（`status.ts` / `project-config.ts` / `commands/spec.ts` / `.iagent/rules/spec.md` / `AGENTS.md` 10.6）
 
 ## [5.2.0] - 2026-12-10
 
@@ -75,6 +102,7 @@
 - `README.md` / `docs/skills-manual.md` / `docs/agent-contract.md` / `AGENTS.md` / `docs/project/README.md` 同步维度化说明
 
 ## [5.1.0] - 2026-12-10
+
 
 ### Added
 
@@ -2231,7 +2259,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.3.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.4.0...HEAD
+[5.4.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.3.0...v5.4.0
 [5.3.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.2.0...v5.3.0
 [5.2.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.0.0...v5.1.0

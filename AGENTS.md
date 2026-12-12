@@ -47,7 +47,7 @@ src/
 │   │   ├── skill-distill.ts        项目技能蒸馏共享协议（C1-C6 / 证据判定 / 证据采集深度 / 维度关注点 / 产物形态，四模板同一真源）
 │   │   ├── verify-checklist.ts     验证清单单一源（D1-D10 + B1-B7 + 压缩自检变体，五技能共同引用）
 │   │   ├── branch-isolation.ts     分支隔离协议单一源（分支状态段 / 准入 / 实现期提交 / 归档合并 / 自动合并 / 非目标）
-│   │   ├── divergence.ts           需求发散单一源（五维定义 / 落盘形态 / 承接表锚点）
+│   │   ├── divergence.ts           影响面推理镜头单一源（五维定义 / 结论落点 / 承接锚点）
 │   │   ├── rule-loading-protocol.ts 规则三层加载细则单一源（always/phase/on-demand 共用正文）
 │   │   └── workflows/              技能模板（中文正文）：功能名命名的 *.ts + spec-*.ts 共 23 个模板
 │   │                               （project-init 第 11 步为编排：委派 frontend/backend-skill-gen 两侧生成）
@@ -87,7 +87,7 @@ src/
 │   │   ├── model/artifact-model.ts 运行时类型（Markdown 唯一真源）
 │   │   ├── validation/             结构校验 + Scenario→Task 追溯
 │   │   │   ├── anchors.ts          验证锚点单一源（Impact Analysis / 架构影响 / Caller Updates / [N<id>]）
-│   │   │   ├── divergence-check.ts 需求发散判定实现（段/五维存在性，纯函数，就绪门第 5 判定）
+│   │   │   ├── divergence-check.ts 影响承接判定实现（proposal Impact 非占位承接，纯函数，就绪门第 5 判定）
 │   │   │   ├── readiness.ts        提案就绪门（结构 + 覆盖 + 锚点 + 能力对齐，确定性纯函数）
 │   │   ├── migration.ts            显式 JSON → OpenSpec Markdown 迁移
 │   │   ├── fingerprint.ts          变更制品内容指纹（sourceFingerprint）
@@ -227,10 +227,13 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
     `## 已确认门`）；③ 合并冲突 MUST NOT `git merge --abort` / `reset --hard` / 丢弃产出，
     合并失败 MUST NOT 回滚归档。无 Git / 非仓库 / detached HEAD → `branchMode=none` + WARN，
     实现与归档照常。分支状态写入 handoff 包并列节 `## 分支状态`（四字段，apply 写、其余只读）。
-10.6 **需求发散与就绪门第 5 判定**：探索产物 MUST 含 `## 需求发散` 五维段（单一源
-    `src/core/templates/divergence.ts`），proposal 产出 `### 需求发散承接` 表；就绪门第 5 判定
-    `divergence`（`divergence-check.ts`，纯函数、无 AI 语义）校验段与五维非空。MUST NOT 改变
-    D1-D10 维度编号、90% 阈值或总分公式；`skip_specs` / `legacyJson` 不豁免本判定。
+10.6 **影响面推理与就绪门第 5 判定**：五维（直接 / 间接 / 契约 / 同类 / 非功能）是**推理镜头**，
+    不再是独立制品 —— 探索 MUST NOT 产出 `## 需求发散` 段或独立检查点编号，结论分别落入
+    `## Decisions` / `## 边界场景` / proposal `### Impact Analysis`（单一源
+    `src/core/templates/divergence.ts`）。就绪门第 5 判定 `id='divergence'`（历史字面量，MUST NOT
+    更名）、`label='影响承接'`（`divergence-check.ts`，纯函数、无 AI 语义）校验 proposal
+    `## Impact` 下存在非占位承接内容，**不读 `exploration.md`**。存量旧段与旧 `### 需求发散承接`
+    小节静默忽略。MUST NOT 改变 D1-D10 维度编号、90% 阈值或总分公式。
 10.7 **主规格合并确定性内核**：delta → 主规格合并 MUST 经 `iagent spec sync`
     （`src/core/spec/specs-apply.ts` 单一实现），MUST NOT 由技能手工改写 `openspec/specs/`：
     - 归档前先 `sync --dry-run` 预检（会拒绝的 delta 此刻暴露），归档技能只处理确定性内核报出的冲突；

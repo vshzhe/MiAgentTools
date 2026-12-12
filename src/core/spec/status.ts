@@ -213,7 +213,7 @@ export function buildNextSteps(
     return [
         {
             command: `iagent spec validate --change ${changeName} --ready --json`,
-            sentence: '过就绪门（结构 / 覆盖 / 锚点 / 能力对齐 / 需求发散五判定）',
+            sentence: '过就绪门（结构 / 覆盖 / 锚点 / 能力对齐 / 影响承接五判定）',
         },
         {
             command: `iagent spec conformance --change ${changeName} --strict --json`,
