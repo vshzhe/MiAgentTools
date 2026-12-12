@@ -428,11 +428,6 @@ function describeError(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
 
-/** 文件内容比较用的规范化（忽略行尾差异） */
-function normalizeEol(value: string): string {
-    return value.replace(/\r\n/g, '\n');
-}
-
 /**
  * 两条教训的**实质内容**是否一致。
  *
