@@ -6,6 +6,7 @@ import { deriveCommandContent } from '../derive-command.js';
 import {
     LESSONS_PROTOCOL_FULL,
     LESSONS_PROTOCOL_REFERENCE,
+    renderLessonLoadingPointer,
     renderLessonProtocolPointer,
 } from '../lessons-protocol.js';
 
@@ -20,6 +21,8 @@ export function getReviewSkillTemplate(): SkillTemplate {
 **输入**：\`/iagent:review\` 后跟审查范围（文件路径、分支名或 PR 标识；可省略，默认审查未提交变更）。
 
 **规则基线（强制，三层）**：开始审查前运行 \`iagent rules --json --type review\` → \`always\` 层（config context / \`CLAUDE.md\` / \`AGENTS.md\`）恒读、\`phase\` 层（\`review.md\`，存在时）MUST 读、\`onDemand\` 层与本次审查范围相关时读；MUST NOT 全量读取全部规则源。源缺失记「不存在」，MUST NOT 只对照 \`CLAUDE.md\`。
+
+${renderLessonLoadingPointer('review')}
 
 ## 审查维度
 

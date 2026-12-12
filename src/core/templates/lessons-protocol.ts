@@ -67,6 +67,19 @@ export const LESSONS_PROTOCOL_FULL = `${LESSON_LOADING_PROTOCOL}
 ${renderLessonCaptureProtocol('见本技能主文件「阶段收尾自评」段的触发信号')}`;
 
 /**
+ * 主 SKILL.md 的**加载**指针（插入规则基线之后）。
+ *
+ * 加载必须发生在实质工作之前；只在收尾段放指针会使「后续技能自动加载」不生效
+ * （协议全文要到收尾才被读到）。故加载与收尾各有一处指针，细则同在
+ * `references/lessons-protocol.md`。
+ *
+ * @param type - 本技能的技能类型（`iagent lessons list --type` 的取值）
+ */
+export function renderLessonLoadingPointer(type: string): string {
+    return `**教训加载**（规则基线后、实质工作前，非阻断）：\`iagent lessons list --json --type ${type}\`（必要时加 \`--scope\`）→ 有证据条目**必读**、无证据仅作**参考**；失败记 WARN 标「教训未读」。细则 \`Read ${LESSONS_PROTOCOL_REFERENCE}\`。`;
+}
+
+/**
  * 主 SKILL.md 的精简指针（渐进披露）。
  *
  * 主文件只保留「何时读、读什么、硬边界」三行；完整协议下沉 `references/lessons-protocol.md`

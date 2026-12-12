@@ -98,8 +98,12 @@ export interface LessonStore {
 
 /** 追加结果 */
 export interface AppendLessonResult {
-    outcome: 'added' | 'duplicate';
-    /** 新建条目 id；duplicate 时为命中的既有条目 id */
+    /**
+     * `added` = 已落盘；`duplicate` = 同指纹同内容 no-op；
+     * `invalid-status` = 提交的状态不是三态之一，**未写盘**（写侧严格 / 读侧宽容）。
+     */
+    outcome: 'added' | 'duplicate' | 'invalid-status';
+    /** 新建条目 id；duplicate 时为命中的既有条目 id；invalid-status 时为空串 */
     lessonId: string;
     topic: string;
     /** 项目相对 posix 路径 */
@@ -146,6 +150,11 @@ function toPosix(value: string): string {
 /** topic 名是否合法 */
 export function isValidLessonTopic(topic: string): boolean {
     return TOPIC_PATTERN.test(topic);
+}
+
+/** 状态是否为三态之一（写侧严格校验用） */
+export function isLessonStatus(value: string): value is LessonStatus {
+    return value === 'active' || value === 'pending-merge' || value === 'superseded';
 }
 
 /** topic 文件的绝对路径 */
@@ -335,6 +344,12 @@ export interface NewLessonInput {
     appliesTypes?: readonly string[];
     appliesScope?: string;
     foundIn?: string;
+    /**
+     * 状态（可选；缺省 `active`）。
+     *
+     * 写侧严格校验：非三态之一 → `appendLesson` 返回 `invalid-status` 且不落盘。
+     */
+    status?: LessonStatus;
 }
 
 /** 同 topic 内的下一个 id（单调递增、不复用已删除序号） */
@@ -364,7 +379,7 @@ export function buildLessonEntry(input: NewLessonInput, id: string): LessonEntry
         appliesTypes: types.length === 0 ? ['*'] : types,
         appliesScope: toPosix((input.appliesScope ?? '').trim()),
         foundIn: (input.foundIn ?? '').trim(),
-        status: 'active',
+        status: input.status ?? 'active',
         supersessionOf: null,
         line: 0,
     };
@@ -464,6 +479,22 @@ export function appendLesson(projectRoot: string, input: NewLessonInput): Append
     const relPath = lessonRelPath(topic);
     const warnings: string[] = [];
     const fingerprint = computeLessonFingerprint(input.title, input.rootCause ?? '');
+
+    // 写侧严格（状态取值受限）：提交的状态不是三态之一 → 拒绝落盘。
+    // 读侧保持宽容（parseStatus 回落 active + 告警），以免一条坏数据冻住整个 topic。
+    if (input.status !== undefined && !isLessonStatus(input.status)) {
+        return {
+            outcome: 'invalid-status',
+            lessonId: '',
+            topic,
+            path: relPath,
+            fingerprint,
+            pendingMerge: [],
+            warnings: [
+                `非法的教训状态「${String(input.status)}」：合法值 ${Object.values(LESSON_STATUS_LABELS).join(' / ')}（未写入）`,
+            ],
+        };
+    }
 
     let existingText = '';
     let entries: LessonEntry[] = [];
@@ -766,7 +797,7 @@ function detectRuleDuplicates(
         );
         if (hit === undefined) continue;
         diagnostics.push({
-            severity: 'info',
+            severity: 'warning',
             code: 'possible-rule-duplicate',
             message: `教训 ${entry.topic} / ${entry.id} 的正确做法与 ${hit.file}:${hit.line} 的规则重复：请确认是否应保留在教训库`,
             filePath: lessonRelPath(entry.topic),

@@ -76,6 +76,47 @@ describe('阶段回执契约', () => {
         expect(result.valid).toBe(false);
         expect(result.reason).toContain('未知回执状态');
     });
+
+    it('Scenario: 缺字段的回执仍通过校验（lessonsRead / lessonsWritten 可选）', () => {
+        const result = validateReceipt(
+            { phase: 'apply', status: 'ok', artifact: 'x', nextAllowed: 'y' },
+            spec
+        );
+        expect(result.valid).toBe(true);
+    });
+
+    it('Scenario: 回执携带写入与读取结果（合法字符串数组）', () => {
+        const result = validateReceipt(
+            {
+                phase: 'apply', status: 'ok', artifact: 'x', nextAllowed: 'y',
+                lessonsRead: ['L-1', 'L-3'], lessonsWritten: ['L-4'],
+            },
+            spec
+        );
+        expect(result.valid).toBe(true);
+    });
+
+    it('空数组是合法的「本次无教训」（缺失与空集合等价）', () => {
+        const result = validateReceipt(
+            {
+                phase: 'apply', status: 'ok', artifact: 'x', nextAllowed: 'y',
+                lessonsRead: [], lessonsWritten: [],
+            },
+            spec
+        );
+        expect(result.valid).toBe(true);
+    });
+
+    it('lessonsRead 形状非法被拒（空串 / 非字符串 / 非数组）', () => {
+        for (const bad of [[''], [1], 'L-1'] as unknown[]) {
+            const result = validateReceipt(
+                { phase: 'apply', status: 'ok', artifact: 'x', nextAllowed: 'y', lessonsRead: bad as never },
+                spec
+            );
+            expect(result.valid).toBe(false);
+            expect(result.reason).toContain('lessonsRead');
+        }
+    });
 });
 
 describe('宿主能力协商', () => {

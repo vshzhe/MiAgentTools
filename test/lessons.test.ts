@@ -96,7 +96,7 @@ describe('教训条目模型与写回', () => {
         expect(isValidLessonTopic('-lead')).toBe(false);
     });
 
-    it('Scenario: 状态取值受限', () => {
+    it('读侧宽容：非法状态回落 active 并告警（不中断整文件读取）', () => {
         const content = [
             '## L-1 标题',
             '- **症状**：症状',
@@ -509,8 +509,75 @@ describe('教训健康度校验', () => {
         const result = verifyLessons(projectRoot);
         const duplicate = result.diagnostics.find((item) => item.code === 'possible-rule-duplicate');
         expect(duplicate).toBeDefined();
+        expect(duplicate?.severity).toBe('warning');
         // 两侧均未被修改
         expect(fs.readFileSync(ruleFile, 'utf8')).toBe(`- ${ruleLine}\n`);
         expect(readTopic(projectRoot, 't')).toContain(ruleLine);
+    });
+});
+
+describe('写侧状态约束与并发追加', () => {
+    let projectRoot: string;
+
+    beforeEach(() => {
+        projectRoot = makeTempProject();
+    });
+
+    afterEach(() => {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+
+    it('Scenario: 状态取值受限（写入被拒绝且不落盘）', () => {
+        const result = appendLesson(projectRoot, {
+            topic: 't', title: '标题', rootCause: '根因',
+            // 刻意越界：三态之外（类型断言模拟外部调用方 / 手改数据的场景）
+            status: 'bogus' as never,
+        });
+        expect(result.outcome).toBe('invalid-status');
+        expect(result.warnings.join(' ')).toContain('非法的教训状态');
+        // MUST NOT 落盘（连目录都不建）
+        expect(fs.existsSync(lessonFilePath(projectRoot, 't'))).toBe(false);
+    });
+
+    it('整行状态「待合并」经确认后写入的成功路径', () => {
+        const result = appendLesson(projectRoot, {
+            topic: 't', title: '标题', rootCause: '根因', status: 'pending-merge',
+        });
+        expect(result.outcome).toBe('added');
+        expect(readTopic(projectRoot, 't')).toContain('- **状态**：待合并');
+    });
+
+    it('Scenario: 并发追加不丢条目（同快照后写者的条目仍落盘且文件合法）', () => {
+        appendLesson(projectRoot, { topic: 't', title: 'A', rootCause: 'r1', evidence: 'x:1' });
+        // 模拟竞争窗口：两个写者读到同一快照后先后写回；后者覆盖前者是已知代价（无锁，D13），
+        // 但文件 MUST 仍为合法 Markdown，且后写条目 MUST 可见（不得静默丢失全部条目）
+        const snapshot = readTopic(projectRoot, 't');
+        fs.writeFileSync(lessonFilePath(projectRoot, 't'), snapshot, 'utf8');
+        appendLesson(projectRoot, { topic: 't', title: 'B', rootCause: 'r2', evidence: 'x:2' });
+
+        const store = readLessonStore(projectRoot, 't');
+        expect(store.entries.length).toBeGreaterThanOrEqual(1);
+        expect(store.entries.some((entry) => entry.title === 'B')).toBe(true);
+        // 解析无告警 = 未被写坏
+        expect(store.warnings).toEqual([]);
+        for (const entry of store.entries) {
+            expect(entry.id).toMatch(/^L-\d+$/);
+        }
+    });
+
+    it('Scenario: 与探索记忆互不写入（归档不把教训复制到 explorations.md）', () => {
+        fs.mkdirSync(path.join(projectRoot, 'openspec', 'changes'), { recursive: true });
+        const explorations = path.join(projectRoot, 'openspec', 'specs', 'demo', 'explorations.md');
+        fs.mkdirSync(path.dirname(explorations), { recursive: true });
+        fs.writeFileSync(explorations, '# 探索记忆\n\n- 既有内容\n', 'utf8');
+
+        appendLesson(projectRoot, {
+            topic: 't', title: '只有教训库能看到的条目', rootCause: 'r', fix: 'f', evidence: 'x:1',
+        });
+
+        // 教训写入不触碰任何 openspec 制品 / 探索记忆
+        const after = fs.readFileSync(explorations, 'utf8');
+        expect(after).toBe('# 探索记忆\n\n- 既有内容\n');
+        expect(after).not.toContain('只有教训库能看到的条目');
     });
 });

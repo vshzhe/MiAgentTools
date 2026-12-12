@@ -12,7 +12,7 @@ AI Agent 技能生成与管理 CLI：按技能类型（`init` / `impl` / `test` 
 
 ```text
 src/
-├── cli/index.ts                      CLI 入口（Commander 程序，全部 15 个命令注册处）
+├── cli/index.ts                      CLI 入口（Commander 程序，全部 16 个命令注册处）
 ├── commands/                         命令实现（每个命令一个文件）
 │   ├── init.ts                       iagent init
 │   ├── list.ts                       iagent list（scanInstalledSkills 被 show 复用）
@@ -25,6 +25,7 @@ src/
 │   ├── skills.ts                     iagent skills（项目技能枚举 + 完整性校验）
 │   ├── git.ts                        iagent git（status / init / branch / merge）
 │   ├── rules.ts                      iagent rules（项目规则源枚举）
+│   ├── lessons.ts                    iagent lessons（教训库：add / list / verify）
 │   ├── onboarding.ts                 init 后的引导提示
 │   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar / sync）
 │   ├── doctor.ts                     iagent doctor（只读体检：配置/制品/技能/孤立产物/Git/依赖）
@@ -100,7 +101,8 @@ src/
 │   ├── dependencies.ts              依赖检测（codegraph / openspec）
 │   ├── child-process.ts             子进程执行（Windows shell 兼容 + Node DEP0190 规避）
 │   ├── project-scan.ts              项目预扫描（scan-baseline.json v2：无上限 + 忽略规则 + 软超时）
-│   ├── doctor.ts                    项目只读体检内核（config/changes/skills/orphans/git/deps，只报不修）
+│   ├── doctor.ts                    项目只读体检内核（config/changes/skills/orphans/git/lessons/deps，只报不修）
+│   ├── lessons.ts                   教训库内核（条目模型 / 指纹去重 / 三态机 / 按类型与 glob 筛选 / 健康度校验）
 │   ├── scan-ignore.ts               忽略规则解析（固定清单 + .gitignore/自定义 ignore，fail-open）
 │   ├── reconcile.ts                 孤立产物协调
 │   ├── version-bump.ts              版本递增判定（SemVer + 实现影响面信号，纯函数）
@@ -111,7 +113,7 @@ src/
 │   └── legacy-migration.ts          旧装机一次性迁移（旧标识常量 + 映射表的唯一落点）
 └── utils/file-system.ts             文件系统工具
 
-test/                                vitest（97 个测试文件 + setup）
+test/                                vitest（105 个测试文件 + setup）
 test/setup-home-sandbox.ts           vitest setupFiles：把主目录沙箱到临时目录
 skills/                              静态快照（勿手编，pnpm generate:skills 生成）
 scripts/generate-skills.mjs          快照生成脚本
@@ -129,6 +131,8 @@ pnpm generate:skills    # 重新生成 skills/ 快照（改模板后必须运行
 node bin/iagent.js <cmd> # 直接运行 CLI
 node bin/iagent.js skills        # 枚举项目技能并校验完整性（--json 供程序处理）
 node bin/iagent.js rules         # 枚举项目规则源（config.yaml / rules/*.md / CLAUDE.md / AGENTS.md）
+node bin/iagent.js lessons list --json --type <id>   # 按技能类型加载教训（规则基线之后执行）
+node bin/iagent.js lessons verify                     # 教训库健康度（无证据 / 待合并 / 悬空取代 / 超大 topic）
 node bin/iagent.js doctor        # 项目只读体检（只报不修；--json 供程序处理）
 node bin/iagent.js spec sync --change <name> --dry-run   # delta→主规格合并预检（会拒绝的 delta 此刻暴露）
 node bin/iagent.js version       # 查看版本判定（只读）
@@ -269,6 +273,15 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
      故递增版本号无需同步刷新它；本机需要刷新时也没有操作顺序要求（旧实现只用
      `generatedBy` 推断手改，导致"模板正文变更但版本号未递增"时产物被误判手改、
      只能 `--force`；改用内容指纹后，未被改动的产物无论版本号是否递增都能安全升级）
+12. **教训库与规则三层分离（已落地）**：`.iagent/lessons/<topic>.md` 承载**运行期实然反馈**，
+   MUST NOT 并入 `iagent rules` 的 `always` / `phase` / `onDemand` 任一层 —— `classifyRuleSources`
+   与 `rules --json` 的形状不变（`test/lessons-protocol.test.ts` 守护）。加载经独立入口
+   `iagent lessons list --json --type <id> [--scope <glob>]`，时机固定为**规则基线之后**；
+   协议正文单一源 `src/core/templates/lessons-protocol.ts`（加载指针 `renderLessonLoadingPointer` +
+   收尾指针 `renderLessonProtocolPointer`），MUST NOT 在多模板手写副本。代入技能时**两个指针都要接**：
+   只在收尾段放指针会让「后续技能自动加载」失效（`test/lessons-protocol.test.ts` 的「加载动作落在
+   实质工作之前」用例守护）。写侧状态严格（非三态 → `invalid-lesson-status` 不落盘）、读侧宽容
+   （回落 `active` + 告警），MUST NOT 把一侧的规则套到另一侧
 
 ## 项目约定
 

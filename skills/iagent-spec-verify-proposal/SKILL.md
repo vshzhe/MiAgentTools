@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:dcabc95b1371f54071230a07a1c3951574c760056d9d1846903e9436045b75ff"
+  generatedFingerprint: "sha256:4b35535ea7c0374e8b2cfce819e29868696238886225bdc067eac62a60dc4fa8"
 ---
 
 **验证前先阅读 .iagent/rules/coding-rules.md 中的验证标准。**
@@ -18,6 +18,8 @@ metadata:
 本技能执行增强的 10 维度验证，含量化评分与技术栈检测。
 
 **输入**：待验证评分的变更名称（kebab-case，可选）。
+
+**教训加载**（规则基线后、实质工作前，非阻断）：`iagent lessons list --json --type spec`（必要时加 `--scope`）→ 有证据条目**必读**、无证据仅作**参考**；失败记 WARN 标「教训未读」。细则 `Read references/lessons-protocol.md`。
 
 ## 门白名单与 MUST NOT 确认清单
 

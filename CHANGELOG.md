@@ -7,6 +7,41 @@
 
 ## [Unreleased]
 
+## [5.6.0] - 2026-12-12
+
+### Fixed
+
+- **教训加载未接线**（`src/core/templates/lessons-protocol.ts` 及各技能模板）：`lesson-loading-contract`
+  要求的「规则基线之后、实质工作之前」加载动作此前没有落到任何技能上 —— 4 个接入技能只在**收尾段**
+  放了写教训的指针，而协议全文（含加载段）要等收尾才被读取，导致「后续技能自动加载教训」实际不生效。
+  新增单一源 `renderLessonLoadingPointer(type)`，四处按各自的规则基线位置接线：`debug` 接在 2.1.6 的
+  失败处置之后（`references/gates-and-rules.md`）、`spec-apply` 接在 `references/rule-loading.md` 的
+  边界小节（两者主文件均已处于 20,000 字符预算边缘，细则走既有强制阅读的参考文件，不增主文件体积）、
+  `review` / `spec-verify-proposal` 接在各自规则基线段之后。新增回归用例「加载动作落在实质工作之前」。
+- **`lessons add` 缺少状态校验**（`src/core/lessons.ts` / `src/commands/lessons.ts`）：规格要求提交
+  三态之外的状态必须被拒且不落盘，实际没有写侧校验，`invalid-lesson-status` 诊断码全仓不存在。
+  现区分**写侧严格 / 读侧宽容**：`appendLesson` 对非法 `status` 返回 `outcome='invalid-status'` 并拒绝
+  写盘，CLI 增加 `--status`（缺省 `active`）与 `invalid-lesson-status` 信封（exit 1）；解析侧保持原有
+  宽容回落（回落 `active` + 告警），避免一条坏数据冻住整个 topic。
+- **`possible-rule-duplicate` 级别与规格不符**（`src/core/lessons.ts`）：规格口径为 `warning`，实现是
+  `info`；已按规格改为 `warning`（仍不阻断，`ok` 语义不变）。
+- **`lessons add` 缺 `--change` 参数**：规格列出 `--change <name>`，实现只有 `--found-in`。现两者等价
+  （`--change` 为 `--found-in` 的简写），契约表与补全表同步。
+- **`lessonsRead` / `lessonsWritten` 回执字段不存在**（`src/core/host-orchestration/protocol.ts`）：
+  规格承诺的两个可选字段在 `Receipt` 上缺失。现补入类型与形状校验（缺失视空集合，**空数组合法**，
+  与 `readScope` / `dependsOn` 的「非空数组」约束刻意不同），旧回执不受影响。
+- **文档计数与台账漂移**：`AGENTS.md` 顶层命令 15→16、测试文件数；`docs/project/architecture/技术框架.md`
+  用例规模（105 文件 / 2277 用例）；`docs/agent-contract.md` 同步 `--status` / `--change` /
+  `invalid-lesson-status` 与 `possible-rule-duplicate` 级别。
+
+### Added
+
+- **`AGENTS.md` 第 12 条守则**：教训库与规则三层分离的落地约束 —— 含「接入技能时两个指针（加载 + 收尾）
+  都要接」这条此前被漏掉的要求，避免同类接线缺失再次发生。
+- **测试补正**：`test/lessons.test.ts` 补写侧状态约束、`与探索记忆互不写入`、`并发追加不丢条目`；
+  `test/lessons-command.test.ts` 补 `invalid-lesson-status` 信封与 `--change` 等价性；
+  `test/lessons-protocol.test.ts` 补加载接线与按类型取值；`test/host-orchestration.test.ts` 补回执字段。
+
 ## [5.5.0] - 2026-12-12
 
 ### Added
@@ -2299,7 +2334,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.5.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.6.0...HEAD
+[5.6.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.4.0...v5.5.0
 [5.4.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.3.0...v5.4.0
 [5.3.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.2.0...v5.3.0

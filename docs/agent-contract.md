@@ -77,7 +77,7 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 
 | 命令 | 成功形状 | 失败 |
 |---|---|---|
-| `lessons add --topic <t> --title <s> [--symptom] [--root-cause] [--fix] [--evidence] [--applies] [--scope] [--found-in] [--json]` | `{ lessonId, topic, path, fingerprint, outcome:'added'\|'duplicate', pendingMerge[], warnings[] }` | 非法 topic → 信封 `invalid-lesson-topic` exit 1；非法类型 → `invalid-lesson-type`；写盘失败 → 输出 `warnings` 且 exit 1（仅本命令） |
+| `lessons add --topic <t> --title <s> [--symptom] [--root-cause] [--fix] [--evidence] [--applies] [--scope] [--status] [--found-in] [--change] [--json]` | `{ lessonId, topic, path, fingerprint, outcome:'added'\|'duplicate', pendingMerge[], warnings[] }` | 非法 topic → 信封 `invalid-lesson-topic` exit 1；非法类型 → `invalid-lesson-type`；非法状态 → `invalid-lesson-status`；写盘失败 → 输出 `warnings` 且 exit 1（仅本命令） |
 | `lessons list --json [--type <id>] [--scope <glob>] [--topic] [--include-inactive]` | `{ lessons[{id,topic,title,symptom,rootCause,fix,evidence,applies,appliesTypes[],appliesScope,foundIn,status,supersessionOf\|null}], topics[], truncated, warnings[] }`（库不存在 → `{lessons:[],topics:[],truncated:false,warnings:[]}` exit 0；单次 ≤50 条） | 非法 type / topic → 信封 exit 1 |
 | `lessons verify --json [--topic <t>]` | `{ topics[], total, lessons[], diagnostics[{severity,code,message,filePath?,line?}], summary{active,pendingMerge,superseded,withoutEvidence} }`（**只报不修**；全部 warning / info 级，exit 0） | 非法 topic → 信封 exit 1 |
 
@@ -115,12 +115,13 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 | `capability-without-spec` / `spec-without-capability` | error | validate --ready 第 4 判定 | proposal 与 `specs/<capability>/` 双向对齐 |
 | `invalid-lesson-topic` | error | lessons add / list / verify | 改用 kebab-case（如 `template-generation`） |
 | `invalid-lesson-type` | error | lessons add / list | 改用合法技能类型或 `*` |
+| `invalid-lesson-status` | error | lessons add | 改用 `active` / `待合并` / `superseded` |
 | `lesson-without-evidence` | warning | lessons verify / doctor | 补 `--evidence`（无证据条目只作参考） |
 | `pending-merge` | warning | lessons verify / doctor | 人工裁决同指纹条目后改其状态 |
 | `dangling-supersession` | warning | lessons verify / doctor | 修正 `状态` 中指向的条目 id |
 | `supersession-cycle` | warning | lessons verify / doctor | 打破取代环（取代链必须无环） |
 | `oversized-topic` | warning | lessons verify / doctor | 将 topic 拆分为更细的主题 |
-| `possible-rule-duplicate` | info | lessons verify / doctor | 确认该条目是否应留在教训库而非 `rules/*.md` |
+| `possible-rule-duplicate` | warning | lessons verify / doctor | 确认该条目是否应留在教训库而非 `rules/*.md` |
 
 ### 5.1 `spec sync` 诊断码（确定性合并内核，单一源 `src/core/spec/specs-apply.ts`）
 

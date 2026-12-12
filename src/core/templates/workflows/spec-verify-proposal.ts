@@ -7,6 +7,7 @@ import { renderGateWhitelistSection } from '../prompt-gate.js';
 import {
     LESSONS_PROTOCOL_FULL,
     LESSONS_PROTOCOL_REFERENCE,
+    renderLessonLoadingPointer,
     renderLessonProtocolPointer,
 } from '../lessons-protocol.js';
 import { VERIFY_ANCHORS, renderAnchorHeading } from '../../spec/validation/anchors.js';
@@ -230,6 +231,8 @@ export function getSpecVerifyProposalSkillTemplate(): SkillTemplate {
 本技能执行增强的 10 维度验证，含量化评分与技术栈检测。
 
 **输入**：待验证评分的变更名称（kebab-case，可选）。
+
+${renderLessonLoadingPointer('spec')}
 
 ${renderGateWhitelistSection()}
 

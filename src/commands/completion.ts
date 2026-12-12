@@ -113,7 +113,7 @@ const IAGENT_COMMANDS: {
         flags: [],
         subcommands: ['add', 'list', 'verify'],
         subcommandFlags: {
-            add: ['--topic', '--title', '--symptom', '--root-cause', '--fix', '--evidence', '--applies', '--scope', '--found-in', '--json'],
+            add: ['--topic', '--title', '--symptom', '--root-cause', '--fix', '--evidence', '--applies', '--scope', '--status', '--found-in', '--change', '--json'],
             list: ['--type', '--scope', '--topic', '--include-inactive', '--json'],
             verify: ['--topic', '--json'],
         },

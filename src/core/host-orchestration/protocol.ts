@@ -297,6 +297,15 @@ export interface Receipt {
     dependsOn?: string[];
     /** 是否 resume 上下文重放（复验时用于 WARN）。 */
     contextReplay?: boolean;
+    /**
+     * 本次加载的教训 id 列表（`lesson-loading-contract` 的可选字段）。
+     *
+     * **可选**且 MUST NOT 进入 `DEFAULT_RECEIPT_FIELDS`：缺失视为空集合，
+     * MUST NOT 因此判定回执失败（旧回执与未接入教训的技能照常通过）。
+     */
+    lessonsRead?: string[];
+    /** 本次写入的教训 id 列表（同上；缺失视为空集合）。 */
+    lessonsWritten?: string[];
 }
 
 /** 回执用量（全部可选；非负数） */
@@ -421,12 +430,15 @@ function validateExecutionFields(receipt: Partial<Receipt>): string | undefined 
             }
         }
     }
-    for (const key of ['readScope', 'dependsOn'] as const) {
+    for (const key of ['readScope', 'dependsOn', 'lessonsRead', 'lessonsWritten'] as const) {
         const raw: unknown = receipt[key];
         if (raw === undefined) {
             continue;
         }
-        if (!Array.isArray(raw) || raw.length === 0) {
+        if (!Array.isArray(raw)) {
+            return `回执 ${key} 必须是字符串数组`;
+        }
+        if (key !== 'lessonsRead' && key !== 'lessonsWritten' && raw.length === 0) {
             return `回执 ${key} 必须是非空字符串数组`;
         }
         for (const item of raw as unknown[]) {

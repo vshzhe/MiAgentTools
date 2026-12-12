@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: review
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:61c52d6e2a58eb6f3f626bdcd04c23ebc693c2a9ab49d2918230aabbc8bcc5e0"
+  generatedFingerprint: "sha256:a0f8cf41b5673f69974953408b3d5806bf14ee90e6b14fb39eb28e293c8c446a"
 ---
 
 审查代码 —— 按维度检查，只报告经过验证的问题，严重程度分级呈现。
@@ -16,6 +16,8 @@ metadata:
 **输入**：`/iagent:review` 后跟审查范围（文件路径、分支名或 PR 标识；可省略，默认审查未提交变更）。
 
 **规则基线（强制，三层）**：开始审查前运行 `iagent rules --json --type review` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`review.md`，存在时）MUST 读、`onDemand` 层与本次审查范围相关时读；MUST NOT 全量读取全部规则源。源缺失记「不存在」，MUST NOT 只对照 `CLAUDE.md`。
+
+**教训加载**（规则基线后、实质工作前，非阻断）：`iagent lessons list --json --type review`（必要时加 `--scope`）→ 有证据条目**必读**、无证据仅作**参考**；失败记 WARN 标「教训未读」。细则 `Read references/lessons-protocol.md`。
 
 ## 审查维度
 

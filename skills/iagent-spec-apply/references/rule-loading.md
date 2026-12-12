@@ -95,6 +95,7 @@ CLI 返回结构（单类型）：
 
 硬性约束：
 
+- **执行时机（强制）**：规则基线建立后、进入实质工作之前 MUST 执行一次 `iagent lessons list --json --type <本技能类型> [--scope <本阶段相关路径>]`；结果按上表分级使用，失败记 WARN 并声明「教训未读」。
 - 教训 MUST NOT 计入 `always` / `phase` / `onDemand` 任一层；`classifyRuleSources` 与 `iagent rules --json` 的输出形状 MUST NOT 因教训库改变。
 - 教训 MUST NOT 在技能启动期全量读取；单次 `list` 最多 50 条（超出置 `truncated`）。
 - 按证据强度分级：有证据 → 必读；无证据 → 参考（不作硬约束）；`待合并` / `superseded` → 默认不加载。

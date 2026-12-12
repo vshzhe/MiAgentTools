@@ -137,6 +137,53 @@ describe('CLI 命令组与 JSON 契约', () => {
         expect(fs.existsSync(lessonFilePath(projectRoot, 'Bad Name!'))).toBe(false);
         fs.rmSync(projectRoot, { recursive: true, force: true });
     });
+
+    it('Scenario: 非法状态返回错误信封且不落盘（invalid-lesson-status）', async () => {
+        const projectRoot = makeTempProject();
+        const cwd = process.cwd();
+        const chunks: string[] = [];
+        const originalLog = console.log;
+        const originalExit = process.exitCode;
+        try {
+            process.chdir(projectRoot);
+            process.exitCode = undefined;
+            console.log = (message?: unknown) => { chunks.push(String(message)); };
+            await buildLessonsCommand().parseAsync([
+                'node', 'lessons', 'add', '--topic', 't', '--title', '标题', '--status', 'bogus', '--json',
+            ]);
+            expect(process.exitCode).toBe(1);
+        } finally {
+            console.log = originalLog;
+            process.chdir(cwd);
+            process.exitCode = originalExit;
+        }
+        const envelope = JSON.parse(chunks.join('\n'));
+        expect(envelope.status[0].code).toBe('invalid-lesson-status');
+        expect(fs.existsSync(lessonFilePath(projectRoot, 't'))).toBe(false);
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+
+    it('--change 与 --found-in 等价（发现于字段）', async () => {
+        const projectRoot = makeTempProject();
+        const cwd = process.cwd();
+        const chunks: string[] = [];
+        const originalLog = console.log;
+        try {
+            process.chdir(projectRoot);
+            console.log = (message?: unknown) => { chunks.push(String(message)); };
+            await buildLessonsCommand().parseAsync([
+                'node', 'lessons', 'add', '--topic', 't', '--title', '标题',
+                '--change', 'add-lesson-capture', '--json',
+            ]);
+        } finally {
+            console.log = originalLog;
+            process.chdir(cwd);
+        }
+        const output = JSON.parse(chunks.join('\n'));
+        expect(output.outcome).toBe('added');
+        expect(fs.readFileSync(lessonFilePath(projectRoot, 't'), 'utf8')).toContain('发现于**：add-lesson-capture');
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
 });
 
 describe('教训健康度校验（doctor 集成）', () => {

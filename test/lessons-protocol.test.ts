@@ -75,6 +75,30 @@ describe('阶段收尾自评协议接入', () => {
         }
     });
 
+    it('Scenario: 加载动作落在实质工作之前（不回退为仅收尾段提及）', () => {
+        // 回归护栏：曾出现「只有收尾指针、加载协议要等收尾才被读到」的接线缺失。
+        // 加载指令 MUST 出现在规则基线段（或该段强制阅读的 references）里，而不是只在收尾段。
+        const refload = (skill: { references: { path: string; content: string }[] }): string =>
+            skill.references.map((item) => item.content).join('\n');
+        for (const skill of attachedSkills()) {
+            const full = `${skill.instructions}\n${refload(skill)}`;
+            expect(full, `${skill.name} 缺加载动作`).toContain('iagent lessons list --json --type');
+        }
+    });
+
+    it('加载指针按技能类型取值（impl / spec / review）', () => {
+        const joined = (skill: { instructions: string; references?: { content: string }[] }): string =>
+            [skill.instructions, ...(skill.references ?? []).map((item) => item.content)].join('\n');
+
+        // debug：加载指令在规则基线细则（references/gates-and-rules.md）
+        expect(joined(getDebugSkillTemplate())).toContain('iagent lessons list --json --type impl');
+        // review / verify-proposal：加载指针在主文件（规则基线段之后）
+        expect(getReviewSkillTemplate().instructions).toContain('iagent lessons list --json --type review');
+        expect(getSpecVerifyProposalSkillTemplate().instructions).toContain('iagent lessons list --json --type spec');
+        // spec-apply：加载指令在规则基线细则（references/rule-loading.md）
+        expect(joined(getSpecApplyChangeSkillTemplate())).toContain('iagent lessons list --json --type <本技能类型>');
+    });
+
     it('协议正文为单一源（含加载与收尾两段）', () => {
         expect(LESSONS_PROTOCOL_FULL).toContain(LESSON_LOADING_PROTOCOL);
         expect(LESSONS_PROTOCOL_FULL).toContain('阶段收尾自评');

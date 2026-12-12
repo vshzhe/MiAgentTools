@@ -14,13 +14,16 @@ import { Command } from 'commander';
 import {
     appendLesson,
     isValidLessonTopic,
+    isLessonStatus,
     isLessonTypeFilter,
     readLessonStore,
     selectLessons,
     verifyLessons,
     LESSONS_DIR_NAME,
+    LESSON_STATUS_LABELS,
     type LessonDiagnostic,
     type LessonEntry,
+    type LessonStatus,
     type LessonVerifyResult,
 } from '../core/lessons.js';
 import { SKILL_TYPE_IDS } from '../core/config.js';
@@ -32,7 +35,7 @@ export interface LessonAddOutput {
     topic: string;
     path: string;
     fingerprint: string;
-    outcome: 'added' | 'duplicate';
+    outcome: 'added' | 'duplicate' | 'invalid-status';
     pendingMerge: string[];
     warnings: string[];
 }
@@ -111,6 +114,8 @@ function renderAddText(output: LessonAddOutput): string {
     const lines: string[] = [];
     if (output.outcome === 'duplicate') {
         lines.push(`已存在等价教训：${output.topic} / ${output.lessonId}（未写入）`);
+    } else if (output.outcome === 'invalid-status') {
+        lines.push(`教训未写入：${output.topic}（状态非法）`);
     } else {
         lines.push(`教训已记录：${output.topic} / ${output.lessonId}`);
         lines.push(`  路径：${output.path}`);
@@ -179,11 +184,14 @@ export function buildLessonsCommand(): Command {
         .option('--evidence <text>', '证据：文件:行 或命令输出片段（可为空）')
         .option('--applies <tags>', '适用范围：技能类型标签，逗号分隔（如 spec,impl）')
         .option('--scope <glob>', '适用范围：路径 glob（如 src/core/templates/**）')
+        .option('--status <state>', `状态（${Object.values(LESSON_STATUS_LABELS).join(' / ')}；缺省 active）`)
         .option('--found-in <text>', '发现于：变更名 / 阶段 / 日期')
+        .option('--change <name>', '发现于的变更名（--found-in 的简写，二者等价）')
         .option('--json', '以 JSON 输出（供程序处理）')
         .action((options: {
             topic: string; title: string; symptom?: string; rootCause?: string; fix?: string;
-            evidence?: string; applies?: string; scope?: string; foundIn?: string; json?: boolean;
+            evidence?: string; applies?: string; scope?: string; status?: string;
+            foundIn?: string; change?: string; json?: boolean;
         }) => {
             if (!isValidLessonTopic(options.topic)) {
                 fail(
@@ -202,6 +210,13 @@ export function buildLessonsCommand(): Command {
                     return;
                 }
             }
+            if (options.status !== undefined && !isLessonStatus(options.status)) {
+                fail(
+                    'invalid-lesson-status',
+                    `非法的教训状态「${options.status}」：合法值 ${Object.values(LESSON_STATUS_LABELS).join(' / ')}`,
+                );
+                return;
+            }
             const result = appendLesson(process.cwd(), {
                 topic: options.topic,
                 title: options.title,
@@ -211,7 +226,8 @@ export function buildLessonsCommand(): Command {
                 evidence: options.evidence,
                 appliesTypes: applies,
                 appliesScope: options.scope,
-                foundIn: options.foundIn,
+                foundIn: options.foundIn ?? options.change,
+                status: options.status as LessonStatus | undefined,
             });
             const output: LessonAddOutput = {
                 lessonId: result.lessonId,
@@ -223,8 +239,11 @@ export function buildLessonsCommand(): Command {
                 warnings: result.warnings,
             };
             console.log(options.json === true ? JSON.stringify(output, null, 2) : renderAddText(output));
-            // 写盘失败时本次命令失败（仅本命令），调用方流程不受影响（D9）
-            if (result.warnings.some((warning) => warning.includes('写入失败') || warning.includes('创建失败'))) {
+            // 写盘失败或状态非法时本次命令失败（仅本命令），调用方流程不受影响（D9）
+            if (
+                result.outcome === 'invalid-status' ||
+                result.warnings.some((warning) => warning.includes('写入失败') || warning.includes('创建失败'))
+            ) {
                 process.exitCode = 1;
             }
         });

@@ -26,6 +26,7 @@
 3. 把「源 / 相关性层级 / 存在性 / 读取状态 / 关键约束摘要或不需要读的理由」写入诊断记录（Phase 6 随根因分析持久化到变更 `exploration.md`）
 4. 失败处置：源缺失 → 记「不存在」（合法终态，不阻断）；读取失败 → WARN 并标「未读」；全部源缺失 → 记「无规则源」并继续；`fallback=true` → 按常驻基线继续 + WARN，MUST NOT 回退全量
 5. 三层细则与未读声明格式见 `references/gates-and-rules.md`
+6. **教训加载**（规则基线后、2.2 CodeGraph 排查前）：`iagent lessons list --json --type impl [--scope <本缺陷相关路径>]` → 有证据条目**必读**、无证据仅作**参考**；失败记 WARN 并标「教训未读」，MUST NOT 伪装为已读
 
 **强制检查点**：规则基线未建立时 MUST NOT 进入 2.2；规则源缺失不阻断排查。
 
