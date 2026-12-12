@@ -31,10 +31,26 @@ import {
     CODEGRAPH_BUSY_LADDER,
     CODEGRAPH_CALL_DISCIPLINE,
     CODEGRAPH_CLI_BOUNDARY,
+    renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
 } from '../codegraph-protocol.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { MANUAL_DOMAIN_MARKS } from '../../project-config.js';
+
+/** `references/codegraph-lock.md`：项目初始化扫描的 CodeGraph 锁阶梯全文（主文件只留摘要） */
+const PROJECT_INIT_CODEGRAPH_LOCK_REFERENCE: string = [
+    '# 项目初始化 CodeGraph 锁阶梯',
+    '',
+    '五类语义扫描使用 CodeGraph 前按本文件采集并判定锁状态。',
+    '',
+    renderCodegraphLockLadder({ withCli: true }),
+    '',
+    CODEGRAPH_CALL_DISCIPLINE,
+    '',
+    CODEGRAPH_BUSY_LADDER,
+    '',
+    CODEGRAPH_CLI_BOUNDARY,
+].join('\n');
 
 /** references/doc-architecture.md：技术框架文档骨架 */
 const DOC_ARCHITECTURE = `## 技术框架文档骨架（docs/project/architecture/技术框架.md）
@@ -244,6 +260,8 @@ export function getProjectInitSkillTemplate(): SkillTemplate {
 
 ${renderCodegraphProbeOrder({ withCli: true })}
 
+**锁阶梯**（四类锁产物 + 日志时间戳）：执行本段 CodeGraph 调用前 MUST 先按 \`Read references/codegraph-lock.md\` 采集并判定 \`lockState\` —— \`healthy-writer\` / \`stale-suspect\` 只读复用（后者查询失败降级 Glob/Grep + WARN，禁止 unlock / 删文件）；\`stale-recoverable\` unlock 恰一次；\`rebuild-in-progress\` 等待重试一次；\`no-lock\` 可按需 sync 恰一次。MUST NOT 凭记忆推理判定。
+
 ${CODEGRAPH_CALL_DISCIPLINE}
 
 ${CODEGRAPH_BUSY_LADDER}
@@ -438,6 +456,7 @@ ${renderDimensionFocusPoints()}
             { path: 'references/doc-database.md', content: DOC_DATABASE },
             { path: 'references/doc-api.md', content: DOC_API },
             { path: 'references/doc-security.md', content: DOC_SECURITY },
+            { path: 'references/codegraph-lock.md', content: PROJECT_INIT_CODEGRAPH_LOCK_REFERENCE },
         ],
     };
 }

@@ -8,12 +8,29 @@ import {
     CODEGRAPH_BUSY_LADDER,
     CODEGRAPH_CALL_DISCIPLINE,
     CODEGRAPH_CLI_BOUNDARY,
-    CODEGRAPH_LOCK_LADDER,
     CODEGRAPH_SKIP_POLICY,
+    renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
 } from '../codegraph-protocol.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 import { BRANCH_MERGE_FULL, renderArchiveMergeSection } from '../branch-isolation.js';
+
+/** `references/codegraph-lock.md`：归档 CodeGraph 锁阶梯全文（主文件只留摘要） */
+const CODEGRAPH_LOCK_REFERENCE: string = [
+    '# 归档 CodeGraph 锁阶梯',
+    '',
+    '归档前的能力探测与锁判定、归档后的同步与验证均按本文件执行。',
+    '',
+    renderCodegraphLockLadder({ withCli: true }),
+    '',
+    CODEGRAPH_CALL_DISCIPLINE,
+    '',
+    CODEGRAPH_BUSY_LADDER,
+    '',
+    CODEGRAPH_CLI_BOUNDARY,
+    '',
+    CODEGRAPH_SKIP_POLICY,
+].join('\n');
 
 /** sync 诊断逐码修复指引 + capability 退休细节（归档时按需加载的排障手册） */
 const SPEC_SYNC_PLAYBOOK_FULL = `## 主规格同步排障手册（归档 Step 4 按需查阅）
@@ -173,15 +190,14 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
 
    ${renderCodegraphProbeOrder({ withCli: true })}
 
-   ${CODEGRAPH_LOCK_LADDER}
+   **锁阶梯（四类锁产物 + 日志时间戳三元一致性）**：执行本步骤前 MUST 先按 \`Read references/codegraph-lock.md\` 的协议采集并判定 \`lockState\`，再按五态分流处置；正文下方只保留摘要，MUST NOT 凭记忆推理判定。
 
-   ${CODEGRAPH_CALL_DISCIPLINE}
+   - \`healthy-writer\` / \`stale-suspect\` → 只读复用既有索引（后者查询失败降级 Glob/Grep + WARN）；MUST NOT \`unlock\`、MUST NOT 删文件
+   - \`stale-recoverable\` → \`codegraph unlock\` 恰一次 + 重试读取一次
+   - \`rebuild-in-progress\` → 等待后重试一次
+   - \`no-lock\` → 可按需 \`codegraph sync\` 恰一次
 
-   ${CODEGRAPH_BUSY_LADDER}
-
-   ${CODEGRAPH_CLI_BOUNDARY}
-
-   ${CODEGRAPH_SKIP_POLICY}
+   **调用纪律 / busy 阶梯 / CLI 边界 / 跳过出口**：一并见 \`Read references/codegraph-lock.md\`（正文不重复展开）。
 
    **强制检查点**：
    - 系统 MUST 在执行归档前完成能力探测（三条通道任一成功即视为可用）
@@ -241,9 +257,15 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
 
    **仅当 Step 4.6 判定 CodeGraph 可用时才执行。** 若 Step 4.6 三通道全部失败，整体跳过本步骤。
 
-   1. **先判 daemon 存活**（读取 \`.codegraph/writer.pid\`，判据见 Step 4.6 的锁阶梯）：
-      - **daemon 存活（含 \`ready:false\` / 解析失败等不可判定态）** → MUST NOT 执行 \`codegraph sync\`、MUST NOT 执行 \`codegraph unlock\`；直接只读复用既有索引，进入第 2 步验证
-      - **确认无 daemon（纯 CLI 用户）** → 经 Bash 执行 \`codegraph sync\` **恰一次**，增量索引刚归档变更已实现的代码；运行前展示 "CodeGraph：正在同步已实现的代码..."
+   1. **按锁判定结论分流**（复用 Step 4.6 的锁阶梯与 \`evaluateCodegraphLock\`，MUST NOT 重新手工推理）：
+
+      | lockState | 本步骤动作 |
+      | :--- | :--- |
+      | \`healthy-writer\` | MUST NOT 执行 \`codegraph sync\`、MUST NOT 执行 \`codegraph unlock\`；直接只读复用既有索引，进入第 2 步验证 |
+      | \`stale-suspect\` | 同上只读复用；查询失败降级 Glob/Grep + WARN；MUST NOT \`unlock\`、MUST NOT 删除任何锁产物 |
+      | \`stale-recoverable\` | 经 Bash 执行 \`codegraph unlock\` **恰一次** + 重试读取一次；仍失败记 \`skipped-lock\` 并继续第 2 步 |
+      | \`rebuild-in-progress\` | 等待后重试一次；仍失败记 \`skipped-lock\`；MUST NOT \`unlock\` |
+      | \`no-lock\` | 经 Bash 执行 \`codegraph sync\` **恰一次**，增量索引刚归档变更已实现的代码；运行前展示 "CodeGraph：正在同步已实现的代码..." |
 
    2. 同步（或只读复用）后**验证一致性**：
       - **仅发起一次** 主通道 \`codegraph_explore\` 广查询：把变更名与 \`tasks.md\` / \`design.md\` 中提到的关键符号合并为一个查询（MUST NOT 拆成多次串行查询；宿主暴露 \`codegraph_search\` 时 MAY 另用一次，但同样串行）；busy 阶梯耗尽即该步骤记 \`skipped-busy\` 并跳过本步骤剩余校验
@@ -253,7 +275,7 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
 
    3. **失败处理**（非阻塞；busy / 锁 / 不可用一律按统一出口记 \`skipped-*\` 并继续归档，MUST NOT 因此停止或重试）：
       - \`codegraph sync\` 失败（CLI 错误、超时或 CLI 不在 PATH）：记录告警，不阻塞归档
-      - 锁冲突按 Step 4.6 的锁阶梯处置：存活只读复用；不存活 \`unlock\` 一次 + 重试读取一次；仍失败降级 Glob / Grep 并记 WARN
+      - 锁冲突（\`CodeGraph database is locked by another process\` / \`CodeGraph index rebuild is in progress\`）按 Step 4.6 的锁阶梯重新判定：\`healthy-writer\` 只读复用；\`stale-recoverable\` \`unlock\` 一次 + 重试读取一次；\`stale-suspect\` / \`rebuild-in-progress\` 只读复用或等待重试；仍失败降级 Glob / Grep 并记 WARN
       - 验证查询失败或返回空：记录告警，不阻塞归档
       - CodeGraph 同步独立于 \`--skip-specs\` / \`--no-validate\` / 跳过校验的选择执行
 
@@ -448,6 +470,7 @@ Review the archive if this was not intentional.
         references: [
             { path: 'references/branch-merge.md', content: BRANCH_MERGE_FULL },
             { path: 'references/spec-sync-playbook.md', content: SPEC_SYNC_PLAYBOOK_FULL },
+            { path: 'references/codegraph-lock.md', content: CODEGRAPH_LOCK_REFERENCE },
         ],
     };
 }

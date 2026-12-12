@@ -244,3 +244,64 @@ describe('doctor 与 init 的孤儿口径一致', () => {
         expect(initResult.reconcileOrphans.skills.some((p) => p.includes('migration'))).toBe(true);
     });
 });
+
+describe('CodeGraph 锁健康（只读）', () => {
+    /** 构造锁快照（doctor 注入，避免依赖本机进程） */
+    function snapshot(overrides: Partial<Record<string, unknown>> = {}) {
+        return {
+            projectRoot: root,
+            dirExists: true,
+            indexLock: { state: 'absent' as const },
+            writer: { state: 'absent' as const },
+            rebuild: { state: 'absent' as const },
+            daemon: { state: 'absent' as const },
+            daemonLog: [],
+            daemonLogTruncated: false,
+            ...overrides,
+        };
+    }
+
+    it('残留写锁被报告为 warning，且 fix 给出 unlock 建议', () => {
+        const report = runDoctor(root, {
+            codegraphSnapshot: snapshot({
+                indexLock: { state: 'parsed', pid: 999999 },
+                writer: { state: 'absent' },
+            }) as never,
+        });
+        const finding = report.findings.find((item) => item.code === 'codegraph-stale-write-lock');
+        expect(finding).toBeDefined();
+        expect(finding?.severity).toBe('warning');
+        expect(finding?.fix).toContain('codegraph unlock');
+    });
+
+    it('三元不一致被报告为 warning', () => {
+        const report = runDoctor(root, {
+            codegraphSnapshot: snapshot({
+                writer: { state: 'parsed', pid: 7172, mode: 'direct', startedAt: 1_797_000_000_000 },
+                daemonLog: [{ timestamp: 1_797_078_442_000, pid: 6452, line: 'x' }],
+            }) as never,
+            codegraphIsProcessAlive: () => true,
+        });
+        const finding = report.findings.find((item) => item.code === 'codegraph-lock-stale-suspect');
+        expect(finding).toBeDefined();
+        expect(finding?.severity).toBe('warning');
+        expect(finding?.message).toContain('daemon.log');
+    });
+
+    it('锁健康的 warning 不使 doctor 判定失败', () => {
+        const report = runDoctor(root, {
+            codegraphSnapshot: snapshot({
+                indexLock: { state: 'parsed', pid: 999999 },
+            }) as never,
+        });
+        expect(report.ok).toBe(true);
+        expect(report.summary.error).toBe(0);
+    });
+
+    it('无 .codegraph 目录时不产生锁健康 finding', () => {
+        const report = runDoctor(root, {
+            codegraphSnapshot: snapshot({ dirExists: false }) as never,
+        });
+        expect(report.findings.some((item) => item.code.startsWith('codegraph-'))).toBe(false);
+    });
+});

@@ -1263,9 +1263,10 @@ describe('7.7 归档步骤序回归', () => {
         }
     });
 
-    it('daemon 活跃 → 不同步也不解锁（两技能）', () => {
+    it('健康写者 → 不同步也不解锁（两技能）', () => {
         for (const body of [archive, bulk]) {
-            expect(body).toContain('daemon 存活');
+            // 语义由「daemon 存活」升级为三元一致性判定出的 healthy-writer
+            expect(body).toContain('healthy-writer');
             expect(body).toContain('MUST NOT 执行 `codegraph sync`');
             expect(body).toContain('MUST NOT 执行 `codegraph unlock`');
         }
@@ -1278,11 +1279,14 @@ describe('7.7 归档步骤序回归', () => {
         }
     });
 
-    it('锁阶梯写入协议单一源（两技能引用同一常量渲染）', () => {
+    it('锁阶梯写入协议单一源（两技能引用同一渲染函数）', () => {
         for (const body of [archive, bulk]) {
+            // 四类锁产物 + 三元一致性阈值 + unlock 语义均由 renderCodegraphLockLadder 渲染
+            expect(body).toContain('CodeGraph 锁阶梯（四类锁产物 + 日志时间戳');
             expect(body).toContain('writer.pid');
-            expect(body).toContain('ready:false');
-            expect(body).toContain('不可判定 = 存活');
+            expect(body).toContain('rebuild.pid');
+            expect(body).toContain('60 秒');
+            expect(body).toContain('不删除 `writer.pid`');
         }
     });
 });

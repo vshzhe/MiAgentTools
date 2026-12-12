@@ -214,6 +214,15 @@ function isCommandModule(filePath: string): boolean {
     return /^src\/commands\/[^/]+\.ts$/.test(filePath);
 }
 
+/**
+ * 路径是否为 `src/core/` 顶层内核模块（公共能力面）。
+ *
+ * 只认顶层文件，不认子目录内的实现细节（`src/core/spec/**` 等属内部组织）。
+ */
+function isCoreKernelModule(filePath: string): boolean {
+    return /^src\/core\/[^/]+\.ts$/.test(filePath);
+}
+
 /** CHANGELOG 小节下是否有实际条目（`### Added` 之类） */
 function hasChangelogEntries(body: string, heading: string): boolean {
     const lines = body.split('\n');
@@ -353,6 +362,17 @@ function collectFileSignals(changeSet: VersionChangeSet): VersionSignal[] {
             code: 'command-module-added',
             reason: '新增 CLI 命令模块（新增命令能力）',
             evidence: addedCommands,
+        });
+    }
+
+    // core 顶层内核模块：新增 = 公共能力面扩展（供命令 / 技能 / doctor 复用）
+    const addedCoreModules = added.filter((file) => isCoreKernelModule(file.path)).map((f) => f.path);
+    if (addedCoreModules.length > 0) {
+        signals.push({
+            level: 'minor',
+            code: 'core-module-added',
+            reason: '新增 core 顶层内核模块（新增可复用的公共能力面）',
+            evidence: addedCoreModules,
         });
     }
 

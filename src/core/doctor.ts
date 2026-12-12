@@ -25,6 +25,12 @@ import { collectProjectSkills } from './project-skills.js';
 import { scanReconcileOrphans } from './reconcile.js';
 import { detectGit } from './git-capability.js';
 import { verifyLessons } from './lessons.js';
+import {
+    CODEGRAPH_DIR_NAME,
+    evaluateCodegraphLock,
+    readCodegraphSnapshot,
+    type CodegraphSnapshot,
+} from './codegraph-state.js';
 
 /** 体检严重级别 */
 export type DoctorSeverity = 'error' | 'warning' | 'info';
@@ -59,10 +65,101 @@ export interface DoctorOptions {
     detectGit?: () => { installed: boolean; version?: string };
     /** 外部 CLI 可用性探针（默认不探测；提供 false 表示不可用） */
     checkCli?: (command: string) => boolean;
+    /** CodeGraph 锁快照（默认按项目根真实采集；测试注入固定快照，避免依赖本机进程） */
+    codegraphSnapshot?: CodegraphSnapshot;
+    /** CodeGraph 存活探测（默认 `process.kill(pid, 0)` 语义；测试注入固定结论） */
+    codegraphIsProcessAlive?: (pid: number) => boolean;
 }
 
 function toPosix(target: string): string {
     return target.replaceAll('\\', '/');
+}
+
+/**
+ * CodeGraph 锁健康（只读，只报不修）。
+ *
+ * 复用 `src/core/codegraph-state.ts` 的快照与判定，MUST NOT 另立第二份判定。
+ * 全部结果为 warning / info —— 锁残留不阻断体检放行（`DoctorReport.ok` 语义不变）。
+ */
+function addCodegraphLockFindings(
+    projectRoot: string,
+    options: DoctorOptions,
+    add: (finding: DoctorFinding) => void,
+): void {
+    const cgDir = path.join(projectRoot, CODEGRAPH_DIR_NAME);
+    let snapshot: CodegraphSnapshot;
+    try {
+        snapshot = options.codegraphSnapshot ?? readCodegraphSnapshot(projectRoot);
+    } catch (error) {
+        add({
+            area: 'deps',
+            severity: 'info',
+            code: 'codegraph-lock-unreadable',
+            message: `CodeGraph 锁快照读取失败（已跳过）：${error instanceof Error ? error.message : String(error)}`,
+            path: '.codegraph',
+        });
+        return;
+    }
+    if (!snapshot.dirExists) {
+        return;
+    }
+
+    const verdict = evaluateCodegraphLock(snapshot, {
+        isProcessAlive: options.codegraphIsProcessAlive,
+    });
+    const { triad, artifacts } = verdict.evidence;
+
+    if (verdict.lockState === 'stale-recoverable') {
+        add({
+            area: 'deps',
+            severity: 'warning',
+            code: 'codegraph-stale-write-lock',
+            message:
+                'CodeGraph 索引写锁残留：codegraph.lock 的持有进程已退出且无存活写者'
+                + '（索引读写可能被阻塞）',
+            fix: 'codegraph unlock',
+            path: toPosix(path.join(cgDir, 'codegraph.lock')),
+        });
+    }
+
+    if (verdict.lockState === 'stale-suspect') {
+        const reason = triad.reason;
+        const detail = reason === 'log-pid-missing'
+            ? 'writer.pid 的 PID 在 daemon.log 中无记录（疑似 PID 复用或历史残留）'
+            : reason === 'timestamp-skew'
+                ? 'writer.pid 的 startedAt 与 daemon.log 时间戳不一致（疑似历史残留）'
+                : reason === 'pid-dead'
+                    ? 'writer.pid 的持有进程已退出（等待 CodeGraph 下次 acquire 自愈）'
+                    : 'writer.pid 不可解析（按不可判定处理，不删除）';
+        add({
+            area: 'deps',
+            severity: 'warning',
+            code: 'codegraph-lock-stale-suspect',
+            message: `CodeGraph 写者归属存疑：${detail}`,
+            fix: 'iagent doctor --json（查看 evidence 后按需处理）',
+            path: toPosix(path.join(cgDir, 'writer.pid')),
+        });
+    }
+
+    if (verdict.lockState === 'rebuild-in-progress') {
+        add({
+            area: 'deps',
+            severity: 'info',
+            code: 'codegraph-rebuild-in-progress',
+            message: 'CodeGraph 索引重建进行中（rebuild.pid 的持有进程存活）：等待其结束后重试查询',
+            path: toPosix(path.join(cgDir, 'rebuild.pid')),
+        });
+    }
+
+    if (snapshot.daemon.state === 'unparsable' || artifacts.daemon === 'unparsable') {
+        add({
+            area: 'deps',
+            severity: 'info',
+            code: 'codegraph-daemon-pid-unparsable',
+            message: 'CodeGraph daemon.pid 不可解析：按不可判定处理，建议确认无活跃 daemon 后再清理',
+            path: toPosix(path.join(cgDir, 'daemon.pid')),
+        });
+    }
 }
 
 /** 相对项目根的 posix 路径（越界时保留原样） */
@@ -303,6 +400,9 @@ export function runDoctor(projectRoot: string, options: DoctorOptions = {}): Doc
             fix: 'iagent init',
         });
     }
+
+    // —— CodeGraph 锁健康（只读；复用 codegraph-state 单一源）——
+    addCodegraphLockFindings(projectRoot, options, add);
 
     const summary = { error: 0, warning: 0, info: 0, ok: 0 };
     for (const finding of findings) {

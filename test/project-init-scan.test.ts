@@ -195,6 +195,8 @@ describe('project-init 参考文件与白名单', () => {
             'references/doc-database.md',
             'references/doc-api.md',
             'references/doc-security.md',
+            // CodeGraph 锁阶梯全文（主 SKILL 只留摘要，见 harden-codegraph-lock-recovery）
+            'references/codegraph-lock.md',
         ]);
         for (const ref of references ?? []) {
             expect(ref.content.length).toBeGreaterThan(0);

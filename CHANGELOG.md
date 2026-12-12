@@ -7,6 +7,45 @@
 
 ## [Unreleased]
 
+## [5.7.0] - 2026-12-12
+
+### Added
+
+- **CodeGraph 锁判定内核**（`src/core/codegraph-state.ts`，新模块）：把占用判定从「只读 `writer.pid`」
+  扩展为**四类锁产物 + 日志时间戳三元一致性**。`readCodegraphSnapshot` 采集 `codegraph.lock`（裸 PID）、
+  `writer.pid` / `rebuild.pid` / `daemon.pid`（JSON）与 `daemon.log` 尾部（有界 200 行，MUST NOT 全量读取）；
+  `evaluateCodegraphLock` 是纯函数，输出 `lockState`（`no-lock` / `healthy-writer` / `stale-suspect` /
+  `stale-recoverable` / `rebuild-in-progress`）、`action` 与三元一致性证据。`fs` 与存活探测可注入，
+  判定可单测。
+- **`iagent doctor` CodeGraph 锁健康检查**（`src/core/doctor.ts`）：deps 区新增只读 finding ——
+  死 PID 写锁残留、三元不一致（疑似 PID 复用 / 历史残留）、`rebuild.pid` 进行中、`daemon.pid` 不可解析；
+  全部为 warning / info，不阻断放行，且只报不修。
+
+### Changed
+
+- **CodeGraph 锁阶梯升级为四类锁产物 + 三元一致性**（`src/core/templates/codegraph-protocol.ts`）：
+  `CODEGRAPH_LOCK_LADDER` 改由 `renderCodegraphLockLadder({ withCli })` 渲染（保留同名常量导出，既有调用点不变）；
+  新增 `CODEGRAPH_LOCK_CONFLICT_PATTERNS` 集中登记锁冲突文案。判定「活跃写者」现须同时满足
+  PID 存活、`daemon.log` 同 PID 记录存在、时间戳差 ≤ 60 秒；任一不满足判 `stale-suspect` 只读降级。
+- **`unlock` 语义纠正**：`codegraph unlock` 只删 `codegraph.lock` 并清理陈旧 daemon 产物，
+  **不删除 `writer.pid`**；MUST NOT 再把「`writer.pid` 不存活」当作 unlock 触发条件。
+- **锁冲突与 busy 分流**：`CodeGraph database is locked by another process` /
+  `CodeGraph index rebuild is in progress` 现进入锁阶梯重新判定，MUST NOT 被判为 busy 而走「重试 2 次后静默降级」。
+- **锁阶梯接入 6 个技能**：`spec-explore` / `debug` / `project-init` 用完整形态，`migration` 用无 CLI 形态
+  （仍不要求 `Bash(codegraph:*)`）；`spec-archive` / `spec-bulk-archive` 的 daemon 感知段改为五态分流表，
+  细则下沉 `references/codegraph-lock.md` 以守住主 SKILL 字符预算。
+- **版本判定新增 core 内核信号**（`src/core/version-bump.ts`）：`src/core/` 顶层新增模块记为 minor
+  （`core-module-added`），避免新增公共能力面只靠提交信息判定。
+
+### Fixed
+
+- **PID 复用被误判为健康 daemon**：裸 `process.kill(pid, 0)` 只能证明 PID 有人在用；历史残留的
+  `writer.pid` 一旦指向被系统复用的无关进程，技能会永久只读降级。现由三元一致性识别为 `stale-suspect`。
+- **历史日志误导判定**：`daemon.log` 不轮转（本机已 201KB，含数月前旧 `Listening` 行），
+  现按 PID 过滤取最近一条，MUST NOT 取全文件最后一行。
+- **探索/排查缺少锁阶梯**：最常读索引的 `spec-explore` / `debug` 此前无锁恢复路径，历史残留锁会让其
+  长期 `skipped-*`；现已接入五态分流。
+
 ## [5.6.0] - 2026-12-12
 
 ### Fixed
@@ -2334,7 +2373,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.6.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.7.0...HEAD
+[5.7.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.6.0...v5.7.0
 [5.6.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.4.0...v5.5.0
 [5.4.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.3.0...v5.4.0

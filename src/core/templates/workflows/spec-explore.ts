@@ -13,6 +13,7 @@ import {
     CODEGRAPH_CALL_DISCIPLINE,
     CODEGRAPH_CLI_BOUNDARY,
     CODEGRAPH_SKIP_POLICY,
+    renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
 } from '../codegraph-protocol.js';
 import {
@@ -394,6 +395,8 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
    可用时：继续使用下面的 CodeGraph 工具。
    三通道全部不可用 → 记录 "CodeGraph 不可用 — 降级到 Glob/Grep" 并跳到下面的降级路径。
    Grep/Glob 是最后手段，**只有**在能力探测三通道全部失败后才允许使用 —— 绝不作为跳过 CodeGraph 的捷径。
+
+   ${renderCodegraphLockLadder({ withCli: true })}
 
    ${CODEGRAPH_CALL_DISCIPLINE}
 

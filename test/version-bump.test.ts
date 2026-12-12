@@ -102,6 +102,20 @@ describe('实现影响面判定', () => {
         expect(analysis.signals.some((s) => s.code === 'command-module-removed')).toBe(true);
     });
 
+    it('新增 core 顶层内核模块 → minor', () => {
+        const analysis = analyzeVersionBump('1.2.3', changeSet({
+            files: [{ path: 'src/core/codegraph-state.ts', status: 'added' }],
+        }));
+        expect(analysis.level).toBe('minor');
+        expect(analysis.signals.some((s) => s.code === 'core-module-added')).toBe(true);
+
+        // 子目录实现不算公共能力面
+        const nested = analyzeVersionBump('1.2.3', changeSet({
+            files: [{ path: 'src/core/spec/helper.ts', status: 'added' }],
+        }));
+        expect(nested.level).toBe('patch');
+    });
+
     it('新增技能模板 / 命令模块 → minor', () => {
         const analysis = analyzeVersionBump('1.2.3', changeSet({
             files: [

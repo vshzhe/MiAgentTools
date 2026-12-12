@@ -4,6 +4,9 @@ import {
     CODEGRAPH_BUSY_LADDER,
     CODEGRAPH_CALL_DISCIPLINE,
     CODEGRAPH_CLI_BOUNDARY,
+    CODEGRAPH_LOCK_CONFLICT_PATTERNS,
+    CODEGRAPH_LOCK_LADDER,
+    renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
 } from '../src/core/templates/codegraph-protocol.js';
 import { getSpecExploreSkillTemplate } from '../src/core/templates/workflows/spec-explore.js';
@@ -108,5 +111,76 @@ describe('templates consume the single source', () => {
         expect(text).toContain('CodeGraph 调用纪律');
         expect(text).toContain('CodeGraph busy 阶梯');
         expect(text).not.toContain('codegraph status');
+    });
+});
+
+describe('CodeGraph 锁阶梯（四类锁产物 + 三元一致性）', () => {
+    it('完整形态渲染四类锁产物与五态分流', () => {
+        const text = renderCodegraphLockLadder({ withCli: true });
+        for (const artifact of ['codegraph.lock', 'writer.pid', 'rebuild.pid', 'daemon.pid']) {
+            expect(text).toContain(artifact);
+        }
+        for (const state of [
+            'healthy-writer',
+            'stale-suspect',
+            'stale-recoverable',
+            'rebuild-in-progress',
+            'no-lock',
+        ]) {
+            expect(text).toContain(state);
+        }
+        expect(text).toContain('daemon.log');
+        expect(text).toContain('60 秒');
+    });
+
+    it('完整形态声明 unlock 语义与触发条件', () => {
+        const text = renderCodegraphLockLadder({ withCli: true });
+        expect(text).toContain('不删除 `writer.pid`');
+        expect(text).toContain('恰一次');
+        expect(text).toContain('MUST NOT 把「`writer.pid` 不存活」写成 unlock 的触发条件');
+    });
+
+    it('无 CLI 形态不渲染 unlock / sync 指令', () => {
+        const text = renderCodegraphLockLadder({ withCli: false });
+        // 只读形态不得出现任何「执行」类指令行（禁止性表述除外）
+        expect(text).not.toContain('`unlock-once`');
+        expect(text).not.toContain('可按需执行 `codegraph sync`');
+        expect(text).toContain('MUST NOT 执行 `codegraph unlock` / `codegraph sync`');
+        expect(text).toContain('本技能不执行 CLI');
+        expect(text).toContain('按**存活**处理');
+    });
+
+    it('兼容常量与完整形态渲染结果一致', () => {
+        expect(CODEGRAPH_LOCK_LADDER).toBe(renderCodegraphLockLadder({ withCli: true }));
+    });
+
+    it('锁冲突文案常量为 busy 阶梯之外的第二条识别源', () => {
+        expect(CODEGRAPH_LOCK_CONFLICT_PATTERNS).toContain(
+            'CodeGraph database is locked by another process',
+        );
+        expect(CODEGRAPH_LOCK_CONFLICT_PATTERNS).toContain(
+            'CodeGraph index rebuild is in progress',
+        );
+        expect(CODEGRAPH_BUSY_LADDER).toContain('锁冲突 MUST NOT 判为 busy');
+    });
+});
+
+describe('CodeGraph busy 与 CLI 边界（扩展断言）', () => {
+    it('busy 阶梯保留三次上限并分流锁冲突', () => {
+        expect(CODEGRAPH_BUSY_LADDER).toContain('5–10 秒');
+        expect(CODEGRAPH_BUSY_LADDER).toContain('至多 **2 次**');
+        expect(CODEGRAPH_BUSY_LADDER).toContain('锁冲突 MUST NOT 判为 busy');
+        expect(CODEGRAPH_BUSY_LADDER).toContain('CODEGRAPH_LOCK_CONFLICT_PATTERNS');
+    });
+
+    it('CLI 边界声明 unlock 只处理死写锁且不碰 writer.pid', () => {
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('stale-recoverable');
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('不删除 `writer.pid`');
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('`lockState=no-lock`');
+    });
+
+    it('CLI 边界仍禁止把 MCP 工具名当子命令', () => {
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('unknown command');
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('MUST NOT 重试同类 CLI 子命令');
     });
 });

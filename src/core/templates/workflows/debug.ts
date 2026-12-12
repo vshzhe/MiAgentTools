@@ -14,6 +14,7 @@ import {
     CODEGRAPH_BUSY_LADDER,
     CODEGRAPH_CALL_DISCIPLINE,
     CODEGRAPH_CLI_BOUNDARY,
+    renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
 } from '../codegraph-protocol.js';
 import { BRANCH_ISOLATION_FULL, renderAutoMergeSection } from '../branch-isolation.js';
@@ -41,6 +42,8 @@ ${renderCodegraphProbeOrder({ withCli: true })}
 - 三通道全部不可用：**仅在此时**才降级（回退）到 Glob（文件结构）与 Grep（符号搜索），并在诊断记录记「CodeGraph 不可用 —— 使用 Glob/Grep 降级」
 
 Grep/Glob 是**最后手段**，仅在能力探测三通道全部失败后允许 —— MUST NOT 作为跳过 CodeGraph 的捷径。降级（回退）MUST NOT 阻断排查，但 MUST NOT 在可用性探测之前采用。
+
+${renderCodegraphLockLadder({ withCli: true })}
 
 ${CODEGRAPH_CALL_DISCIPLINE}
 

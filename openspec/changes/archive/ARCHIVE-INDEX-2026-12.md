@@ -16,6 +16,7 @@
 | 2026-12-10 | skill-divergence-integrate | skills | 撤销需求发散独立制品形态，改为影响面推理镜头；就绪门第5判定改影响承接；四份核心技能提示词去重 [含测试/使用说明] |
 | 2026-12-12 | divergence-spec-fix | spec | 修正就绪门第5判定的 skip_specs 豁免口径描述，新增「不使判定降级」场景 [含测试/使用说明] |
 | 2026-12-12 | add-skill-distill-selfcheck | skills | 维度技能蒸馏补生成后确定性自校验：四项内容核验（计数/锚点内容/覆盖矩阵/负向断言）+ 90% 阈值 + 缺陷驱动修复循环，填补「结构齐全≠内容正确」空白 [含测试] |
+| 2026-12-12 | harden-codegraph-lock-recovery | codegraph | CodeGraph 锁判定升级为四类锁产物 + 日志时间戳三元一致性：五态分流、unlock 语义纠正、锁冲突与 busy 分离，接入 6 技能与 doctor [含测试] |
 
 ---
 
@@ -28,6 +29,7 @@
 | spec | 2 | simplify-spec-update (2026-12-09), divergence-spec-fix (2026-12-12) |
 | skills | 3 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12) |
 | templates | 1 | add-lesson-capture (2026-12-10) |
+| codegraph | 1 | harden-codegraph-lock-recovery (2026-12-12) |
 
 ---
 

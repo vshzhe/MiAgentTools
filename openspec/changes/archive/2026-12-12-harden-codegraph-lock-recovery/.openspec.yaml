@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-12
+goal: "优化 CodeGraph 锁占用判定：覆盖四类锁产物与日志时间戳三元一致性，区分 busy/锁冲突/重建，历史残留可确定性恢复或降级"

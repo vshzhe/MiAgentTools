@@ -9,6 +9,7 @@ import { CODEGRAPH_MCP, SUBAGENT_DISPATCH, skillDelegation } from '../tool-white
 import {
     CODEGRAPH_BUSY_LADDER,
     CODEGRAPH_CALL_DISCIPLINE,
+    renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
 } from '../codegraph-protocol.js';
 
@@ -58,6 +59,8 @@ ${renderGateWhitelistSection()}
 2. **source-scan 由主 agent 内联执行**：以 CodeGraph 优先的方式探索 TARGET 项目（可选含 SOURCE_PROJECT）：按下面的能力探测顺序判定可用性（任一通道成功即可用），再以 CodeGraph 工具作为主要调查路径；按只读直通原则，CodeGraph 查询、文件读取、配置解析无需确认直接执行；CodeGraph 不可用 → 自动降级为 Glob/Grep 并记录一行日志。source-scan MUST NOT 派生源扫描子代理。
 
    ${renderCodegraphProbeOrder({ withCli: false })}
+
+   ${renderCodegraphLockLadder({ withCli: false })}
 
    ${CODEGRAPH_CALL_DISCIPLINE}
 

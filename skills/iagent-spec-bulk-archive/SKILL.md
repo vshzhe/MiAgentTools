@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:6a4ca73520ed712aab2a7b2cf6dff08f7104414c8e2ed8ce03079018c378a757"
+  generatedFingerprint: "sha256:9e89d59a137d33f4a87b5f5af9689a289ed93ef351feb96dd80f4764180f4d55"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -360,9 +360,15 @@ metadata:
 
    **仅当 Step 2.5 任一探测通道成功、且至少有一个变更成功归档时才执行。** 若 Step 2.5 三通道全部失败，整体跳过本步骤。本步骤在 Step 10（批量归档索引更新）之后运行，使所有归档先最终定稿。只由主代理执行 —— 绝不在归档子代理内执行（项目级单次同步可避免知识图谱 DB 的并发写入）。
 
-   1. **先判 daemon 存活**（读取 `.codegraph/writer.pid`，判据同 Step 2.5 的锁阶梯）：
-      - **daemon 存活（含 `ready:false` / 解析失败等不可判定态）** → MUST NOT 执行 `codegraph sync`、MUST NOT 执行 `codegraph unlock`；只读复用既有索引，直接进入第 2 步验证
-      - **确认无 daemon（纯 CLI 用户）** → 项目级单次同步（不是按变更）：经 Bash 执行 `codegraph sync` 且**恰好一次**，增量索引已归档变更中新实现的全部代码；运行前展示 "CodeGraph：正在同步 N 个已归档变更的已实现代码..."
+   1. **按锁判定结论分流**（复用 Step 2.5 的锁阶梯与 `evaluateCodegraphLock`，MUST NOT 重新手工推理）：
+
+      | lockState | 本步骤动作 |
+      | :--- | :--- |
+      | `healthy-writer` | MUST NOT 执行 `codegraph sync`、MUST NOT 执行 `codegraph unlock`；只读复用既有索引，直接进入第 2 步验证 |
+      | `stale-suspect` | 只读复用；查询失败降级 Glob/Grep + WARN；MUST NOT `unlock`、MUST NOT 删除任何锁产物 |
+      | `stale-recoverable` | 经 Bash 执行 `codegraph unlock` **恰一次** + 重试读取一次；仍失败记 `skipped-lock` |
+      | `rebuild-in-progress` | 等待后重试一次；仍失败记 `skipped-lock`；MUST NOT `unlock` |
+      | `no-lock` | 项目级单次同步（不是按变更）：经 Bash 执行 `codegraph sync` 且**恰好一次**，增量索引已归档变更中新实现的全部代码；运行前展示 "CodeGraph：正在同步 N 个已归档变更的已实现代码..." |
 
    2. 同步（或只读复用）后**单次验证**：
       - 用 MCP `codegraph_search` 查询**一次**，查询成功归档变更中的关键词（变更名 + 每个变更 `tasks.md` 与 `design.md` 中的关键符号）
