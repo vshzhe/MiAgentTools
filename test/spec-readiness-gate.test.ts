@@ -166,17 +166,6 @@ function toModel(fixture: Fixture, changeName = 'add-alpha'): ParsedChange {
     };
 }
 
-const EXPLORATION_OK = `## 需求发散
-
-| 维度 | 条目 |
-| :--- | :--- |
-| 直接影响 | 影响 \`src/a.ts\` |
-| 间接影响 | 无 |
-| 契约影响 | 无 |
-| 同类场景 | 无 |
-| 非功能影响 | 无 |
-`;
-
 const NEW_CHANGE = { created: '2099-01-01' };
 const LEGACY_CHANGE = { created: '2020-01-01' };
 
@@ -208,7 +197,6 @@ describe('就绪门：五类判定', () => {
             design: DESIGN_OK,
             specs: [{ capability: 'alpha', body: SPECS_OK }],
             tasks: TASKS_OK,
-            exploration: EXPLORATION_OK,
         });
         try {
             const result = buildReadiness(toModel(fixture), NEW_CHANGE);

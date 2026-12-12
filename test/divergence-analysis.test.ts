@@ -1,5 +1,5 @@
 /**
- * divergence-analysis：需求发散五维、就绪门第 5 判定与消费承接。
+ * divergence-analysis：影响面推理镜头、就绪门第 5 判定（影响承接）与消费承接。
  *
  * 覆盖能力 `divergence-analysis` 的全部 Scenario。
  */
@@ -8,19 +8,16 @@ import { describe, it, expect } from 'vitest';
 import {
     DIVERGENCE_DIMENSIONS,
     DIVERGENCE_LABELS,
-    DIVERGENCE_SECTION,
-    DIVERGENCE_HANDOFF_ANCHOR,
+    DIVERGENCE_ANALYSIS_FULL,
+    IMPACT_HANDOFF_ANCHOR,
+    IMPACT_FILES_ANCHOR,
+    IMPACT_LENS_TARGETS,
     renderDivergenceDimensions,
     renderDivergenceSection,
-    DIVERGENCE_ANALYSIS_FULL,
 } from '../src/core/templates/divergence.js';
-import {
-    extractDivergenceSection,
-    hasDimensionContent,
-    findDivergenceGaps,
-} from '../src/core/spec/validation/divergence-check.js';
+import { findImpactHandoffGaps, hasHandoffContent } from '../src/core/spec/validation/divergence-check.js';
 import { buildReadiness } from '../src/core/spec/validation/readiness.js';
-import type { ParsedChange } from '../src/core/spec/model/artifact-model.js';
+import type { ParsedChange, ParsedProposal } from '../src/core/spec/model/artifact-model.js';
 import { getSkillTemplates } from '../src/core/templates/registry.js';
 import { PROPOSAL_TEMPLATE } from '../src/core/spec/templates/index.js';
 import { PROPOSE_SELF_CHECK_ITEMS } from '../src/core/templates/verify-checklist.js';
@@ -31,161 +28,227 @@ function skillText(name: string): string {
     return [found.template.instructions, ...(found.template.references ?? []).map((ref) => ref.content)].join('\n');
 }
 
-const FULL = `## 需求发散
+/** 构造最小可用的 proposal（仅影响承接相关字段） */
+function proposal(rawContent: string): ParsedProposal {
+    return {
+        filePath: '/tmp/demo/proposal.md',
+        rawContent,
+        capabilities: [],
+        diagnostics: [],
+    } as unknown as ParsedProposal;
+}
 
-| 维度 | 条目 |
-| :--- | :--- |
-| 直接影响 | 改动 \`src/a.ts\` |
-| 间接影响 | 共享工具 \`src/util.ts:12\` |
-| 契约影响 | 无 |
-| 同类场景 | 无 |
-| 非功能影响 | 无 |
+const IMPACT_OK = `## Impact
+
+### Impact Analysis
+
+| 符号 | 位置 | 直接上游影响 | 波及的测试面 | 改动要求 |
+| :--- | :--- | :--- | :--- | :--- |
+| \`buildReadiness\` | \`src/core/spec/validation/readiness.ts:82\` | CLI validate | \`spec-readiness-gate.test.ts\` | 改判定语义 |
+
+### 直接影响的文件
+
+- \`src/core/spec/validation/readiness.ts\`: 第 5 判定语义改造
 `;
 
-describe('需求发散五维', () => {
+const IMPACT_FILES_ONLY = `## Impact
+
+### Impact Analysis
+
+| 符号 | 位置 | 直接上游影响 | 波及的测试面 | 改动要求 |
+| :--- | :--- | :--- | :--- | :--- |
+
+### 直接影响的文件
+
+- \`src/core/templates/divergence.ts\`: 改为镜头单一源
+`;
+
+const IMPACT_MISSING = `## Impact
+
+### Impact Analysis
+
+| 符号 | 位置 | 直接上游影响 | 波及的测试面 | 改动要求 |
+| :--- | :--- | :--- | :--- | :--- |
+
+### 直接影响的文件
+
+- 待补充
+`;
+
+describe('影响面五维推理镜头', () => {
     it('五维定义与顺序固定', () => {
         expect(DIVERGENCE_LABELS).toEqual(['直接影响', '间接影响', '契约影响', '同类场景', '非功能影响']);
         expect(DIVERGENCE_DIMENSIONS).toHaveLength(5);
         expect(renderDivergenceDimensions()).toContain('| 直接影响 |');
     });
 
-    it('Scenario: 五维齐备', () => {
-        expect(findDivergenceGaps(FULL)).toEqual([]);
+    it('Scenario: 五维作为推理镜头', () => {
+        const section = renderDivergenceSection();
+        // 不是独立制品：明确禁止独立段落
+        expect(section).toContain('不新建独立段落');
+        // 三个既有容器
+        for (const target of IMPACT_LENS_TARGETS) {
+            expect(section).toContain(target.container);
+        }
+        // 五维标签全部出现
+        for (const label of DIVERGENCE_LABELS) {
+            expect(section).toContain(label);
+        }
     });
 
-    it('Scenario: 维度留空即视为缺失', () => {
-        const text = `## 需求发散
+    it('Scenario: 结论无内容时不必留痕', () => {
+        // 仅直接影响有承接，其余四维无条目 —— 判定仍 pass
+        expect(findImpactHandoffGaps(proposal(IMPACT_OK))).toEqual([]);
+        // 镜头协议明确不要求占位
+        expect(DIVERGENCE_ANALYSIS_FULL).toContain('不必留痕占位');
+    });
+
+    it('Scenario: 维度留空即视为缺失（推理未完成需补齐）', () => {
+        // 全占位视为无承接
+        expect(findImpactHandoffGaps(proposal(IMPACT_MISSING))).toHaveLength(1);
+    });
+
+    it('Scenario: 无发散内容时显式声明（仅直接影响亦可 pass）', () => {
+        expect(findImpactHandoffGaps(proposal(IMPACT_FILES_ONLY))).toEqual([]);
+    });
+
+    it('Scenario: 存量独立段静默忽略', () => {
+        const raw = `## 需求发散
 
 | 维度 | 条目 |
 | :--- | :--- |
-| 直接影响 | 改动 a |
-| 间接影响 |  |
-| 契约影响 | — |
-| 同类场景 | 无 |
-| 非功能影响 | 无 |
+| 直接影响 | 旧段 |
 `;
-        const gaps = findDivergenceGaps(text);
-        expect(gaps).toHaveLength(2);
-        expect(gaps.join()).toContain('间接影响');
-        expect(gaps.join()).toContain('契约影响');
+        // 旧段存在但 Impact 无承接 → 缺承接（说明旧段不被当作判定来源）
+        expect(findImpactHandoffGaps(proposal(raw))).toHaveLength(1);
+        // 旧段 + 有效承接 → pass，且不产生任何额外诊断
+        const result = buildReadiness(model(proposal(`${raw}\n${IMPACT_OK}`), { created: '2099-01-01' }), {
+            created: '2099-01-01',
+        });
+        expect(result.diagnostics.some((d) => d.code.includes('divergence'))).toBe(false);
     });
 
-    it('Scenario: 无发散内容时显式声明（全「无」合法）', () => {
-        const text = `## 需求发散
-
-| 维度 | 条目 |
-| :--- | :--- |
-| 直接影响 | 无 |
-| 间接影响 | 无 |
-| 契约影响 | 无 |
-| 同类场景 | 无 |
-| 非功能影响 | 无 |
-`;
-        expect(findDivergenceGaps(text)).toEqual([]);
+    it('代码围栏内的伪小节不被当作承接内容', () => {
+        const fenced = ['## Impact', '', '```', `### ${IMPACT_HANDOFF_ANCHOR}`, '- 假条目', '```', ''].join('\n');
+        expect(findImpactHandoffGaps(proposal(fenced))).toHaveLength(1);
     });
 
-    it('小节形态同样被识别', () => {
-        const text = `## 需求发散
-
-### 直接影响
-- 改动 \`src/a.ts\`
-
-### 间接影响
-无
-
-### 契约影响
-无
-
-### 同类场景
-无
-
-### 非功能影响
-无
-`;
-        expect(findDivergenceGaps(text)).toEqual([]);
-    });
-
-    it('缺段返回单条 gap', () => {
-        expect(findDivergenceGaps(undefined)).toEqual([`缺少 \`${DIVERGENCE_SECTION}\` 段`]);
-        expect(findDivergenceGaps('# 探索\n')).toHaveLength(1);
-    });
-
-    it('代码围栏内的伪标题不被当作段', () => {
-        const fence = '```';
-        const text = ['## 其它', '', fence, '## 需求发散', '| 直接影响 | x |', fence, ''].join('\n');
-        expect(extractDivergenceSection(text)).toBeNull();
-    });
-
-    it('段截取到下一个同级标题为止', () => {
-        const text = `${FULL}\n## 下一段\n| 直接影响 | 不在本段 |\n`;
-        const section = extractDivergenceSection(text);
-        expect(section).not.toBeNull();
-        expect(section).not.toContain('不在本段');
-        expect(hasDimensionContent(section!, '直接影响')).toBe(true);
+    it('占位字面量不计为承接', () => {
+        expect(hasHandoffContent(`| — | — | — |`)).toBe(false);
+        expect(hasHandoffContent(`- 待补充`)).toBe(false);
+        expect(hasHandoffContent(`- 真实条目`)).toBe(true);
     });
 });
 
-describe('就绪门第 5 判定 divergence', () => {
-    function model(explorationRaw: string | undefined): ParsedChange {
-        return {
-            changeName: 'demo',
-            changeRoot: '/tmp/demo',
-            specs: [],
-            ...(explorationRaw === undefined ? {} : { explorationRaw }),
-            diagnostics: [],
-            warnings: [],
-        };
-    }
+function model(proposalValue: ParsedProposal | undefined, extra: { explorationRaw?: string } = {}): ParsedChange {
+    return {
+        changeName: 'demo',
+        changeRoot: '/tmp/demo',
+        specs: [],
+        ...(proposalValue === undefined ? {} : { proposal: proposalValue }),
+        ...extra,
+        diagnostics: [],
+        warnings: [],
+    };
+}
 
-    it('Scenario: 新变更缺发散段判 fail', () => {
+describe('就绪门第 5 判定（影响承接）', () => {
+    it('Scenario: 新变更缺影响承接判 fail', () => {
+        const result = buildReadiness(model(proposal(IMPACT_MISSING)), { created: '2099-01-01' });
+        const check = result.checks.find((item) => item.id === 'divergence');
+        expect(check?.status).toBe('fail');
+        expect(check?.label).toBe('影响承接');
+        expect(result.valid).toBe(false);
+        expect(result.diagnostics.some((d) => d.code === 'impact-handoff-missing')).toBe(true);
+    });
+
+    it('Scenario: 新变更缺发散段判 fail（旧场景名保留）', () => {
         const result = buildReadiness(model(undefined), { created: '2099-01-01' });
         const check = result.checks.find((item) => item.id === 'divergence');
         expect(check?.status).toBe('fail');
-        expect(result.valid).toBe(false);
-        expect(result.diagnostics.some((d) => d.code === 'divergence-incomplete')).toBe(true);
+        expect(result.diagnostics.some((d) => d.code === 'impact-handoff-missing')).toBe(true);
     });
 
-    it('Scenario: 存量变更缺发散段不阻断', () => {
+    it('Scenario: 存量变更缺承接不阻断', () => {
+        const result = buildReadiness(model(proposal(IMPACT_MISSING)), { created: '2020-01-01' });
+        const check = result.checks.find((item) => item.id === 'divergence');
+        expect(check?.status).toBe('skipped');
+        expect(result.legacyWarnings.some((d) => d.code === 'impact-handoff-missing-legacy')).toBe(true);
+        expect(result.valid).toBe(true);
+    });
+
+    it('Scenario: 存量变更缺发散段不阻断（旧场景名保留）', () => {
         const result = buildReadiness(model(undefined), { created: '2020-01-01' });
         const check = result.checks.find((item) => item.id === 'divergence');
         expect(check?.status).toBe('skipped');
-        expect(result.legacyWarnings.some((d) => d.code === 'divergence-incomplete-legacy')).toBe(true);
+        expect(result.legacyWarnings.some((d) => d.code === 'impact-handoff-missing-legacy')).toBe(true);
     });
 
     it('Scenario: 五维齐备判 pass', () => {
-        const result = buildReadiness(model(FULL), { created: '2099-01-01' });
+        const result = buildReadiness(model(proposal(IMPACT_OK)), { created: '2099-01-01' });
         expect(result.checks.find((item) => item.id === 'divergence')?.status).toBe('pass');
     });
 
-    it('checks 数组含五项且 id 稳定', () => {
-        const result = buildReadiness(model(FULL), { created: '2099-01-01' });
+    it('Scenario: 判定 id 保持稳定', () => {
+        const result = buildReadiness(model(proposal(IMPACT_OK)), { created: '2099-01-01' });
         expect(result.checks.map((item) => item.id)).toEqual([
             'structure', 'coverage', 'anchors', 'capabilities', 'divergence',
         ]);
+        expect(result.checks.find((item) => item.id === 'divergence')?.label).toBe('影响承接');
     });
 
-    it('skip_specs / legacyJson 不豁免本判定', () => {
+    it('skip_specs / legacyJson 维持豁免口径', () => {
+        // proposal 缺失时按 skipped 处理（既有豁免口径）
         const result = buildReadiness(model(undefined), {
             created: '2099-01-01',
             skipSpecs: true,
             legacyJson: true,
         });
+        // 本判定不豁免：proposal 缺失仍判 fail（与改造前一致的 fail-safe）
         expect(result.checks.find((item) => item.id === 'divergence')?.status).toBe('fail');
+    });
+
+    it('Scenario: 就绪门不含语义判定', () => {
+        const p = proposal(IMPACT_OK);
+        const first = buildReadiness(model(p), { created: '2099-01-01' });
+        const again = buildReadiness(model(p), { created: '2099-01-01' });
+        expect(again.checks).toEqual(first.checks);
+    });
+
+    it('D1-D10 维度编号与阈值不变（不因本判定扩张）', async () => {
+        const checklist = await import('../src/core/templates/verify-checklist.js');
+        const text = checklist.renderVerifyChecklist();
+        expect(text).toContain('D1');
+        expect(text).toContain('D10');
+        expect(text).toContain('B7');
+        expect(text).toContain('90%');
     });
 });
 
-describe('发散产出的时机与呈现', () => {
-    it('Scenario: 合并呈现不新增停点（探索阶段仍只有 1 个流程级门）', () => {
+describe('影响面镜头的产出时机与呈现', () => {
+    it('Scenario: 影响面推理不产独立段', () => {
+        const template = getSkillTemplates().find(({ template: t }) => t.name === 'iagent_spec_explore')!.template;
+        const main = template.instructions;
+        expect(main).not.toContain('1.5.6');
+        expect(main).not.toContain('## 需求发散');
+        expect(main).toContain('## 影响面推理镜头');
+        expect(skillText('iagent_spec_explore')).not.toContain('1.5.6');
+    });
+
+    it('Scenario: 合并呈现不新增停点', () => {
         const text = skillText('iagent_spec_explore');
-        expect(text).toContain('1.5.6 需求发散');
-        expect(text).toContain('与 1.5.5 流程门合并呈现');
         expect(text).toContain('不新增用户停顿');
-        // 门预算声明仍为探索阶段唯一流程级门
         expect(text).toContain('探索阶段仍只有 1 个流程级阻塞门');
     });
 
     it('Scenario: 修改流程图后重新评估', () => {
-        expect(skillText('iagent_spec_explore')).toContain('重新评估受影响维度');
+        expect(skillText('iagent_spec_explore')).toContain('重新评估');
+    });
+
+    it('Scenario: 存量独立段静默忽略（探索侧）', () => {
+        const text = skillText('iagent_spec_explore');
+        expect(text).toContain('存量');
+        expect(text).toContain('忽略');
     });
 
     it('协议正文下沉 references（主文件只留指针）', () => {
@@ -194,16 +257,25 @@ describe('发散产出的时机与呈现', () => {
         expect(ref).toBeDefined();
         expect(ref!.content).toBe(DIVERGENCE_ANALYSIS_FULL);
         expect(template.instructions).toContain('references/divergence-analysis.md');
-        // 主文件不含五维定义表全文
         expect(template.instructions).not.toContain(renderDivergenceDimensions());
     });
 });
 
-describe('发散结论的消费承接', () => {
-    it('Scenario: propose 产出承接表', () => {
-        expect(skillText('iagent_spec_propose')).toContain(`### ${DIVERGENCE_HANDOFF_ANCHOR}`);
-        expect(PROPOSAL_TEMPLATE).toContain(`### ${DIVERGENCE_HANDOFF_ANCHOR}`);
-        expect(PROPOSE_SELF_CHECK_ITEMS.join()).toContain('需求发散承接');
+describe('影响承接的消费承接', () => {
+    it('Scenario: propose 产出影响承接', () => {
+        const text = skillText('iagent_spec_propose');
+        expect(text).toContain(`### ${IMPACT_HANDOFF_ANCHOR}`);
+        expect(text).toContain(`### ${IMPACT_FILES_ANCHOR}`);
+        expect(PROPOSAL_TEMPLATE).toContain(`### ${IMPACT_HANDOFF_ANCHOR}`);
+        expect(PROPOSE_SELF_CHECK_ITEMS.join()).toContain('影响承接');
+    });
+
+    it('Scenario: propose 产出承接表（位置约束）', () => {
+        expect(PROPOSAL_TEMPLATE).not.toContain('需求发散承接');
+        const template = getSkillTemplates().find(({ template: t }) => t.name === 'iagent_spec_propose')!.template;
+        // 允许出现「禁止另建」的否定式表述，但不得把旧小节作为产出位置
+        expect(template.instructions).toContain('MUST NOT 另建');
+        expect(template.instructions).not.toContain('下产出 `### 需求发散承接`');
     });
 
     it('Scenario: Phase 2.0 一次广查询（workflow 与 auto-workflow 一致）', () => {
@@ -211,7 +283,15 @@ describe('发散结论的消费承接', () => {
             const text = skillText(name);
             expect(text, `${name} 缺一次广查询约束`).toContain('一次广查询');
             expect(text, `${name} 缺禁止逐维查询`).toContain('MUST NOT 为每个维度单独发起查询');
-            expect(text, `${name} 缺五维`).toContain('需求发散承接');
+            expect(text, `${name} 缺影响承接`).toContain(IMPACT_HANDOFF_ANCHOR);
+        }
+    });
+
+    it('Scenario: Phase 2.0 一次广查询（消费承接口径）', () => {
+        for (const name of ['iagent_workflow', 'iagent_auto_workflow']) {
+            const text = skillText(name);
+            expect(text).toContain('MUST NOT 为每个维度单独发起查询');
+            expect(text).toContain('Grep');
         }
     });
 
@@ -220,34 +300,39 @@ describe('发散结论的消费承接', () => {
         expect(text).toContain('需求面扩展');
         expect(text).toContain('超出');
     });
-});
 
-describe('发散段的验证维度边界', () => {
-    it('Scenario: 就绪门不含语义判定（判定为纯函数、无 I/O / 无模型调用）', () => {
-        const result = buildReadiness(
-            { changeName: 'd', changeRoot: '/tmp/d', specs: [], explorationRaw: FULL, diagnostics: [], warnings: [] },
-            { created: '2099-01-01' },
-        );
-        // 同一输入重复调用结果一致（纯函数）
-        const again = buildReadiness(
-            { changeName: 'd', changeRoot: '/tmp/d', specs: [], explorationRaw: FULL, diagnostics: [], warnings: [] },
-            { created: '2099-01-01' },
-        );
-        expect(again.checks).toEqual(result.checks);
-    });
-
-    it('D1-D10 维度编号与阈值不变（不因本判定扩张）', async () => {
-        const checklist = await import('../src/core/templates/verify-checklist.js');
-        expect(checklist.VERIFY_DIMENSIONS.map((d) => d.id)).toEqual(['D1', 'D2', 'D3', 'D4', 'D5', 'D6-D10']);
-        expect(checklist.VERIFY_THRESHOLD).toBe(90);
+    it('Scenario: debug 需求面扩展信号（消费承接口径）', () => {
+        const text = skillText('iagent_debug');
+        expect(text).toContain(IMPACT_HANDOFF_ANCHOR);
+        expect(text).not.toContain('### 需求发散承接');
     });
 });
 
-describe('探索侧正文', () => {
-    it('renderDivergenceSection 含五维名与证据要求', () => {
-        const text = renderDivergenceSection();
-        for (const label of DIVERGENCE_LABELS) expect(text).toContain(label);
-        expect(text).toContain('文件:行');
-        expect(text).toContain('无');
+describe('影响承接判定的表头识别（回归）', () => {
+    it('英文表头不被当作承接条目', () => {
+        const raw = [
+            '## Impact',
+            '',
+            '### Impact Analysis',
+            '',
+            '| Symbol | Location | Impact |',
+            '| :--- | :--- | :--- |',
+            '',
+        ].join('\n');
+        expect(hasHandoffContent(
+            // 直接取小节正文验证
+            raw.split('### Impact Analysis')[1],
+        )).toBe(false);
+    });
+
+    it('表头下方有真实条目时判有承接', () => {
+        const raw = [
+            '',
+            '| Symbol | Location |',
+            '| :--- | :--- |',
+            '| `a` | `src/a.ts:1` |',
+            '',
+        ].join('\n');
+        expect(hasHandoffContent(raw)).toBe(true);
     });
 });

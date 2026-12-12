@@ -153,7 +153,7 @@ export interface ParsedChange {
     design?: ParsedDesign;
     specs: ParsedSpec[];
     tasks?: ParsedTasks;
-    /** `exploration.md` 原文（存在时）；供需求发散判定读取（变更 git-branch-isolation） */
+    /** `exploration.md` 原文（存在时）；供需要探索上下文的消费方读取（不再用于就绪门判定） */
     explorationRaw?: string;
     diagnostics: ArtifactDiagnostic[];
     warnings: ArtifactDiagnostic[];

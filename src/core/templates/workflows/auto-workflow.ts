@@ -57,15 +57,11 @@ Phase 1 SHALL 由主 agent 内联委派阶段 \`iagent_spec_explore\`（传 \`${
 
 ### 2.0 影响分析（自动执行，五维扩面）
 
-**一次广查询 + 分维归集（强制，禁止逐维重复调用）**：以一次 \`codegraph_explore\` 广查询（主题合并、\`maxFiles\` ≤ 12）获取符号、文件与调用链，再按五维归集 —— MUST NOT 为每个维度单独发起查询（重复查询是 CodeGraph busy 排队的主要来源）。\`codegraph_impact\` 为可选增强，缺失或 busy 耗尽时降级 Grep 估算并记 WARN，MUST NOT 阻塞提案。
+**一次广查询 + 分维归集（强制，禁止逐维重复调用）**：以一次 \`codegraph_explore\` 广查询（主题合并、\`maxFiles\` ≤ 12）获取符号、文件与调用链，再按五维（直接影响 / 间接影响 / 契约影响 / 同类场景 / 非功能影响，镜头定义单一源见 \`src/core/templates/divergence.ts\`）归集 —— MUST NOT 为每个维度单独发起查询（重复查询是 CodeGraph busy 排队的主要来源）。\`codegraph_impact\` 为可选增强，缺失或 busy 耗尽时降级 Grep 估算并记 WARN，MUST NOT 阻塞提案。
 
-五维（与探索产物 \`## 需求发散\` 同源）：**直接影响** / **间接影响** / **契约影响**（含向后兼容）/ **同类场景** / **非功能影响**。
+**结果写入位置**：\`proposal.md\` 的 \`### Impact Analysis\` 符号级表 + \`### 直接影响的文件\`（就绪门第 5 判定与 D2/D3 的证据源）；\`design.md\` 的 Architecture Impact 段。
 
-**结果写入位置**：
-- \`proposal.md\` Impact: Impact Analysis 段（符号级表）+ \`### 需求发散承接\` 表（五维承接 → 需求 / 任务）
-- \`design.md\` Context: Architecture Impact 段
-
-**来源优先**：探索回执的 \`explorationFile\` 已含经用户确认的 \`## 需求发散\` 段时，MUST 以其为五维基线做增补，MUST NOT 重新发散或改写既有条目。
+**来源优先**：探索产物已含经用户确认的影响面结论（分布在 \`## Decisions\` / \`## 边界场景\` / \`## Pending\`）时，MUST 以其为基线做增补，MUST NOT 重新发散或改写既有条目。
 
 ### 2.1 提案生成（委派 iagent_spec_propose，自动阶段）
 
@@ -240,6 +236,7 @@ P0/P1 未修复 → strict 阻断并报告并回 Phase 4；P2 问题记录不阻
 - **回执续跑** —— 每个委派阶段回执是中间状态，父级在同一用户回合内继续；回执不作为最终消息；停点前引用门白名单类别 id 或锚点 id。
 - **子代理数据共享** —— 只传 Stage Envelope（路径 + 结构化字段）；子代理先读 handoff 包；回执 ≤40 行 / ≤2KB；blocked 用 \`blockedGate\` / \`blockedReason\` + \`resume=true\`。
 - **MUST 先建探索文件再追问** —— Phase 1 检查点；迁移前校验，迁移失败保留源文件。
+- **影响面推理是镜头** —— 五维在 Phase 2.0 归集，结论写入 proposal \`### Impact Analysis\`；MUST NOT 新建独立发散段或旧承接表。
 - **Phase 2 不提供方式选择** —— 直接内联 propose；制品遵循 Markdown-first。
 - **MUST NOT 进入 plan 模式** —— 子代理完成分配任务后立即返回回执；MUST FIRST 读 handoff 包。
 `,

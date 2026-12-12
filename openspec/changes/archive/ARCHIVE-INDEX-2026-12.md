@@ -13,6 +13,7 @@
 | 2026-12-09 | simplify-spec-update | spec | spec-update 改为既有提案的增量修订通道（六步内联、零委派） [含测试/使用说明] |
 | 2026-12-10 | add-lesson-capture | templates | 新增教训沉淀闭环：`.iagent/lessons/` 教训库 + `iagent lessons add/list/verify` + 4 技能阶段收尾自评与按类型自动加载 [含测试/使用说明] |
 | 2026-12-10 | skill-distill-coverage | skills | 技能蒸馏改为项目类型驱动的 8 维度覆盖（project-type 判定 + 覆盖矩阵 + 覆盖清单复核），取代前后端两侧分销；吸收 feature-doc 采集深度与 test 类型判定单一源 [含测试/使用说明] |
+| 2026-12-10 | skill-divergence-integrate | skills | 撤销需求发散独立制品形态，改为影响面推理镜头；就绪门第5判定改影响承接；四份核心技能提示词去重 [含测试/使用说明] |
 
 ---
 
@@ -23,7 +24,7 @@
 | config | 1 | align-config-rules (2026-12-07) |
 | doctor | 1 | doctor-orphans-and-docs-alignment (2026-12-07) |
 | spec | 1 | simplify-spec-update (2026-12-09) |
-| skills | 1 | skill-distill-coverage (2026-12-10) |
+| skills | 2 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10) |
 | templates | 1 | add-lesson-capture (2026-12-10) |
 
 ---

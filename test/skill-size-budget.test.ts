@@ -84,6 +84,24 @@ describe('SKILL.md 渐进披露与尺寸预算', () => {
         expect(lines).toBeLessThanOrEqual(250);
     });
 
+    it('四份核心技能主文件相对 skill-divergence-integrate 基线均下降', () => {
+        // 基线 = 变更前的生成产物尺寸（行数 / 字符数）；只允许严格下降
+        const BASELINE: Record<string, { lines: number; chars: number }> = {
+            iagent_spec_explore: { lines: 179, chars: 18430 },
+            iagent_spec_propose: { lines: 367, chars: 34414 },
+            iagent_workflow: { lines: 356, chars: 33923 },
+            iagent_auto_workflow: { lines: 266, chars: 29262 },
+        };
+        for (const [name, base] of Object.entries(BASELINE)) {
+            const entry = skills.find((s) => s.template.name === name);
+            expect(entry, name).toBeDefined();
+            const content = generateSkillContent(entry!.template, 'snapshot').fileContent;
+            const lines = content.split('\n').length;
+            expect(lines, `${name} 行数须低于基线 ${base.lines}`).toBeLessThan(base.lines);
+            expect(content.length, `${name} 字符数须低于基线 ${base.chars}`).toBeLessThan(base.chars);
+        }
+    });
+
     it('spec_explore 分层 references 齐备且被正确引用', () => {
         const entry = skills.find((s) => s.template.name === 'iagent_spec_explore');
         const refs = new Map((entry?.template.references ?? []).map((r) => [r.path, r.content]));

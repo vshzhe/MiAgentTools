@@ -8,7 +8,7 @@
  *   1. parseHeadings（原简易翻转——混合 ``` / ~~~ 会错位）
  *   2. parseTasks（原先完全没有围栏处理）
  *   3. specs-apply 的段/requirement 扫描（原第二份实现）
- *   4. divergence-check 的段定位（原第三份实现）
+ *   4. divergence-check 的小节定位（原第三份实现；现判定 proposal「影响承接」）
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -18,7 +18,7 @@ import * as path from 'node:path';
 import { markFencedLines, parseHeadings, readMarkdownDocument } from '../src/core/spec/parser/markdown-parser.js';
 import { parseTasks } from '../src/core/spec/parser/task-parser.js';
 import { parseSpec } from '../src/core/spec/parser/spec-parser.js';
-import { extractDivergenceSection } from '../src/core/spec/validation/divergence-check.js';
+import { findImpactHandoffGaps } from '../src/core/spec/validation/divergence-check.js';
 import { parseDeltaPlan, buildUpdatedSpec } from '../src/core/spec/specs-apply.js';
 
 let root: string;
@@ -129,26 +129,32 @@ describe('spec-parser 围栏遮蔽（经 parseHeadings）', () => {
     });
 });
 
-describe('extractDivergenceSection 围栏遮蔽', () => {
-    it('围栏内的 ## 需求发散 不构成真实段', () => {
-        const raw = ['```', '## 需求发散', '- 直接：假', '```', '', '## 其它'].join('\n');
-        expect(extractDivergenceSection(raw)).toBeNull();
+describe('findImpactHandoffGaps 围栏遮蔽', () => {
+    function proposalOf(raw: string) {
+        return { filePath: '/tmp/p.md', rawContent: raw, capabilities: [], diagnostics: [] } as never;
+    }
+
+    it('围栏内的 ### Impact Analysis 不构成真实小节', () => {
+        const raw = ['## Impact', '', '```', '### Impact Analysis', '- 假条目', '```', ''].join('\n');
+        expect(findImpactHandoffGaps(proposalOf(raw))).toHaveLength(1);
     });
 
-    it('围栏内的 ## 不提前结束该段', () => {
+    it('围栏内的 ### 不提前结束该小节', () => {
         const raw = [
-            '## 需求发散',
-            '- 直接：真实',
-            '```',
-            '## 代码里的标题',
-            '```',
-            '- 间接：真实',
+            '## Impact',
             '',
-            '## 其它',
+            '### Impact Analysis',
+            '',
+            '| 符号 | 位置 |',
+            '| :--- | :--- |',
+            '| `a` | `src/a.ts:1` |',
+            '```',
+            '### 代码里的标题',
+            '```',
+            '',
+            '### 其它',
         ].join('\n');
-        const section = extractDivergenceSection(raw);
-        expect(section).toContain('间接：真实');
-        expect(section).not.toContain('其它');
+        expect(findImpactHandoffGaps(proposalOf(raw))).toEqual([]);
     });
 });
 

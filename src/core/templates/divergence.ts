@@ -1,23 +1,23 @@
 /**
- * 需求发散（divergence analysis）的单一源（变更 `git-branch-isolation`）。
+ * 影响面推理镜头（impact divergence lens）的单一源（变更 `skill-divergence-integrate`）。
  *
- * 五维定义、落盘形态与就绪门判定口径在这里维护一次，供：
- *   - `spec-explore`（1.5.6 产出）
- *   - `spec-propose`（映射到 proposal `## Impact` 的承接表）
- *   - `workflow` / `auto-workflow`（Phase 2.0 五维扩面）
- *   - `readiness.ts`（第 5 判定）
+ * 五维不再是独立制品：推理方法、落点约束与协议全文在这里维护一次，供：
+ *   - `spec-explore`（grill L4/L5 追问角度 + 镜头指针段）
+ *   - `spec-propose`（映射到 proposal `## Impact` 的影响承接）
+ *   - `workflow` / `auto-workflow`（Phase 2.0 五维归集）
+ *   - `readiness.ts`（第 5 判定「影响承接」）
  * 引用；MUST NOT 在各模板内各写一份副本。
  *
  * 契约见 `openspec/specs/divergence-analysis/spec.md`。
  */
 
-/** 探索产物中的段落名 */
-export const DIVERGENCE_SECTION = '## 需求发散';
+/** 影响承接在 proposal 中的锚点（`## Impact` 之下的三级小节） */
+export const IMPACT_HANDOFF_ANCHOR = 'Impact Analysis';
 
-/** proposal 中的承接表小节名 */
-export const DIVERGENCE_HANDOFF_ANCHOR = '需求发散承接';
+/** 直接影响文件小节名（`## Impact` 之下） */
+export const IMPACT_FILES_ANCHOR = '直接影响的文件';
 
-/** 五维定义（顺序即呈现顺序） */
+/** 五维定义（顺序即呈现顺序；语义为推理镜头，不是落盘维度） */
 export const DIVERGENCE_DIMENSIONS = [
     {
         key: 'direct',
@@ -46,63 +46,73 @@ export const DIVERGENCE_DIMENSIONS = [
     },
 ] as const;
 
-/** 五个维度标签（顺序固定） */
+/** 五个推理维度标签（顺序固定） */
 export const DIVERGENCE_LABELS: readonly string[] = DIVERGENCE_DIMENSIONS.map((d) => d.label);
 
-/**
- * 渲染五维清单（Markdown 表格）。
- *
- * 供探索正文与 references 共用；维度定义只在这里维护。
- */
+/** 结论落点的三个既有容器（不得新建第四处） */
+export const IMPACT_LENS_TARGETS = [
+    { container: '## Decisions', use: '决策型结论（选了哪条路、为什么）' },
+    { container: '## 边界场景', use: '非功能与边界结论（故障 / 超时 / 并发 / 权限）' },
+    { container: '### Impact Analysis', use: '符号级影响（文件 / 调用方 / 测试面）' },
+] as const;
+
+/** 渲染五维镜头清单（Markdown 表格，供 references 使用） */
 export function renderDivergenceDimensions(): string {
     const rows = DIVERGENCE_DIMENSIONS.map((d) => `| ${d.label} | ${d.question} |`);
     return ['| 维度 | 追问 |', '| :--- | :--- |', ...rows].join('\n');
 }
 
 /**
- * 渲染探索侧的需求发散段（主文件精简版 + references 指针）。
+ * 渲染探索侧的「影响面推理镜头」指针段（主文件精简版）。
+ *
+ * 主文件只呈现镜头定位、落点约束与硬约束；五维细则在 references 中。
  */
 export function renderDivergenceSection(): string {
-    return `**需求发散（1.5.6，强制；细则见 \`references/divergence-analysis.md\`）**
-
-在 1.5.5 功能流程图之后产出探索产物 \`${DIVERGENCE_SECTION}\` 段，覆盖五维：${DIVERGENCE_LABELS.join(' / ')}。每条 MUST 带 \`文件:行\` 或 \`[推断]\` / \`[新建]\`；维度确无内容时写固定字面量 \`无\`（MUST NOT 留空）。**与 1.5.5 流程最终确认门合并呈现，不新增用户停顿**（门预算不变：探索阶段仍只有 1 个流程级阻塞门）；用户修改流程图时 MUST 重新评估受影响维度。
-
-**为什么要做**：只覆盖「被点名的那一块」是最常见的漏项来源 —— 共享工具、契约、同类调用点、非功能影响靠临场记性，漏项到验证阶段才暴露。五维把「想到哪里」变成可核对产物，并由就绪门第 5 判定 \`divergence\` 做确定性校验（段存在 + 五维非空），避免退化为无人消费的散文。`;
+    return `**影响面推理镜头（嵌入既有步骤，非独立制品、非独立停点；细则见 \`references/divergence-analysis.md\`）**：在 grill L4（跨决策一致性）与 L5（边界场景）中按五维追问 —— ${DIVERGENCE_LABELS.join(' / ')}；结论**不新建独立段落**，分别写入 \`## Decisions\`（决策型）/ \`## 边界场景\`（非功能与边界）/ \`### Impact Analysis\`（proposal 符号级影响）与探索侧 \`## Pending > For Phase 2 Impact Analysis\`。每条 MUST 带 \`文件:行\` 或 \`[推断]\` / \`[新建]\`；确认无影响的维度**不必留痕占位**。与功能流程图**同一轮呈现**、不新增用户停顿，改图时 MUST 重新评估受影响维度并写回容器；存量旧发散段与旧承接小节静默忽略，MUST NOT 报错或要求迁移。`;
 }
 
-/** 需求发散协议全文（写入 `references/divergence-analysis.md`） */
-export const DIVERGENCE_ANALYSIS_FULL = `## 需求发散协议
+/** 影响面推理镜头协议全文（写入 `references/divergence-analysis.md`） */
+export const DIVERGENCE_ANALYSIS_FULL = `## 影响面推理镜头协议
 
 ### 五维定义
 
 ${renderDivergenceDimensions()}
 
+### 结论落点（三选一，不得新建容器）
+
+${IMPACT_LENS_TARGETS.map((t) => `- \`${t.container}\` —— ${t.use}`).join('\n')}
+
 ### 证据与留痕
 
 - 每条 MUST 带证据位置：\`文件:行\` 或 类.方法；**新建**项标 \`[新建]\` 并写明预期产物；**推断**项标 \`[推断]\`
-- 无法追溯证据且非新建/推断的条目 MUST NOT 进入段内
-- 维度确无内容时写固定字面量 \`无\` —— 留空视为缺失（就绪门判 fail）
+- 无法追溯证据且非新建/推断的条目 MUST NOT 进入容器
+- 某维度确认无影响时**不必留痕占位** —— 不要求写 \`无\`，也不要求该维度出现在产物中
 
-### 产出时机与呈现（探索阶段）
+### 嵌入位置（探索阶段）
 
-- 位置：1.5.5 功能流程图之后、1.6 探索完成检测之前
-- 呈现：与 1.5.5 的流程最终确认门**合并呈现**，用户一次确认覆盖两者
-- 用户修改流程图 → MUST 重新评估受影响维度的条目，MUST NOT 保持陈旧结论
-- **门预算不变**：探索阶段仍只有 1 个流程级阻塞门（flow-final-confirmation）
+| 步骤 | 五维如何参与 |
+| :--- | :--- |
+| grill L4（跨决策一致性） | 每次确认决策后，用「间接 / 契约 / 同类」三问检查该决策是否牵动共享工具、对外契约、同类调用点；发现即记入 \`## Decisions\` 或 \`## Pending\` |
+| grill L5（边界场景） | 用「非功能」一问构造边界场景（故障 / 超时 / 并发 / 权限 / 多平台），结论记入 \`## 边界场景\` |
+| 1.5.5 功能流程图 | 节点清单的「证据位置」列天然承载「直接影响」；流程图与推理结论同一轮呈现 |
+| 1.2.1 CodeGraph 扫描 | 基础扫描结果直接填充 \`## Pending > For Phase 2 Impact Analysis\`，作为直接影响与间接影响的证据源 |
+
+**门预算不变**：探索阶段仍只有 1 个流程级阻塞门（flow-final-confirmation）。
 
 ### 下游承接
 
 | 消费方 | 承接形态 |
 | :--- | :--- |
-| \`iagent_spec_propose\` | proposal \`## Impact\` 下产出 \`### ${DIVERGENCE_HANDOFF_ANCHOR}\` 表：能力 / 影响类别 → 影响条目 → 承接需求 / 任务 |
-| \`iagent_workflow\` / \`iagent_auto_workflow\` Phase 2.0 | 影响分析扩为五维归集；**一次广查询 + 分维归集**，MUST NOT 逐维调 CodeGraph；CodeGraph 不可用 / busy 耗尽 → Grep 估算 + WARN，不阻塞提案 |
-| \`iagent_debug\` 2.2.3.5 | 分级信号 (d)「需求面扩展」：受影响模块超出原需求声明面时倾向深度路径 |
-| \`iagent_spec_verify_proposal\` D2/D3 | 影响范围一致性检查以承接表为证据源之一 |
-| \`readiness.ts\` | 第 5 判定 \`divergence\`：段存在 + 五维非空（纯确定性，无 AI 语义判定） |
+| \`iagent_spec_propose\` | proposal \`## Impact\` 下的 \`### ${IMPACT_HANDOFF_ANCHOR}\` 符号级表与 \`### ${IMPACT_FILES_ANCHOR}\`；MUST NOT 另产独立承接表 |
+| \`iagent_workflow\` / \`iagent_auto_workflow\` Phase 2.0 | 五维归集：**一次广查询 + 分维归集**，MUST NOT 逐维调 CodeGraph；CodeGraph 不可用 / busy 耗尽 → Grep 估算 + WARN，不阻塞提案 |
+| \`iagent_debug\` 2.2.3.5 | 分级信号 (d)「需求面扩展」：受影响模块超出原需求声明面时倾向深度路径，证据源为 proposal \`### ${IMPACT_HANDOFF_ANCHOR}\` |
+| \`iagent_spec_verify_proposal\` D2/D3 | 影响范围一致性检查以 \`### ${IMPACT_HANDOFF_ANCHOR}\` 为证据源 |
+| \`readiness.ts\` | 第 5 判定 \`divergence\`（label「影响承接」）：proposal \`## Impact\` 下存在非占位承接内容（纯确定性，无 AI 语义判定） |
 
 ### 就绪门判定口径
 
-- 新变更（\`created >= 2026-11-22\`）缺段 / 空维度 → \`fail\`（\`valid=false\`）
-- 存量变更 → \`skipped\` + WARN（不阻断）
-- \`skip_specs\` / 历史 JSON-only → **不豁免**本判定（发散段与 specs 无关）
+- 新变更（\`created >= 2026-11-22\`）缺承接 → \`fail\`（\`impact-handoff-missing\`，\`valid=false\`）
+- 存量变更 → \`skipped\` + WARN（\`impact-handoff-missing-legacy\`，不阻断）
+- \`skip_specs\` / 历史 JSON-only → 按既有豁免口径（proposal 或 specs 缺失时 \`skipped\`）
+- **不再读取 \`exploration.md\`**，也不校验 \`## 需求发散\` 段（存量旧段静默忽略）
 `;

@@ -111,7 +111,7 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 | `conflicting-validate-modes` | error | validate | 二选一：`--ready` 或 `--partial` |
 | `missing-section` 等结构码 | error/warning | validate payload `diagnostics[]` | 按 `filePath:line` 补章节 |
 | `requirement-without-task` / `untested-scenario` / `missing-implementation-evidence` / `rules-not-read` | finding | conformance `findings[]` | 补任务 / 补测试 / 读规则 |
-| `divergence-incomplete` | error（新变更） | validate --ready 第 5 判定 | 补 `## 需求发散` 五维段 |
+| `impact-handoff-missing` | error（新变更） | validate --ready 第 5 判定（影响承接） | 在 proposal `## Impact` 下补 `### Impact Analysis` 或 `### 直接影响的文件` 条目 |
 | `capability-without-spec` / `spec-without-capability` | error | validate --ready 第 4 判定 | proposal 与 `specs/<capability>/` 双向对齐 |
 | `invalid-lesson-topic` | error | lessons add / list / verify | 改用 kebab-case（如 `template-generation`） |
 | `invalid-lesson-type` | error | lessons add / list | 改用合法技能类型或 `*` |
@@ -156,5 +156,5 @@ interface DiagnosticEnvelope { status: SpecDiagnostic[]; }
 
 - **`.openspec.yaml`**：`schema` / `created` / `goal`（`skip_specs` 语义见 `spec status`）。
 - **制品状态**：`done`（文件存在）/ `ready`（依赖满足）/ `blocked`（缺依赖，见 `missingDeps`）/ `invalid` / `optional`（可选依赖缺失）/ `skipped`（skip_specs）/ `conflict`（skip_specs 与实际文件并存）。
-- **就绪门五判定**（固定顺序，`src/core/spec/validation/readiness.ts`）：`structure → coverage → anchors → capabilities → divergence`；`skipped` 不计失败不进分母；存量变更（`created` 早于 `READINESS_EFFECTIVE_DATE`）缺项降级 WARN。
+- **就绪门五判定**（固定顺序，`src/core/spec/validation/readiness.ts`）：`structure → coverage → anchors → capabilities → divergence`；第 5 判定 `id` 为 `divergence`（历史字面量）、语义为**影响承接**（proposal `## Impact` 下存在非占位承接内容），不读 `exploration.md`；`skipped` 不计失败不进分母；存量变更（`created` 早于 `READINESS_EFFECTIVE_DATE`）缺项降级 WARN。详见 [impact-handoff.md](impact-handoff.md)。
 - **指纹**：`sourceFingerprint` 覆盖 proposal + design(可选) + `specs/**` + tasks（不含 exploration / attachments / `.openspec.yaml`），算法见 `src/core/spec/fingerprint.ts`。

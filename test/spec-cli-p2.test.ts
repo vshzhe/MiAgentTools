@@ -111,3 +111,109 @@ describe('instructions.partialArtifact（中断续写）', () => {
         expect(instructions.partialArtifact?.existing).toHaveLength(1);
     });
 });
+
+describe('validate --ready 第 5 判定（影响承接）CLI 端到端', () => {
+    function writeChange(name: string, impactBody: string): string {
+        const dir = path.join(root, 'openspec', 'changes', name);
+        fs.mkdirSync(path.join(dir, 'specs', 'alpha'), { recursive: true });
+        fs.writeFileSync(
+            path.join(dir, '.openspec.yaml'),
+            ['schema: spec-driven', 'created: 2099-01-01', ''].join('\n'),
+        );
+        fs.writeFileSync(
+            path.join(dir, 'proposal.md'),
+            [
+                '## Why',
+                '',
+                '需要变更。',
+                '',
+                '## Capabilities',
+                '',
+                '### New Capabilities',
+                '',
+                '- `alpha`: 能力',
+                '',
+                '## Impact',
+                '',
+                '### Impact Analysis',
+                '',
+                '| 符号 | 位置 |',
+                '| :--- | :--- |',
+                impactBody,
+                '',
+            ].join('\n'),
+        );
+        fs.writeFileSync(
+            path.join(dir, 'design.md'),
+            ['## Context', '', '### 架构影响', '', '| 模块 | 职责 |', '| :--- | :--- |', '| `m` | x |', ''].join('\n'),
+        );
+        fs.writeFileSync(
+            path.join(dir, 'specs', 'alpha', 'spec.md'),
+            ['## ADDED Requirements', '', '### Requirement: R', '系统 SHALL x。', '', '#### Scenario: S', '- **WHEN** a', '- **THEN** b', ''].join('\n'),
+        );
+        fs.writeFileSync(
+            path.join(dir, 'tasks.md'),
+            [
+                '# Tasks',
+                '',
+                '- [ ] 1.1 [代码] 实现',
+                '  - Spec Ref：alpha / R',
+                '  - Scenario Ref：S',
+                '',
+                '- [ ] 1.2 [测试][单元][P0] 测试',
+                '  - Spec Ref：alpha / R',
+                '  - Scenario Ref：S',
+                '',
+                '### Caller Updates',
+                '',
+                '| 模块 | 承接任务 |',
+                '| :--- | :--- |',
+                '| `m` | 1.1 |',
+                '',
+            ].join('\n'),
+        );
+        return dir;
+    }
+
+    it('Scenario: 缺少影响承接判 fail（诊断码 impact-handoff-missing）', async () => {
+        writeChange('missing', '');
+        await buildProgram().parseAsync(['node', 'iagent', 'spec', 'validate', '--change', 'missing', '--ready', '--json']);
+        const payload = JSON.parse(lastLog()) as {
+            valid: boolean;
+            checks: Array<{ id: string; label: string; status: string }>;
+            diagnostics: Array<{ code: string }>;
+        };
+        expect(payload.valid).toBe(false);
+        const check = payload.checks.find((item) => item.id === 'divergence');
+        expect(check?.label).toBe('影响承接');
+        expect(check?.status).toBe('fail');
+        expect(payload.diagnostics.some((d) => d.code === 'impact-handoff-missing')).toBe(true);
+    });
+
+    it('Scenario: checks 数组含五项且第 5 项 id 为 divergence', async () => {
+        writeChange('ok', '| `a` | `src/a.ts:1` |');
+        await buildProgram().parseAsync(['node', 'iagent', 'spec', 'validate', '--change', 'ok', '--ready', '--json']);
+        const payload = JSON.parse(lastLog()) as { valid: boolean; checks: Array<{ id: string; label: string }> };
+        expect(payload.valid).toBe(true);
+        expect(payload.checks.map((item) => item.id)).toEqual([
+            'structure', 'coverage', 'anchors', 'capabilities', 'divergence',
+        ]);
+        expect(payload.checks[4].label).toBe('影响承接');
+    });
+
+    it('Scenario: CLI --ready 文本输出含「影响承接」', async () => {
+        writeChange('text', '| `a` | `src/a.ts:1` |');
+        await buildProgram().parseAsync(['node', 'iagent', 'spec', 'validate', '--change', 'text', '--ready']);
+        expect(lastLog()).toContain('影响承接');
+    });
+
+    it('Scenario: 与 partial 模式互斥', async () => {
+        writeChange('conflict', '| `a` | `src/a.ts:1` |');
+        await buildProgram().parseAsync([
+            'node', 'iagent', 'spec', 'validate', '--change', 'conflict', '--ready', '--partial', '--json',
+        ]);
+        const payload = JSON.parse(lastLog()) as { diagnostics: Array<{ code: string }> };
+        expect(payload.diagnostics.some((d) => d.code === 'conflicting-validate-modes')).toBe(true);
+        expect(process.exitCode).toBe(1);
+    });
+});
