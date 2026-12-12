@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-12
+goal: "修正就绪门第5判定的规格描述：skip_specs/legacyJson 不影响该判定，proposal 缺失按 fail-safe 判 fail"
