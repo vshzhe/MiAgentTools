@@ -445,23 +445,43 @@ export interface CoverageRebuildResult {
 export function rebuildCoverage(projectRoot: string): CoverageRebuildResult {
     const { entries } = collectAllEntries(projectRoot);
     const warned: string[] = [];
-    let projectType: ProjectType | null = null;
-    let confidence: ProjectTypeConfidence | null = null;
+    const previous = readCoverage(projectRoot);
+    let fromBaseline: { projectType: ProjectType; confidence: ProjectTypeConfidence } | null = null;
     try {
         const baselinePath = path.join(projectRoot, SCAN_BASELINE_PATH);
         if (fs.existsSync(baselinePath) && fs.statSync(baselinePath).isFile()) {
             const report = parseScanBaseline(fs.readFileSync(baselinePath, 'utf8'));
             if (report.projectType !== null) {
-                projectType = report.projectType.primary;
-                confidence = report.projectType.confidence;
+                fromBaseline = {
+                    projectType: report.projectType.primary,
+                    confidence: report.projectType.confidence,
+                };
             } else {
-                warned.push('扫描基线未含项目类型判定：按 unknown 回退通用维度集');
+                warned.push('扫描基线未含项目类型判定（旧基线或 v2）：回退既有清单结论');
             }
         } else {
-            warned.push('扫描基线不存在：按 unknown 回退通用维度集（请先运行 iagent init）');
+            warned.push('扫描基线不存在：回退既有清单结论（请先运行 iagent init 以获得确定性类型判定）');
         }
     } catch (error) {
         warned.push(`扫描基线解析失败：${error instanceof Error ? error.message : String(error)}`);
+    }
+    // 项目类型来源优先级：基线判定 > 既有清单 > unknown。
+    // MUST NOT 用基线的 unknown / 缺失去覆盖清单里已有的确定性类型判定
+    // （旧 v2 基线无 projectType，直接写 unknown 会把 web-fullstack 降级，复核结论随之失真）。
+    let projectType: ProjectType | null = null;
+    let confidence: ProjectTypeConfidence | null = null;
+    if (fromBaseline !== null && fromBaseline.projectType !== 'unknown') {
+        projectType = fromBaseline.projectType;
+        confidence = fromBaseline.confidence;
+    } else if (previous !== null && previous.projectType !== 'unknown') {
+        projectType = previous.projectType;
+        confidence = previous.confidence;
+        if (fromBaseline !== null) {
+            warned.push('基线判定为 unknown，沿用既有清单的项目类型（MUST NOT 用 unknown 覆盖已知类型）');
+        }
+    } else if (fromBaseline !== null) {
+        projectType = fromBaseline.projectType;
+        confidence = fromBaseline.confidence;
     }
     const skillLikes = entries.map((entry) => ({
         name: entry.name,
@@ -469,7 +489,7 @@ export function rebuildCoverage(projectRoot: string): CoverageRebuildResult {
         exists: entry.exists,
         dimension: entry.dimension,
     }));
-    const coverage = reconcileCoverage(projectType, confidence, skillLikes, readCoverage(projectRoot));
+    const coverage = reconcileCoverage(projectType, confidence, skillLikes, previous);
     const warn = writeCoverage(projectRoot, coverage);
     if (warn !== null) {
         warned.push(warn);

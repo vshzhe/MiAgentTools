@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:75364e321c46b7cb0d404487c062c5fd9c2194c051a61ccf61d6214b7044ddf4"
+  generatedFingerprint: "sha256:14bade4c577b082ff9aa1676989de37770487b9024dfc5989636aeb7d73e4860"
 ---
 
 初始化项目 —— 读扫描基线 → 五类语义扫描 → 逐份确认 → 落盘 → 回写 context → 蒸馏规则。
@@ -219,7 +219,7 @@ metadata:
    - 其余 6 个维度（`owner=project-init`：`domain` / `architecture` / `data-contracts` / `integration` / `testing` / `build-release`）→ 本步骤**内联**执行
    - `status=not-applicable` 的维度 MUST NOT 被派发，只记报告（含矩阵给出的依据）
 5. **逐维度处理**（每个维度独立走完）：证据采集 → 生成候选 → C1-C6 自检 → 已存在处理（逐份确认 + 人工域逐字保留）→ 写入
-6. **单点串行注册**：全部维度完成后由本步骤统一写 `.iagent/config.yaml` 的 `skills:` 段 —— `frontend` 维度 → frontend 组、`service` 维度 → backend 组、其余维度 → **project 组**；逐行段替换、保留注释与未知段（MUST NOT 重新序列化 YAML）；注册失败记 WARN，不回滚已生成文件
+6. **单点串行注册**：全部维度完成后由本步骤统一写 `.iagent/config.yaml` 的 `skills:` 段 —— `frontend` 维度 → frontend 组、`service` 维度 → backend 组、其余维度 → **project 组**；条目 MUST 写**裸名**（文件名主干，如 `frontend-design`，对应 `.iagent/skills/<name>.md`），MUST NOT 写路径形态（`.iagent/skills/<name>.md` 会被当成裸名拼成重复路径而读不到文件）；逐行段替换、保留注释与未知段（MUST NOT 重新序列化 YAML）；注册失败记 WARN，不回滚已生成文件
 7. **落盘覆盖清单**：写 `.iagent/skill-coverage.json`（结构见 `src/core/skill-coverage.ts` 的 `writeCoverage`）；写失败记 WARN 并继续
 8. **汇总报告**（见下）
 

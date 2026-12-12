@@ -10,11 +10,12 @@ import * as path from 'path';
 import {
     collectProjectSkills,
     parseSkillFrontmatter,
+    rebuildCoverage,
     renderSkillsText,
     resolveProjectSkillPath,
     validateProjectSkill,
 } from '../src/core/project-skills.js';
-import { focusPointsOfDimension } from '../src/core/skill-coverage.js';
+import { focusPointsOfDimension, reviewCoverage } from '../src/core/skill-coverage.js';
 
 function makeTempProject(): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-skills-'));
@@ -309,6 +310,67 @@ describe('S2 校验补强：关注点逐条回答与 300 行上限', () => {
         expect(validation.uncoveredFocusPoints).toEqual([]);
         expect(validation.lines).toBeGreaterThan(300);
         expect(validation.status).toBe('ok');
+    });
+});
+
+describe('覆盖清单对账（rebuildCoverage）', () => {
+    let root: string;
+
+    beforeEach(() => {
+        root = makeTempProject();
+        fs.mkdirSync(path.join(root, '.iagent', 'skills'), { recursive: true });
+        fs.writeFileSync(
+            path.join(root, '.iagent', 'config.yaml'),
+            ['skills:', '  frontend:', '    - .iagent/skills/frontend-design.md', ''].join(String.fromCharCode(10)),
+            'utf8',
+        );
+        fs.writeFileSync(path.join(root, '.iagent', 'skills', 'frontend-design.md'), skillBody(), 'utf8');
+    });
+
+    afterEach(() => {
+        fs.rmSync(root, { recursive: true, force: true });
+    });
+
+    const writeLedger = (projectType: string): void => {
+        fs.writeFileSync(
+            path.join(root, '.iagent', 'skill-coverage.json'),
+            JSON.stringify({ version: 1, projectType, confidence: 'high', generatedAt: 'x', dimensions: [] }),
+            'utf8',
+        );
+    };
+
+    it('回归：旧 v2 基线（无 projectType）MUST NOT 把已知类型降级为 unknown', () => {
+        // v2 基线缺 projectType → 解析为 null；既有清单已有 web-fullstack
+        fs.writeFileSync(path.join(root, '.iagent', 'scan-baseline.json'), JSON.stringify({ version: 2 }), 'utf8');
+        writeLedger('web-fullstack');
+        const result = rebuildCoverage(root);
+        expect(result.coverage.projectType).toBe('web-fullstack');
+        expect(result.warn).toContain('回退既有清单结论');
+        expect(result.coverage.dimensions.some((dim) => dim.status === 'generated')).toBe(false);
+    });
+
+    it('基线存在确定性类型时以基线为准', () => {
+        fs.writeFileSync(
+            path.join(root, '.iagent', 'scan-baseline.json'),
+            JSON.stringify({
+                version: 3,
+                projectType: { primary: 'backend-service', confidence: 'high', evidence: [] },
+                signals: {},
+            }),
+            'utf8',
+        );
+        writeLedger('web-fullstack');
+        expect(rebuildCoverage(root).coverage.projectType).toBe('backend-service');
+    });
+
+    it('路径形态条目的产物仍被识别为 legacy（文件存在即可核对）', () => {
+        const result = rebuildCoverage(root);
+        // frontend-design 无 dimension 字段 → 归 legacy，不写入清单
+        expect(result.coverage.dimensions).toEqual([]);
+        const review = reviewCoverage(result.coverage, [
+            { name: 'frontend-design', path: '.iagent/skills/frontend-design.md', exists: true, dimension: null },
+        ]);
+        expect(review.legacy).toContain('frontend-design');
     });
 });
 

@@ -24,6 +24,16 @@
 - **编排层丢弃覆盖缺口**：`iagent_workflow` / `iagent_auto_workflow` 的 Phase 1 回执改为 MUST 透传
   `coverage.missing` / `coverage.legacy` 计数（非阻断但须在后续阶段可见）
 
+- **`skills:` 路径形态条目被当成裸名**（`src/core/project-config.ts`）：历史 AI 蒸馏把条目写成
+  `.iagent/skills/frontend-design.md`，解析侧却按裸名拼成 `.iagent/skills/.iagent/skills/...md.md`，
+  导致文件明明存在却报「不存在」、覆盖复核全程失明。新增 `normalizeSkillEntry`（唯一归一化落点）：
+  读取、写回与 `registerSkillInConfig` 统一收敛为裸名，存量路径形态在读取时即被兼容
+- **`--sync-coverage` 会把已知项目类型降级为 unknown**（`src/core/project-skills.ts`）：旧 v2 基线无
+  `projectType`，直接写 `unknown` 会覆盖清单里已有的 `web-fullstack` 等确定性判定，复核结论随之失真。
+  现类型来源优先级为「基线确定性判定 > 既有清单 > unknown」，MUST NOT 用 unknown 覆盖已知类型
+- **模板未约束 `skills:` 条目形态**：`project-init` 第 11 步注册段补明「MUST 写裸名，MUST NOT 写路径形态」
+  （根因防护，避免新蒸馏再产出路径形态）
+
 ### Added
 
 - **`iagent skills --sync-coverage`**：由扫描基线 + 技能枚举 + 既有清单**对账**并落盘

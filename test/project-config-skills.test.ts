@@ -7,6 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
+    normalizeSkillEntry,
     parseProjectConfig,
     readSkillsSection,
     registerSkillInConfig,
@@ -47,6 +48,47 @@ describe('skills 配置段', () => {
             { role: 'backend', entries: ['backend-design'] },
         ]);
         expect(parseProjectConfig(raw).skills).toHaveLength(2);
+    });
+
+    it('回归：路径形态条目归一化为裸名（否则文件存在却报不存在）', () => {
+        // 历史 AI 蒸馏曾写入 `.iagent/skills/<name>.md`；若原样当裸名会拼成重复路径
+        const raw = [
+            'skills:',
+            '  frontend:',
+            '    - .iagent/skills/frontend-design.md',
+            '  backend:',
+            '    - .iagent/skills/backend-design.md',
+            '    - .iagent\\skills\\backend-implement.md',
+            '  project:',
+            '    - testing.markdown',
+            '    - testing',
+        ].join('\n');
+        expect(readSkillsSection(raw)).toEqual([
+            { role: 'frontend', entries: ['frontend-design'] },
+            { role: 'backend', entries: ['backend-design', 'backend-implement'] },
+            { role: 'project', entries: ['testing', 'testing'] },
+        ]);
+    });
+
+    it('normalizeSkillEntry：裸名原样保留，空值不猜测', () => {
+        expect(normalizeSkillEntry('frontend-design')).toBe('frontend-design');
+        expect(normalizeSkillEntry('.iagent/skills/a.md')).toBe('a');
+        expect(normalizeSkillEntry('  b.markdown  ')).toBe('b');
+        expect(normalizeSkillEntry('')).toBe('');
+    });
+
+    it('回归：写回统一为裸名（存量路径形态被收敛）', () => {
+        fs.writeFileSync(
+            path.join(projectRoot, '.iagent', 'config.yaml'),
+            ['skills:', '  frontend:', '    - .iagent/skills/frontend-design.md', ''].join('\n'),
+            'utf8',
+        );
+        writeSkillsToConfig(projectRoot, [
+            { role: 'frontend', entries: ['.iagent/skills/frontend-design.md'] },
+        ]);
+        const after = fs.readFileSync(path.join(projectRoot, '.iagent', 'config.yaml'), 'utf8');
+        expect(after).toContain('- frontend-design');
+        expect(after).not.toContain('.iagent/skills/frontend-design.md');
     });
 
     it('无 skills 段为空集', () => {

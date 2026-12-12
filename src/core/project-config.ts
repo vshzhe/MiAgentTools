@@ -736,6 +736,28 @@ export function parseProjectConfig(raw: string): ProjectConfig {
 }
 
 /**
+ * 归一化 `skills:` 条目为**裸名**（技能文件名主干）。
+ *
+ * 规范形态是裸名（`frontend-design`，对应 `.iagent/skills/<name>.md`），
+ * 但历史 AI 蒸馏曾写入路径形态（`.iagent/skills/frontend-design.md`）。
+ * 若原样当裸名用，`resolveProjectSkillPath` 会拼成
+ * `.iagent/skills/.iagent/skills/frontend-design.md.md` → 文件明明存在却报「不存在」。
+ *
+ * 本函数是唯一的条目归一化落点（MUST NOT 在解析与写回各自实现一套）：
+ *   - 取路径末段并去掉 `.md` / `.markdown` 扩展名；
+ *   - 结果为空时回退原文（不猜测）。
+ *
+ * 写回侧仍统一写裸名（见 `writeSkillsToConfig`），存量路径形态在读取时被兼容。
+ */
+export function normalizeSkillEntry(entry: string): string {
+    const trimmed = entry.trim();
+    if (trimmed === '') return trimmed;
+    const base = trimmed.split(/[\\/]/).pop() ?? trimmed;
+    const withoutExt = base.replace(/\.(?:md|markdown)$/i, '');
+    return withoutExt.length > 0 ? withoutExt : trimmed;
+}
+
+/**
  * 读取 `skills:` 段（两级缩进列表）。
  *
  * ```yaml
@@ -746,7 +768,8 @@ export function parseProjectConfig(raw: string): ProjectConfig {
  *     - backend-design
  * ```
  *
- * 只接受 `frontend` / `backend` 两个角色；未知角色与非法条目忽略（不猜测）。
+ * 只接受 `frontend` / `backend` / `project` 三个角色；未知角色与非法条目忽略（不猜测）。
+ * 条目经 `normalizeSkillEntry` 归一化为裸名（兼容历史路径形态）。
  */
 export function readSkillsSection(raw: string): ProjectSkillGroup[] {
     const lines = raw.split(/\r?\n/);
@@ -784,7 +807,10 @@ export function readSkillsSection(raw: string): ProjectSkillGroup[] {
         }
         const itemMatch = /^\s{4,}-\s*(\S+)\s*$/.exec(line);
         if (itemMatch && current) {
-            current.entries.push(itemMatch[1]);
+            const name = normalizeSkillEntry(itemMatch[1]);
+            if (name.length > 0) {
+                current.entries.push(name);
+            }
         }
     }
     return groups;
@@ -1318,6 +1344,9 @@ function findIndentedSectionEnd(lines: string[], start: number): number {
 /**
  * 回写 config.yaml 的 `skills:` 段（保留其余行逐字不变）。
  *
+ * 写回统一为**裸名**形态（经 `normalizeSkillEntry` 归一化；存量路径形态在下次写回时被收敛），
+ * 避免解析侧与写回侧出现两套条目形态。
+ *
  * @param projectRoot - 项目根目录
  * @param groups - 角色分组与条目
  */
@@ -1331,7 +1360,10 @@ export function writeSkillsToConfig(projectRoot: string, groups: readonly Projec
             for (const group of groups) {
                 out.push(`  ${group.role}:`);
                 for (const entry of group.entries) {
-                    out.push(`    - ${entry}`);
+                    const name = normalizeSkillEntry(entry);
+                    if (name.length > 0) {
+                        out.push(`    - ${name}`);
+                    }
                 }
             }
         }
@@ -1350,14 +1382,15 @@ export function registerSkillInConfig(
 ): boolean {
     const raw = readConfigRaw(projectRoot) ?? defaultConfigFileContent();
     const groups = readSkillsSection(raw);
+    const bare = normalizeSkillEntry(name);
     const existing = groups.find((group) => group.role === role);
     if (existing) {
-        if (existing.entries.includes(name)) {
+        if (existing.entries.includes(bare)) {
             return false;
         }
-        existing.entries.push(name);
+        existing.entries.push(bare);
     } else {
-        groups.push({ role, entries: [name] });
+        groups.push({ role, entries: [bare] });
     }
     writeSkillsToConfig(projectRoot, groups);
     return true;
