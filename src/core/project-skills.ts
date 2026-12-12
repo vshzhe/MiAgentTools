@@ -22,6 +22,7 @@ import {
     type SkillCoverage,
 } from './skill-coverage.js';
 import { SCAN_BASELINE_PATH, parseScanBaseline } from './project-scan.js';
+import { BUILTIN_IGNORED_DIR_NAMES } from './scan-ignore.js';
 import type { ProjectType, ProjectTypeConfidence } from './project-type.js';
 import {
     SKILLS_DIR_NAME,
@@ -77,6 +78,164 @@ export const SKILL_PLACEHOLDER_PATTERN = /\[待补充\]|\bTODO\b|\bTBD\b|<[^>\n]
 /** 规则行证据锚点模式（`文件:行`、`类.方法` 不强制，docs 章节亦可） */
 const EVIDENCE_PATTERN = /证据[:：]|`[^`\n]+:\d+`|[\w./-]+\.\w+:\d+|docs\/project\//;
 
+/**
+ * 锚点抽取模式：反引号包裹的 `路径:行号`。
+ *
+ * 行号支持 `:12` / `:12-34` / `:12,34` 三种形态（与蒸馏模板的引用习惯一致）。
+ * 路径至少含一个 `.` 扩展名，避免把 `Protocol:` 一类文字误当路径。
+ */
+const ANCHOR_PATTERN = /`([^`\s]+?\.[A-Za-z0-9]+):(\d+(?:[-,]\d+)*)`/g;
+
+/**
+ * 锚点解析时跳过的目录名（与预扫描同源，另加测试与缓存目录）。
+ *
+ * 复用 `BUILTIN_IGNORED_DIR_NAMES` 会导致「被忽略即无法锚定」，
+ * 但 `.claude/skills/...` 这类产物确实不该被技能正文引用，故仍按同一清单剔除。
+ */
+const ANCHOR_SKIP_DIRS: ReadonlySet<string> = BUILTIN_IGNORED_DIR_NAMES;
+
+/**
+ * 建立项目文件索引（仅用于锚点存在性判定）。
+ *
+ * 懒构建：只在存在待校验锚点时才遍历，且单次枚举内复用。
+ * 遍历失败（权限等）按 fail-open 处理：索引不完整只会**少报**问题，不会误报。
+ */
+function buildAnchorIndex(projectRoot: string): { rel: string[]; byBase: Map<string, string[]> } {
+    const rel: string[] = [];
+    const walk = (dir: string): void => {
+        let entries: fs.Dirent[];
+        try {
+            entries = fs.readdirSync(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            if (entry.isDirectory()) {
+                if (ANCHOR_SKIP_DIRS.has(entry.name)) {
+                    continue;
+                }
+                walk(path.join(dir, entry.name));
+            } else {
+                rel.push(toPosix(path.relative(projectRoot, path.join(dir, entry.name))));
+            }
+        }
+    };
+    walk(projectRoot);
+    const byBase = new Map<string, string[]>();
+    for (const item of rel) {
+        const base = item.slice(item.lastIndexOf('/') + 1);
+        const bucket = byBase.get(base);
+        if (bucket === undefined) {
+            byBase.set(base, [item]);
+        } else {
+            bucket.push(item);
+        }
+    }
+    return { rel, byBase };
+}
+
+/**
+ * 把一个锚点路径解析为**全部**可能命中的项目相对路径。
+ *
+ * 三级判定（从严到宽），任一级有命中即返回该级结果：
+ *   1. 项目相对路径精确匹配；
+ *   2. 以 `/` 结尾的路径后缀匹配（正文常用 `services/usage.py` 这类省略前缀的写法）；
+ *   3. 无 `/` 的裸文件名匹配（可能多命中，如多个 `README.md`）。
+ *
+ * 返回**全部**候选而非首个，是因为后续行号校验对多义锚点必须「任一候选满足即通过」：
+ * 取首个会把 `README.md:300`（指根 README，521 行）误判为越界（首个候选可能是
+ * `apps/codegraph/README.md`，仅 40 行）。
+ */
+function resolveAnchorPaths(
+    anchor: string,
+    index: { rel: string[]; byBase: Map<string, string[]> },
+): string[] {
+    if (anchor.includes('/')) {
+        if (index.rel.includes(anchor)) {
+            return [anchor];
+        }
+        const suffix = `/${anchor}`;
+        const hits = index.rel.filter((item) => item.endsWith(suffix));
+        if (hits.length > 0) {
+            return hits;
+        }
+        return [];
+    }
+    return index.byBase.get(anchor) ?? [];
+}
+
+/** 锚点校验结果（`unresolvable` 为文件缺失，`outOfRange` 为行号越界） */
+export interface AnchorAudit {
+    unresolvable: string[];
+    outOfRange: string[];
+}
+
+/**
+ * 抽取并校验正文中的全部证据锚点。
+ *
+ * 行号越界判定只看「锚点最大行号 > 文件总行数」，不判断语义指向，
+ * 因此正常行号漂移不会被误报。
+ */
+export function auditAnchors(content: string, projectRoot: string): AnchorAudit {
+    const anchors: { path: string; spec: string }[] = [];
+    ANCHOR_PATTERN.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = ANCHOR_PATTERN.exec(content)) !== null) {
+        anchors.push({ path: match[1], spec: match[2] });
+    }
+    if (anchors.length === 0) {
+        return { unresolvable: [], outOfRange: [] };
+    }
+    const index = buildAnchorIndex(projectRoot);
+    const lineCounts = new Map<string, number>();
+    const countLines = (rel: string): number => {
+        const cached = lineCounts.get(rel);
+        if (cached !== undefined) {
+            return cached;
+        }
+        let total = 0;
+        try {
+            total = fs.readFileSync(path.join(projectRoot, rel), 'utf8').split(/\r?\n/).length;
+        } catch {
+            total = 0;
+        }
+        lineCounts.set(rel, total);
+        return total;
+    };
+    const unresolvable: string[] = [];
+    const outOfRange: string[] = [];
+    const seen = new Set<string>();
+    for (const anchor of anchors) {
+        const key = `${anchor.path}:${anchor.spec}`;
+        if (seen.has(key)) {
+            continue;
+        }
+        seen.add(key);
+        const candidates = resolveAnchorPaths(anchor.path, index);
+        if (candidates.length === 0) {
+            if (!unresolvable.includes(anchor.path)) {
+                unresolvable.push(anchor.path);
+            }
+            continue;
+        }
+        const maxLine = Math.max(...anchor.spec.split(/[-,]/).map(Number));
+        // 多义锚点（多个同名文件）：任一候选能容纳该行号即视为未越界
+        const fits = candidates.some((rel) => {
+            const total = countLines(rel);
+            return total === 0 || maxLine <= total;
+        });
+        if (!fits) {
+            outOfRange.push(key);
+        }
+    }
+    return { unresolvable, outOfRange };
+}
+
+/** 仅取无法解析到文件的锚点（供调用方快速判定；`auditAnchors` 的薄封装） */
+export function collectUnresolvableAnchors(content: string, projectRoot: string): string[] {
+    return auditAnchors(content, projectRoot).unresolvable;
+}
+
 /** 维度取值集合（单一源：`skill-coverage.ts` 的 8 维度定义） */
 const SKILL_DIMENSION_VALUES: readonly string[] = SKILL_DIMENSIONS;
 
@@ -92,6 +251,22 @@ export interface SkillValidation {
     lines: number;
     /** 维度 `focusPoints` 中未在 `## 维度关注点` 覆盖的条数（仅维度技能统计） */
     uncoveredFocusPoints: string[];
+    /**
+     * 无法在项目内解析到文件的证据锚点（`文件:行` 中的文件部分）。
+     *
+     * 只校验**文件存在性**（确定性、零猜测），不校验行号语义：行号越界与「指向哪一行」
+     * 需要按语言解析，误判代价高（生成期行号必然随代码漂移），故不做强判定。
+     * 无该文件的锚点只可能是凭空编造的，属 C3「无证据不写入」的直接违反。
+     */
+    unresolvableAnchors: string[];
+    /**
+     * 行号超出文件总行数的证据锚点（形如 `a.py:45-700`，而该文件仅 689 行）。
+     *
+     * 与 `unresolvableAnchors` 分开统计：文件存在但行号越界说明锚点是**凭空写的**。
+     * 只判「超出 EOF」而不判「指向哪一行」，因此**不会**把普通的行号漂移算作缺陷
+     * （代码在上方新增几行会让锚点偏移，但不会越界）。
+     */
+    outOfRangeAnchors: string[];
 }
 
 /** 单个项目技能条目 */
@@ -302,7 +477,9 @@ function focusPointKey(point: string): string {
 export function validateProjectSkill(
     name: string,
     content: string,
-    frontmatter: SkillFrontmatter
+    frontmatter: SkillFrontmatter,
+    /** 项目根目录；传入时额外校验证据锚点的文件存在性（C3 的确定性部分） */
+    projectRoot?: string
 ): SkillValidation {
     const sections = splitSections(content);
     const required = requiredSectionsForPhases(frontmatter.phases, frontmatter.dimension);
@@ -347,6 +524,13 @@ export function validateProjectSkill(
     // 行数（C6 / Scenario: 单文件超 300 行被判不通过）
     const lineCount = content.split(/\r?\n/).length;
     const overLong = frontmatter.dimension !== null && lineCount > DIMENSION_MAX_LINES;
+    // C3 的确定性部分：证据锚点必须能在项目内解析到文件、且行号不超过文件末尾。
+    // 仅对维度技能施加（与 `lines` / `uncoveredFocusPoints` 同一边界）：
+    // 存量侧别技能不带行号锚点，回溯施加会使用户升级后集体判不完整。
+    const anchorAudit =
+        projectRoot === undefined || frontmatter.dimension === null
+            ? { unresolvable: [], outOfRange: [] }
+            : auditAnchors(content, projectRoot);
     const nameMismatch = frontmatter.name !== name;
     const status =
         missingSections.length === 0 &&
@@ -354,6 +538,8 @@ export function validateProjectSkill(
         placeholders.length === 0 &&
         ruleLinesWithoutEvidence === 0 &&
         uncoveredFocusPoints.length === 0 &&
+        anchorAudit.unresolvable.length === 0 &&
+        anchorAudit.outOfRange.length === 0 &&
         !overLong &&
         !nameMismatch
             ? 'ok'
@@ -367,6 +553,8 @@ export function validateProjectSkill(
         nameMismatch,
         lines: lineCount,
         uncoveredFocusPoints,
+        unresolvableAnchors: anchorAudit.unresolvable,
+        outOfRangeAnchors: anchorAudit.outOfRange,
     };
 }
 
@@ -410,7 +598,7 @@ function describeSkill(
         dimension: frontmatter.dimension,
         frameworks: frontmatter.frameworks,
         source: frontmatter.source,
-        validation: validateProjectSkill(name, content, frontmatter),
+        validation: validateProjectSkill(name, content, frontmatter, projectRoot),
     };
 }
 
@@ -604,7 +792,7 @@ export function renderSkillsText(output: ProjectSkillsOutput): string {
                     ? '未校验'
                     : validation.status === 'ok'
                       ? '完整'
-                      : `不完整（缺章节 ${validation.missingSections.length} / 占位 ${validation.placeholders.length} / 无证据规则 ${validation.ruleLinesWithoutEvidence}${validation.uncoveredFocusPoints.length > 0 ? ` / 未覆盖关注点 ${validation.uncoveredFocusPoints.length}` : ''}${validation.lines > 300 && entry.dimension !== null ? ` / 超长 ${validation.lines} 行` : ''}）`;
+                      : `不完整（缺章节 ${validation.missingSections.length} / 占位 ${validation.placeholders.length} / 无证据规则 ${validation.ruleLinesWithoutEvidence}${validation.uncoveredFocusPoints.length > 0 ? ` / 未覆盖关注点 ${validation.uncoveredFocusPoints.length}` : ''}${validation.unresolvableAnchors.length > 0 ? ` / 无效锚点 ${validation.unresolvableAnchors.length}` : ''}${validation.outOfRangeAnchors.length > 0 ? ` / 越界锚点 ${validation.outOfRangeAnchors.length}` : ''}${validation.lines > 300 && entry.dimension !== null ? ` / 超长 ${validation.lines} 行` : ''}）`;
             const dimension = entry.dimension === null ? '—' : entry.dimension;
             lines.push(
                 `  - [${entry.role}] ${entry.name}（维度 ${dimension}） → ${entry.path}（${entry.bytes} 字节 / ${entry.lines} 行 / sha256:${entry.sha256} / ${status}）`

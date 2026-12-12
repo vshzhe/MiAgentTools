@@ -9,6 +9,7 @@ import * as os from 'os';
 import * as path from 'path';
 import {
     collectProjectSkills,
+    auditAnchors,
     parseSkillFrontmatter,
     rebuildCoverage,
     renderSkillsText,
@@ -310,6 +311,170 @@ describe('S2 校验补强：关注点逐条回答与 300 行上限', () => {
         expect(validation.uncoveredFocusPoints).toEqual([]);
         expect(validation.lines).toBeGreaterThan(300);
         expect(validation.status).toBe('ok');
+    });
+});
+
+describe('C3 证据锚点确定性校验（锚点文件必须可解析）', () => {
+    let root: string;
+
+    beforeEach(() => {
+        root = makeTempProject();
+        fs.mkdirSync(path.join(root, 'apps', 'server', 'api'), { recursive: true });
+        fs.writeFileSync(
+            path.join(root, 'apps', 'server', 'api', 'routes.py'),
+            Array.from({ length: 40 }, (_unused, index) => `# line ${index + 1}`).join('\n'),
+            'utf8',
+        );
+        fs.writeFileSync(path.join(root, 'package.json'), '{}', 'utf8');
+        fs.writeFileSync(path.join(root, 'README.md'), '# r', 'utf8');
+        fs.mkdirSync(path.join(root, 'a'), { recursive: true });
+        fs.mkdirSync(path.join(root, 'b'), { recursive: true });
+        fs.writeFileSync(path.join(root, 'a', 'util.py'), 'x', 'utf8');
+        fs.writeFileSync(path.join(root, 'b', 'util.py'), 'x', 'utf8');
+        // skillBody 其余锚点（Home.vue / App.vue）落地，使断言只聚焦被测那一条
+        fs.mkdirSync(path.join(root, 'src', 'views'), { recursive: true });
+        fs.mkdirSync(path.join(root, 'src', 'components'), { recursive: true });
+        fs.writeFileSync(path.join(root, 'src', 'views', 'Home.vue'), 'x', 'utf8');
+        fs.writeFileSync(path.join(root, 'src', 'components', 'App.vue'), 'x', 'utf8');
+    });
+
+    afterEach(() => {
+        fs.rmSync(root, { recursive: true, force: true });
+    });
+
+    it('精确路径 / 路径后缀 / 裸文件名 三级都可解析', () => {
+        const body = [
+            '- 精确（证据：`apps/server/api/routes.py:12`）',
+            '- 后缀（证据：`server/api/routes.py:12`）',
+            '- 裸名（证据：`package.json:1`）',
+            '- 范围（证据：`apps/server/api/routes.py:12-34`）',
+            '- 逗号（证据：`apps/server/api/routes.py:12,34`）',
+        ].join(String.fromCharCode(10));
+        expect(auditAnchors(body, root)).toEqual({ unresolvable: [], outOfRange: [] });
+    });
+
+    it('不存在的文件被判无效锚点', () => {
+        const body = '- 编造（证据：`apps/server/api/nope.py:12`）\n- 也是编造（证据：`missing.ts:5`）';
+        expect(auditAnchors(body, root).unresolvable).toEqual(['apps/server/api/nope.py', 'missing.ts']);
+    });
+
+    it('行号超出文件末尾被判越界（文件存在但锚点是凭空写的）', () => {
+        // package.json 只有 1 行；routes.py 有 40 行
+        const body = [
+            '- 越界（证据：`package.json:12`）',
+            '- 未越界（证据：`apps/server/api/routes.py:40`）',
+            '- 越界范围（证据：`apps/server/api/routes.py:45-700`）',
+        ].join(String.fromCharCode(10));
+        const audit = auditAnchors(body, root);
+        expect(audit.outOfRange).toEqual(['package.json:12', 'apps/server/api/routes.py:45-700']);
+        expect(audit.unresolvable).toEqual([]);
+    });
+
+    it('普通行号漂移不误报（只判是否越过 EOF）', () => {
+        expect(auditAnchors('- 证据：`apps/server/api/routes.py:5`', root).outOfRange).toEqual([]);
+    });
+
+    it('多命中裸文件名视为可解析（文件确实存在，避免噪音）', () => {
+        expect(auditAnchors('- 证据：`util.py:3`', root).unresolvable).toEqual([]);
+    });
+
+    it('裸文件名多义时任一候选可容纳行号即不越界', () => {
+        // a/util.py 与 b/util.py 各 1 行；再放一个长 util-log.txt 不影响 util.py 判定
+        fs.mkdirSync(path.join(root, 'c'), { recursive: true });
+        fs.writeFileSync(
+            path.join(root, 'c', 'util.py'),
+            Array.from({ length: 200 }, (_unused, index) => `# ${index}`).join('\n'),
+            'utf8',
+        );
+        // 200 行只在 c/util.py 成立 → 不应报越界（首个候选 a/util.py 仅 1 行）
+        expect(auditAnchors('- 证据：`util.py:150`', root).outOfRange).toEqual([]);
+        // 所有候选都容纳不下 → 仍应报越界
+        expect(auditAnchors('- 证据：`util.py:999`', root).outOfRange).toEqual(['util.py:999']);
+    });
+
+    it('同一锚点重复出现只报一次', () => {
+        const body = ['- a（证据：`nope.py:1`）', '- b（证据：`nope.py:1`）'].join(String.fromCharCode(10));
+        expect(auditAnchors(body, root).unresolvable).toEqual(['nope.py']);
+    });
+
+    it('传 projectRoot 时无效锚点使 status=incomplete；不传时跳过校验', () => {
+        const dimensioned = parseSkillFrontmatter(
+            ['---', 'name: frontend', 'phases: both', 'scope: frontend', 'dimension: frontend', '---', ''].join(
+                String.fromCharCode(10),
+            ),
+        );
+        const content = [
+            '## 框架与版本',
+            '- Vue 3（证据：`package.json:1`）',
+            '## 目录与分层',
+            '- 页面位于 src/views（证据：`src/views/Missing.vue:1`）',
+            '## 维度关注点',
+            ...focusPointsOfDimension('frontend').map((point) => `- ${point.split('（')[0]}（证据：\`package.json:1\`）`),
+            '## 设计规范',
+            '- 每页覆盖四状态（证据：`package.json:1`）',
+            '## 实现规范',
+            '- 组件命名 PascalCase（证据：`src/components/App.vue:1`）',
+            '## 约定与禁止项',
+            '- 禁止直接操作 DOM（证据：`src/views/Home.vue:1`）',
+            '## 证据索引',
+            '- package.json:1',
+            '## 不适用项',
+            '- 无',
+        ].join(String.fromCharCode(10));
+        const withRoot = validateProjectSkill('frontend', content, dimensioned, root);
+        expect(withRoot.unresolvableAnchors).toEqual(['src/views/Missing.vue']);
+        expect(withRoot.status).toBe('incomplete');
+        const withoutRoot = validateProjectSkill('frontend', content, dimensioned);
+        expect(withoutRoot.unresolvableAnchors).toEqual([]);
+        expect(withoutRoot.status).toBe('ok');
+    });
+
+    it('行号越界同样使维度技能判 incomplete', () => {
+        const dimensioned = parseSkillFrontmatter(
+            ['---', 'name: frontend', 'phases: both', 'scope: frontend', 'dimension: frontend', '---', ''].join(
+                String.fromCharCode(10),
+            ),
+        );
+        const content = [
+            '## 框架与版本',
+            '- Vue 3（证据：`package.json:999`）',
+            '## 目录与分层',
+            '- 页面位于 src/views（证据：`src/views/Home.vue:1`）',
+            '## 维度关注点',
+            ...focusPointsOfDimension('frontend').map((point) => `- ${point.split('（')[0]}（证据：\`package.json:1\`）`),
+            '## 设计规范',
+            '- 每页覆盖四状态（证据：`package.json:1`）',
+            '## 实现规范',
+            '- 组件命名 PascalCase（证据：`src/components/App.vue:1`）',
+            '## 约定与禁止项',
+            '- 禁止直接操作 DOM（证据：`src/views/Home.vue:1`）',
+            '## 证据索引',
+            '- package.json:1',
+            '## 不适用项',
+            '- 无',
+        ].join(String.fromCharCode(10));
+        const validation = validateProjectSkill('frontend', content, dimensioned, root);
+        expect(validation.outOfRangeAnchors).toEqual(['package.json:999']);
+        expect(validation.status).toBe('incomplete');
+    });
+
+    it('存量侧别技能（无 dimension）不施加锚点校验', () => {
+        const legacy = parseSkillFrontmatter(['---', 'name: backend-design', 'phases: both', '---', ''].join(String.fromCharCode(10)));
+        const content = skillBody().replace('src/views/Home.vue:1', '`src/views/Missing.vue:1`');
+        const validation = validateProjectSkill('backend-design', content, legacy, root);
+        expect(validation.unresolvableAnchors).toEqual([]);
+        expect(validation.outOfRangeAnchors).toEqual([]);
+    });
+
+    it('不带反引号的 URL 端口不算锚点', () => {
+        expect(auditAnchors('- 默认 http://127.0.0.1:8080 直连', root).unresolvable).toEqual([]);
+    });
+
+    it('忽略目录内的文件不作为锚点目标（.iagent / node_modules 等）', () => {
+        fs.writeFileSync(path.join(root, 'node_modules_marker.txt'), 'x', 'utf8');
+        expect(auditAnchors('- 证据：`.iagent/skills/x.md:1`', root).unresolvable).toEqual([
+            '.iagent/skills/x.md',
+        ]);
     });
 });
 

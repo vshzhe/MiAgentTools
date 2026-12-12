@@ -7,6 +7,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- **C3 证据锚点确定性校验**（`src/core/project-skills.ts`）：`SkillValidation` 新增
+  `unresolvableAnchors` / `outOfRangeAnchors`，`validateProjectSkill` 增加可选 `projectRoot` 参数，
+  对维度技能正文中反引号包裹的 `文件:行` 锚点做两级确定性核对：
+  ① 文件必须能在项目内解析（项目相对路径 → 路径后缀 → 裸文件名三级，多义时任一候选命中即通过）；
+  ② 行号不得超过文件总行数。新增导出 `auditAnchors`。
+  此前 C3「每条规则必须带证据锚点」只是散文约定，`iagent skills` 完全不校验锚点是否真实存在 ——
+  knowledge-hub 实跑的 8 份产物中 `retrieval.py:45-700`（文件仅 689 行）仍被判「完整」。
+  边界：只对声明 `dimension` 的技能生效，存量侧别技能不回溯施加；只判「是否越过 EOF」不判语义指向，
+  因此正常的行号漂移不会误报。
+
+### Fixed
+
+- **裸文件名多义锚点的行号判定取首个候选**（`src/core/project-skills.ts`）：`resolveAnchorPath` 在
+  `README.md` 这类同名文件存在多个时取字典序首个，会把指向根 README（521 行）的 `README.md:300`
+  与 `apps/codegraph/README.md`（40 行）比较而误判越界。现返回全部候选，行号「任一候选可容纳即通过」。
+
 ## [5.4.0] - 2026-12-12
 
 ### Fixed（目标项目实测再补充）

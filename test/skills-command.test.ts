@@ -78,6 +78,8 @@ describe('iagent skills 命令', () => {
             nameMismatch: false,
             lines: expect.any(Number),
             uncoveredFocusPoints: [],
+            unresolvableAnchors: [],
+            outOfRangeAnchors: [],
         });
     });
 
