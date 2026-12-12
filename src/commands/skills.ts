@@ -10,6 +10,7 @@ import { Command } from 'commander';
 import {
     collectProjectSkills,
     rebuildCoverage,
+    renderScoreText,
     renderSkillsText,
     type ProjectSkillFilter,
 } from '../core/project-skills.js';
@@ -31,7 +32,8 @@ export function buildSkillsCommand(): Command {
         .option('--scope <scope>', `按范围筛选（合法值：${SKILL_SCOPES.join(' / ')}）`)
         .option('--dimension <dimension>', `按维度筛选（合法值：${SKILL_DIMENSIONS.join(' / ')}）`)
         .option('--sync-coverage', '由扫描基线与技能枚举对账并落盘 .iagent/skill-coverage.json')
-        .action((options: { json?: boolean; phase?: string; scope?: string; dimension?: string; syncCoverage?: boolean }) => {
+        .option('--score', '只输出维度技能的自校验评分表（含缺陷明细）')
+        .action((options: { json?: boolean; phase?: string; scope?: string; dimension?: string; syncCoverage?: boolean; score?: boolean }) => {
             const filter: ProjectSkillFilter = {};
             if (options.phase !== undefined) {
                 if (!(SKILL_PHASES as readonly string[]).includes(options.phase)) {
@@ -67,8 +69,14 @@ export function buildSkillsCommand(): Command {
                 }
             }
             const output = collectProjectSkills(process.cwd(), undefined, filter);
-            console.log(
-                options.json === true ? JSON.stringify(output, null, 2) : renderSkillsText(output)
-            );
+            if (options.json === true) {
+                console.log(JSON.stringify(output, null, 2));
+                return;
+            }
+            if (options.score === true) {
+                console.log(renderScoreText(output));
+                return;
+            }
+            console.log(renderSkillsText(output));
         });
 }

@@ -15,6 +15,7 @@
 | 2026-12-10 | skill-distill-coverage | skills | 技能蒸馏改为项目类型驱动的 8 维度覆盖（project-type 判定 + 覆盖矩阵 + 覆盖清单复核），取代前后端两侧分销；吸收 feature-doc 采集深度与 test 类型判定单一源 [含测试/使用说明] |
 | 2026-12-10 | skill-divergence-integrate | skills | 撤销需求发散独立制品形态，改为影响面推理镜头；就绪门第5判定改影响承接；四份核心技能提示词去重 [含测试/使用说明] |
 | 2026-12-12 | divergence-spec-fix | spec | 修正就绪门第5判定的 skip_specs 豁免口径描述，新增「不使判定降级」场景 [含测试/使用说明] |
+| 2026-12-12 | add-skill-distill-selfcheck | skills | 维度技能蒸馏补生成后确定性自校验：四项内容核验（计数/锚点内容/覆盖矩阵/负向断言）+ 90% 阈值 + 缺陷驱动修复循环，填补「结构齐全≠内容正确」空白 [含测试] |
 
 ---
 
@@ -25,7 +26,7 @@
 | config | 1 | align-config-rules (2026-12-07) |
 | doctor | 1 | doctor-orphans-and-docs-alignment (2026-12-07) |
 | spec | 2 | simplify-spec-update (2026-12-09), divergence-spec-fix (2026-12-12) |
-| skills | 2 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10) |
+| skills | 3 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12) |
 | templates | 1 | add-lesson-capture (2026-12-10) |
 
 ---
