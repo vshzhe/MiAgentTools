@@ -9,6 +9,12 @@
 
 ## [5.4.0] - 2026-12-12
 
+### Fixed（目标项目实测再补充）
+
+- **关注点核对关键词切分过窄**（`src/core/project-skills.ts`）：`focusPointKey` 原先只按 `（` / `(` 切分，
+  对「标题：说明」形态的关注点会退化为整句匹配，把「已正确回答但措辞不同」误判为未覆盖。
+  现同时按 `：` / `:` 切分取标题段。该缺陷在 knowledge-hub 实跑蒸馏时由 `uncoveredFocusPoints` 暴露
+
 ### Fixed
 
 - **存量侧别技能被误判为「维度已生成」**（`src/core/skill-coverage.ts`）：`frontend-design` / `backend-design`

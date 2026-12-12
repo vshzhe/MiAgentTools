@@ -284,12 +284,17 @@ export function requiredSectionsForPhases(
 export const DIMENSION_MAX_LINES = 300;
 
 /**
- * 关注点的核对关键词：取条目首段（`（` / `(` 之前），避免括号内说明影响匹配。
+ * 关注点的核对关键词：取条目标题段（`（` / `(` / `：` / `:` 之前）的第一段。
  *
- * 例：`测试框架与运行命令（框架 / 版本 / 收集路径）` → `测试框架与运行命令`。
+ * 例：
+ * - `测试框架与运行命令（框架 / 版本 / 收集路径）` → `测试框架与运行命令`
+ * - `删除测试结论：只写「删除后复杂度回升」的模块，禁止目录树罗列` → `删除测试结论`
+ *
+ * 只取标题段而非整句，是因为技能正文通常以小节标题复述关注点，
+ * 要求整句逐字出现会把「已正确回答但措辞不同」误判为未覆盖。
  */
 function focusPointKey(point: string): string {
-    const separator = point.search(/[（(]/);
+    const separator = point.search(/[（(：:]/);
     return (separator > 0 ? point.slice(0, separator) : point).trim();
 }
 
