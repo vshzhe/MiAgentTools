@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [5.5.0] - 2026-12-12
+
 ### Added
 
 - **C3 证据锚点确定性校验**（`src/core/project-skills.ts`）：`SkillValidation` 新增
@@ -2293,7 +2295,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.4.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.5.0...HEAD
+[5.5.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.4.0...v5.5.0
 [5.4.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.3.0...v5.4.0
 [5.3.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.2.0...v5.3.0
 [5.2.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.1.0...v5.2.0
