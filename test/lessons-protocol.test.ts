@@ -51,9 +51,10 @@ describe('阶段收尾自评协议接入', () => {
         expect(text).toContain('§8 或 §9 曾失败并经修复通过');
     });
 
-    it('Scenario: review 仅有 SUGGESTION 不写教训（正文声明）', () => {
+    it('Scenario: review 仅有 P2 不写教训（正文声明）', () => {
+        // 变更 upgrade-review-multistage-dimensions：分级由 SUGGESTION 改为 P2（语义等价）
         const text = getReviewSkillTemplate().instructions;
-        expect(text).toContain('SUGGESTION 不写教训');
+        expect(text).toContain('P2 不写教训');
     });
 
     it('Scenario: debug 根因定位成功写入教训（触发信号在正文）', () => {

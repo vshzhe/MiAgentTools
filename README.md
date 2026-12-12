@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 5.7.0
+iagent --version    # 输出 5.8.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@5.7.0 --version
+npx mi-agent-tools@5.8.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@5.7.0
+npm install --save-dev mi-agent-tools@5.8.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -194,7 +194,7 @@ iagent update --tools claude
 | `/iagent:project-init` | 初始化项目（目录结构、配置、脚手架） |
 | `/iagent:test` | 生成测试（目标驱动：先写用例再通过） |
 | `/iagent:commit` / `/iagent:svn-commit` | 提交变更（Git / SVN） |
-| `/iagent:review` | 审查代码（分级审查报告） |
+| `/iagent:review` | 审查代码（R1-R9 九维：正确性 / 前端 / 后端 / 数据库 / 数据安全 / 通用安全 / 性能 / 可维护性 / 兼容性；P0/P1/P2 分级；可用于设计 / 实现 / 代码三阶段） |
 
 > 查看当前目录用 AI 直接执行 `pwd`；查看已装技能用 `iagent list`；查看工具版本用 `iagent --version`。
 > 完整的技能清单见 [技能使用说明书](docs/skills-manual.md) 或运行 `iagent list`。
@@ -234,7 +234,7 @@ iagent update --tools claude
 | `impl` | 实现 | `iagent_workflow`、`iagent_auto_workflow`、`iagent_debug`、`iagent_proposal_review`、`iagent_migration`、`iagent_migration_check` | `/iagent:workflow` 等 |
 | `test` | 测试 | `iagent_test` | `/iagent:test` |
 | `commit` | 提交 | `iagent_commit`、`iagent_svn_commit` | `/iagent:commit`、`/iagent:svn-commit` |
-| `review` | 审查 | `iagent_review` | `/iagent:review` |
+| `review` | 审查 | `iagent_review`（R1-R9 九维 + 三阶段接入：设计 / 实现 / 代码） | `/iagent:review` |
 | `docs` | 文档 | `iagent_feature_doc`、`iagent_requirement_doc` | `/iagent:feature-doc` 等 |
 | `spec` | 规格 | `iagent_spec_explore` 等 8 个 | `/iagent:spec-explore` 等 |
 

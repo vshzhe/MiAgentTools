@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:f96e62a2b569ddf7fc572dec5c0b14f1b94dec0254a47e5289d9bd1c3473d220"
+  generatedFingerprint: "sha256:7378719e2ee19cc06349c2b96a633b1822828021103c6a8230e4fadccb9e1dcf"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -215,7 +215,7 @@ metadata:
 
 > 本清单由 `src/core/templates/verify-checklist.ts` 的 `propose-selfcheck` 变体渲染。
 > FAIL 时自动修复并重跑（≤3）；超限后走既有三出口，MUST NOT 新增确认门。
-
+   **5.1.a.1 设计阶段审查自检（与压缩自检同轮，不构成用户停门）**：按 R1-R9（单一源 `src/core/templates/review-dimensions.ts`，细则 `references/review-dimensions.md`）核对数据安全面（R5）敏感字段与脱敏落点、契约面（R9）破坏性变更标注；`not-applicable` 维度跳过。P0 就地修正后重跑（≤3），P1/P2 记录不阻断；MUST NOT 新增用户确认门。
    **5.1.b 就绪门（确定性组合校验）**
    ```bash
    iagent spec validate --change "<name>" --ready

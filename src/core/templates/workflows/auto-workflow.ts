@@ -167,7 +167,7 @@ Phase 4 继承 \`iagent_spec_apply\` 的测试执行门并自动通过：**仅�
 
 P0/P1 未修复 → strict 阻断并报告并回 Phase 4；P2 问题记录不阻断。
 
-实现验证桥通过后、Phase 5 归档确认门前，主 agent 内联调用 \`iagent_review\`（\`executionMode=inline\` / \`independence=self\`）；报告落盘 \`.openspec-tmp/pipeline-<change-name>/review-report.md\`，汇总行 \`**summary**: pass|not-applicable|fail\`，纳入归档就绪检查。P0/P1 回 Phase 4 修复循环（与编译/测试共用 ≤3 预算），未收束 MUST NOT 进入归档门；P2 记录不阻断；无代码改动 → \`not-applicable\` 留痕。\`iagent_review\` 不可用（未经显式 degraded 协商）→ strict 阻断，MUST NOT 伪装修复完成。
+实现验证桥通过后、Phase 5 归档确认门前，主 agent 内联调用 \`iagent_review\`（\`executionMode=inline\` / \`independence=self\`）；报告落盘 \`.openspec-tmp/pipeline-<change-name>/review-report.md\`（\`stage=code\`），汇总行 \`**summary**: status=pass|not-applicable|fail, stage=..., p0=<n>, p1=<n>, p2=<n>\`（**status 为首值**，既有按首值解析的口径不变），纳入归档就绪检查。P0/P1 回 Phase 4 修复循环（与编译/测试共用 ≤3 预算），未收束 MUST NOT 进入归档门；P2 记录不阻断；无代码改动 → \`not-applicable\` 留痕。\`iagent_review\` 不可用（未经显式 degraded 协商）→ strict 阻断，MUST NOT 伪装修复完成。
 
 ---
 ## Phase 5: Auto-Archive（自动执行至归档确认门）

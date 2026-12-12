@@ -50,6 +50,7 @@
    5. **写入规则**：写不同文件的任务 MAY 在同一回合发起；写同一文件的任务 MUST 串行；按任务顺序推进
    6. **批后收束**：对照任务需求核验结果 → 由你集中更新 tasks.md（`- [ ]` → `- [x]`，仅限已确认完成的任务）→ 向 handoff 包 `## 已产出（跨单元可见）` 与 `apply-progress.md` 追加本批产出文件与公开签名
    6.5 **批后编译检查**（`compileCheck.incremental=true` 时）：复用收尾全量的同一条命令对**本批改动模块**执行检查 → 失败进入自动修复循环（与收尾全量同一重试预算）→ 耗尽即写 `fail` 证据并**暂停**（MUST NOT 继续后续批次、MUST NOT 进入 Step 9）；`incremental=false` 时跳过并说明「仅做收尾全量检查」→ 通过后进入下一批
+   6.6 **批后增量审查（强制，顺序在 6.5 编译检查之后）**：按 R1-R9 审查**本批改动文件**（增量，MUST NOT 全量重扫、MUST NOT 重跑已通过批次）；维度单一源 `src/core/templates/review-dimensions.ts`，细则 `references/review-dimensions.md`。**P0 阻断本批**：同一主上下文按 fixDiff 修复 ≤3 次，耗尽 → 暂停并报告 `文件:行`，该批任务 MUST NOT 勾选为 `[x]`、MUST NOT 进入后续批次；P1/P2 记录不阻断。结论追加到 `.openspec-tmp/pipeline-<change-name>/review-report.md`（`stage=implement` 列）。编译失败时审查延后到编译通过后，MUST NOT 叠加双重阻断、MUST NOT 因编译失败跳过审查
    7. **失败任务**：由你串行重试该失败任务一次 → 若重试仍失败，暂停并向用户报告（该任务保持未勾选 `- [ ]`）
 
    **进度与读取纪律（主 agent 职责）：**

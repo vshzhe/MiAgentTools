@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:841da559fbe5d569402304f7f45c26e88ab2866620e6a749ebd37e7953592bdc"
+  generatedFingerprint: "sha256:e8d0a7e4e1e87d8c03b7a2d1511cfe01fbf0570a6d6bd5a64e5af0bf99a45e39"
 ---
 
 
@@ -344,7 +344,7 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 - **非缺陷退出**：MUST NOT 新建变更，MUST NOT 修改代码；输出诊断报告并保留归档来源追溯（进行中 / 新建 / 已归档 / 非缺陷四类）。
 - **合并包口径**：**同一个**确认包中一次呈现，等待**一次**确认；同一**确认包内呈现据此生成的缺陷链路与修复方案；**方案在 2.4 合并包内一次确认**。
 - **回归测试口径**：修复前 FAIL、修复后 PASS；无法建立可执行断言时只报告候选，MUST NOT 凭假设修复。
-- **review 汇总**：报告文末 `**summary**: pass|not-applicable|fail`；无代码改动记 `not-applicable`；未收束 MUST NOT 输出「已可归档」收束提示。
+- **review 汇总**：报告文末 `**summary**: status=pass|not-applicable|fail`；无代码改动记 `not-applicable`；未收束 MUST NOT 输出「已可归档」收束提示。
 - **唯一方案需证据（生效位置为 2.4 合并包）**：唯一性证据 MUST 随 2.4 合并包一并呈现。
 - **无需求文档桥**：MUST NOT 展示需求文档桥；归档走 /iagent:spec-archive，debug 不自动归档。
 - **3.5 非缺陷退出（诊断报告收尾）**：输出诊断报告且不新建变更、不修改代码；与 1.3 证据不足出口的区别：无硬证据时只报告候选、不修复。
