@@ -138,6 +138,24 @@ describe('影响面五维推理镜头', () => {
         expect(hasHandoffContent(`- 待补充`)).toBe(false);
         expect(hasHandoffContent(`- 真实条目`)).toBe(true);
     });
+
+    it('模板占位符（尖括号 / 反引号包裹）不计为承接', () => {
+        // PROPOSAL_TEMPLATE 实际产出的占位形态
+        expect(hasHandoffContent('| `<symbol>` | `<file:line>` | <调用方 / 依赖方> |')).toBe(false);
+        expect(hasHandoffContent('- `<file-path>`: <变更说明>')).toBe(false);
+        expect(hasHandoffContent('`<symbol>`')).toBe(false);
+        // 真实条目仍判为承接
+        expect(hasHandoffContent('| `buildReadiness` | `readiness.ts:82` |')).toBe(true);
+        expect(hasHandoffContent('- `src/a.ts`: 改造判定')).toBe(true);
+    });
+
+    it('原样落模板不得通过就绪门（缺陷 1 回归）', () => {
+        // 把 PROPOSAL_TEMPLATE 一字不改地当作 proposal —— 占位符未填，应判缺承接
+        expect(findImpactHandoffGaps(proposal(PROPOSAL_TEMPLATE))).toHaveLength(1);
+        const result = buildReadiness(model(proposal(PROPOSAL_TEMPLATE)), { created: '2099-01-01' });
+        expect(result.checks.find((item) => item.id === 'divergence')?.status).toBe('fail');
+        expect(result.diagnostics.some((d) => d.code === 'impact-handoff-missing')).toBe(true);
+    });
 });
 
 function model(proposalValue: ParsedProposal | undefined, extra: { explorationRaw?: string } = {}): ParsedChange {
@@ -197,14 +215,13 @@ describe('就绪门第 5 判定（影响承接）', () => {
         expect(result.checks.find((item) => item.id === 'divergence')?.label).toBe('影响承接');
     });
 
-    it('skip_specs / legacyJson 维持豁免口径', () => {
-        // proposal 缺失时按 skipped 处理（既有豁免口径）
+    it('skip_specs / legacyJson 不影响本判定（proposal 缺失按 fail-safe 判 fail）', () => {
         const result = buildReadiness(model(undefined), {
             created: '2099-01-01',
             skipSpecs: true,
             legacyJson: true,
         });
-        // 本判定不豁免：proposal 缺失仍判 fail（与改造前一致的 fail-safe）
+        // 本判定不豁免：proposal 缺失按 fail-safe 判 fail（与改造前一致）
         expect(result.checks.find((item) => item.id === 'divergence')?.status).toBe('fail');
     });
 

@@ -21,7 +21,7 @@ import type {
 import { validateParsedChange } from './artifact-validator.js';
 import { buildConformance } from './conformance.js';
 import { VERIFY_ANCHORS, ANCHOR_ARTIFACTS } from './anchors.js';
-import { IMPACT_HANDOFF_ANCHOR } from '../../templates/divergence.js';
+import { IMPACT_FILES_ANCHOR, IMPACT_HANDOFF_ANCHOR } from '../../templates/divergence.js';
 import { findImpactHandoffGaps } from './divergence-check.js';
 
 /** 就绪门能力生效日期（此日之后创建的变更按新变更严格度判定） */
@@ -372,7 +372,7 @@ function checkDivergence(
     const filePath = change.proposal?.filePath ?? path.join(change.changeRoot, 'proposal.md');
     const message =
         `影响承接不完整：${gaps.join('；')}`
-        + `（承接写入 \`## Impact\` 的 \`### ${IMPACT_HANDOFF_ANCHOR}\` 或 \`### 直接影响的文件\`）`;
+        + `（承接写入 \`## Impact\` 的 \`### ${IMPACT_HANDOFF_ANCHOR}\` 或 \`### ${IMPACT_FILES_ANCHOR}\`）`;
     if (newChange) {
         diagnostics.push({ severity: 'error', code: 'impact-handoff-missing', message, filePath, line: 1 });
         return { id: 'divergence', label: '影响承接', status: 'fail' };

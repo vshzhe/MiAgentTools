@@ -33,11 +33,28 @@ function isSeparatorRow(line: string): boolean {
     return joined !== '' && /^[-:\s]+$/.test(joined);
 }
 
-/** 常见列名（分段判断的兜底；结构判断以「下一行是分隔行」为准） */
-const HEADER_LABELS = new Set([
-    '符号', '文件', '模块', '影响模块', '能力', '影响类别', '维度', '位置', '条目', '说明',
-    'symbol', 'file', 'module', 'capability', 'impact', 'location', 'description',
-]);
+/**
+ * 单元格是否为未填写的模板占位符。
+ *
+ * `PROPOSAL_TEMPLATE` 产出 `\`<symbol>\`` / `<调用方 / 依赖方>` 一类占位——
+ * 反引号包裹与裸尖括号两种形态都要判为占位，否则「原样落模板」会被误判为
+ * 已有承接内容（见变更 `skill-divergence-integrate` 审查缺陷 1）。
+ */
+function isPlaceholderCell(cell: string): boolean {
+    if (PLACEHOLDER_VALUES.has(cell)) return true;
+    // 去掉一层反引号后重判，覆盖 `\`<symbol>\`` / `\`<file:line>\``
+    const bare = cell.replace(/^`(.*)`$/, '$1').trim();
+    if (PLACEHOLDER_VALUES.has(bare)) return true;
+    // 裸尖括号占位：`<symbol>` / `<变更说明>` / `<待确认>`
+    if (/^<[^<>]*>$/.test(bare)) return true;
+    // 带冒号的「标签: 描述」形态（列表行 `- \`<file-path>\`: <变更说明>`）——
+    // 冒号两侧任一为非空内容才视为真实条目；两侧均为占位则整行是占位
+    const colon = /^(.+?)\s*[:：]\s*(.*)$/.exec(bare);
+    if (colon !== null) {
+        return isPlaceholderCell(colon[1]) && isPlaceholderCell(colon[2]);
+    }
+    return false;
+}
 
 /**
  * 从 Markdown 原文中截取指定三级小节正文（至下一个同级或更高级标题为止）。
@@ -65,13 +82,30 @@ function extractSubsection(raw: string | undefined, heading: string): string | n
     return start === -1 ? null : textLines.slice(start).join('\n');
 }
 
-/** 判断小节内是否存在至少一条非占位承接条目 */
+/**
+ * 判断小节内是否存在至少一条非占位承接条目。
+ *
+ * 表格行判据：跳过表头（下一行为分隔行）与分隔行本身，其余行只要有任一
+ * 非占位单元格即为承接条目；列表行与段落行同理。
+ */
 export function hasHandoffContent(section: string | null): boolean {
     if (section === null) return false;
     const lines = section.split(/\r?\n/);
+    let inComment = false;
     for (let i = 0; i < lines.length; i++) {
         const trimmed = lines[i].trim();
-        if (trimmed === '' || trimmed.startsWith('<!--')) continue;
+
+        // HTML 注释可跨行：逐行维护开关，注释内文本不参与判定
+        if (inComment) {
+            if (trimmed.includes('-->')) inComment = false;
+            continue;
+        }
+        if (trimmed.startsWith('<!--')) {
+            if (!trimmed.includes('-->')) inComment = true;
+            continue;
+        }
+
+        if (trimmed === '') continue;
 
         // 表格分隔行
         if (isSeparatorRow(trimmed)) continue;
@@ -82,22 +116,20 @@ export function hasHandoffContent(section: string | null): boolean {
             // 下一行是分隔行 → 本行为表头，不是承接条目
             if (isSeparatorRow(next)) continue;
             const cells = splitCells(trimmed);
-            if (cells.some((cell) => !PLACEHOLDER_VALUES.has(cell))) return true;
-            // 全为列名的单行表头（表格后无分隔行时）
-            if (cells.some((cell) => HEADER_LABELS.has(cell.toLowerCase()) || HEADER_LABELS.has(cell))) continue;
+            if (cells.some((cell) => !isPlaceholderCell(cell))) return true;
             continue;
         }
 
         // 列表行
         const listMatch = /^[-*+]\s+(.+)$/.exec(trimmed);
         if (listMatch !== null) {
-            const value = listMatch[1].replace(/^`|`$/g, '').trim();
-            if (!PLACEHOLDER_VALUES.has(value)) return true;
+            const value = listMatch[1].trim();
+            if (!isPlaceholderCell(value)) return true;
             continue;
         }
 
         // 普通段落行
-        if (!PLACEHOLDER_VALUES.has(trimmed)) return true;
+        if (!isPlaceholderCell(trimmed)) return true;
     }
     return false;
 }
