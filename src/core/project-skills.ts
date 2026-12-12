@@ -23,6 +23,7 @@ import {
 } from './skill-coverage.js';
 import { SCAN_BASELINE_PATH, parseScanBaseline } from './project-scan.js';
 import { BUILTIN_IGNORED_DIR_NAMES } from './scan-ignore.js';
+import { SCORE_THRESHOLD, scoreSkill, type SkillDefect, type SkippedCheck } from './skill-score.js';
 import type { ProjectType, ProjectTypeConfidence } from './project-type.js';
 import {
     SKILLS_DIR_NAME,
@@ -288,6 +289,23 @@ export interface SkillValidation {
      * （代码在上方新增几行会让锚点偏移，但不会越界）。
      */
     outOfRangeAnchors: string[];
+    /**
+     * 生成后自校验评分（0-100）。
+     *
+     * 只对**维度技能**计算（`dimension !== null` 且传入了 `projectRoot`）；
+     * 存量侧别技能与未传项目根的调用为 `null`。
+     * 全部检查项都被跳过（无法确定性核验）时同样为 `null`，语义是「无法评估」，
+     * MUST NOT 读作 100 分。
+     */
+    score: number | null;
+    /** 是否达到自校验阈值（`SCORE_THRESHOLD`）；`score === null` 时为 `null` */
+    passed: boolean | null;
+    /** 参与评分的检查项数（`skipped` 不计入） */
+    checked: number;
+    /** 自校验发现的缺陷（为空表示无缺陷或未评分） */
+    defects: SkillDefect[];
+    /** 自校验跳过项及理由（不参与评分分母） */
+    skippedChecks: SkippedCheck[];
 }
 
 /** 单个项目技能条目 */
@@ -499,8 +517,10 @@ export function validateProjectSkill(
     name: string,
     content: string,
     frontmatter: SkillFrontmatter,
-    /** 项目根目录；传入时额外校验证据锚点的文件存在性（C3 的确定性部分） */
-    projectRoot?: string
+    /** 项目根目录；传入时额外校验证据锚点的文件存在性并计算自校验评分 */
+    projectRoot?: string,
+    /** 覆盖复核结论（供自校验的覆盖矩阵一致性检查；缺省时该项跳过） */
+    coverage?: { expected: readonly string[]; missing: readonly string[] }
 ): SkillValidation {
     const sections = splitSections(content);
     const required = requiredSectionsForPhases(frontmatter.phases, frontmatter.dimension);
@@ -554,6 +574,17 @@ export function validateProjectSkill(
             ? { unresolvable: [], outOfRange: [] }
             : auditAnchors(content, projectRoot);
     const nameMismatch = frontmatter.name !== name;
+    // 生成后自校验（四项内容核验 + 评分）：只对维度技能计算。
+    // 存量侧别技能不回溯施加（与 anchorAudit / lines 同一边界）。
+    const scored =
+        projectRoot === undefined || frontmatter.dimension === null
+            ? null
+            : scoreSkill({
+                  content,
+                  projectRoot,
+                  expectedDimensions: coverage?.expected ?? [],
+                  missingDimensions: coverage?.missing ?? [],
+              });
     const status =
         missingSections.length === 0 &&
         emptySections.length === 0 &&
@@ -577,6 +608,11 @@ export function validateProjectSkill(
         uncoveredFocusPoints,
         unresolvableAnchors: anchorAudit.unresolvable,
         outOfRangeAnchors: anchorAudit.outOfRange,
+        score: scored === null ? null : scored.score,
+        passed: scored === null ? null : scored.passed,
+        checked: scored === null ? 0 : scored.checked,
+        defects: scored === null ? [] : scored.defects,
+        skippedChecks: scored === null ? [] : scored.skipped,
     };
 }
 
@@ -585,7 +621,8 @@ function describeSkill(
     projectRoot: string,
     role: ProjectSkillRole,
     name: string,
-    tools: readonly { skillsDir: string }[]
+    tools: readonly { skillsDir: string }[],
+    coverage?: { expected: readonly string[]; missing: readonly string[] }
 ): ProjectSkillEntry {
     const absolutePath = resolveProjectSkillPath(projectRoot, name, tools);
     if (absolutePath === null) {
@@ -620,7 +657,7 @@ function describeSkill(
         dimension: frontmatter.dimension,
         frameworks: frontmatter.frameworks,
         source: frontmatter.source,
-        validation: validateProjectSkill(name, content, frontmatter, projectRoot),
+        validation: validateProjectSkill(name, content, frontmatter, projectRoot, coverage),
     };
 }
 
@@ -720,11 +757,43 @@ export function collectProjectSkills(
 ): ProjectSkillsOutput {
     const config = readProjectConfig(projectRoot);
     const tools = activeTools ?? resolveActiveTools(undefined, config?.tools, AI_TOOLS);
+    // 先枚举「名字 + frontmatter」以取得全部维度，再算覆盖复核，
+    // 最后带覆盖结论重新构造条目 —— 这样自校验的「覆盖矩阵一致性」项有确定输入。
+    const skeleton = (config?.skills ?? []).map((group) => ({
+        role: group.role,
+        items: group.entries.map((name) => {
+            const abs = resolveProjectSkillPath(projectRoot, name, tools);
+            const fm = abs === null ? null : parseSkillFrontmatter(readIfExists(abs) ?? '');
+            return { name, abs, dimension: fm?.dimension ?? null };
+        }),
+    }));
+    const isUnfiltered =
+        filter.phase === undefined && filter.scope === undefined && filter.dimension === undefined;
+    // 覆盖率（含自校验的「覆盖矩阵一致性」项）**始终按全量算**，与筛选无关。
+    //
+    // 为什么不随筛选收窄：自校验评分是「这份技能本身质量」的度量，
+    // 分母必须稳定 —— 否则 `--score --dimension domain` 与 `--score` 会得到
+    // 不同的参与项数（评分不可比，且筛选态看起来分数更高）。
+    // 输出层面仍保持既有契约：筛选态不输出 coverage 字段（子集视图不构成整体覆盖判定）。
+    const coverageInput = reviewCoverage(
+        readCoverage(projectRoot),
+        skeleton
+            .flatMap((group) => group.items)
+            .map((item) => ({
+                name: item.name,
+                path: item.abs === null ? null : toPosix(path.relative(projectRoot, item.abs)),
+                exists: item.abs !== null,
+                dimension: item.dimension,
+            })),
+    );
+    const scoreCoverage = { expected: coverageInput.expected, missing: coverageInput.missing };
     const groups: ProjectSkillGroupOutput[] = [];
     for (const group of config?.skills ?? []) {
-        const entries = group.entries.map((name) => describeSkill(projectRoot, group.role, name, tools));
+        const entries = group.entries.map((name) =>
+            describeSkill(projectRoot, group.role, name, tools, scoreCoverage),
+        );
         // 无筛选时 MUST 保持改造前的分组形状（含空组），避免破坏既有输出契约
-        if (filter.phase === undefined && filter.scope === undefined && filter.dimension === undefined) {
+        if (isUnfiltered) {
             groups.push({ role: group.role, entries });
             continue;
         }
@@ -734,21 +803,11 @@ export function collectProjectSkills(
             groups.push({ role: group.role, entries: filtered });
         }
     }
-    // 覆盖复核（无筛选时才计算：筛选态是「看某些维度」的子集视图，不是整体覆盖判定）
-    if (filter.phase === undefined && filter.scope === undefined && filter.dimension === undefined) {
-        const allEntries = groups.flatMap((group) => group.entries);
-        return {
-            groups,
-            coverage: reviewCoverage(
-                readCoverage(projectRoot),
-                allEntries.map((entry) => ({
-                    name: entry.name,
-                    path: entry.path,
-                    exists: entry.exists,
-                    dimension: entry.dimension,
-                })),
-            ),
-        };
+    // 覆盖复核（无筛选时才输出：筛选态是「看某些维度」的子集视图，不是整体覆盖判定）
+    // coverage 字段只在无筛选时输出（筛选态是子集视图，不构成整体覆盖判定），
+    // 但覆盖率**计算**已在上面无条件完成，供自校验使用。
+    if (isUnfiltered) {
+        return { groups, coverage: coverageInput };
     }
     return { groups };
 }
@@ -796,6 +855,36 @@ function applySkillFilter(
     return entries.filter((entry) => selected.has(entry.name));
 }
 
+/**
+ * 渲染自校验评分表（`iagent skills --score`）。
+ *
+ * 只列维度技能（有 `score` 的条目）；未达标者附缺陷明细，便于直接据此重蒸馏。
+ */
+export function renderScoreText(output: ProjectSkillsOutput): string {
+    const entries = output.groups
+        .flatMap((group) => group.entries)
+        .filter((entry) => entry.validation !== null && entry.validation.score !== null);
+    if (entries.length === 0) {
+        return '评分：无可评分的维度技能（需要技能声明 dimension 且产物已存在）';
+    }
+    const lines = [`维度技能评分（阈值 ${SCORE_THRESHOLD}%）：`];
+    for (const entry of entries) {
+        const v = entry.validation;
+        if (v === null) continue;
+        const mark = v.passed === true ? '达标' : '未达标';
+        lines.push(`  - ${entry.name}：${v.score} / 100（${mark}｜参与 ${v.checked} 项｜缺陷 ${v.defects.length} 项）`);
+        for (const defect of v.defects) {
+            const where = defect.line > 0 ? `L${defect.line}` : '全局';
+            lines.push(`      · [${defect.kind}] ${where} 声称「${defect.claimed}」→ 实际「${defect.actual}」`);
+        }
+    }
+    const failing = entries.filter((entry) => entry.validation?.passed === false);
+    if (failing.length > 0) {
+        lines.push(`  需重蒸馏：${failing.map((entry) => entry.name).join(' / ')}`);
+    }
+    return lines.join('\n');
+}
+
 /** 渲染人类可读文本。 */
 export function renderSkillsText(output: ProjectSkillsOutput): string {
     const lines = ['项目技能：'];
@@ -809,12 +898,16 @@ export function renderSkillsText(output: ProjectSkillsOutput): string {
                 continue;
             }
             const validation = entry.validation;
+            const scorePart =
+                validation !== null && validation.score !== null
+                    ? ` / 评分 ${validation.score}${validation.passed === true ? '' : `（未达标，缺陷 ${validation.defects.length}）`}`
+                    : '';
             const status =
                 validation === null
                     ? '未校验'
                     : validation.status === 'ok'
-                      ? '完整'
-                      : `不完整（缺章节 ${validation.missingSections.length} / 占位 ${validation.placeholders.length} / 无证据规则 ${validation.ruleLinesWithoutEvidence}${validation.uncoveredFocusPoints.length > 0 ? ` / 未覆盖关注点 ${validation.uncoveredFocusPoints.length}` : ''}${validation.unresolvableAnchors.length > 0 ? ` / 无效锚点 ${validation.unresolvableAnchors.length}` : ''}${validation.outOfRangeAnchors.length > 0 ? ` / 越界锚点 ${validation.outOfRangeAnchors.length}` : ''}${validation.lines > 300 && entry.dimension !== null ? ` / 超长 ${validation.lines} 行` : ''}）`;
+                      ? `完整${scorePart}`
+                      : `不完整（缺章节 ${validation.missingSections.length} / 占位 ${validation.placeholders.length} / 无证据规则 ${validation.ruleLinesWithoutEvidence}${validation.uncoveredFocusPoints.length > 0 ? ` / 未覆盖关注点 ${validation.uncoveredFocusPoints.length}` : ''}${validation.unresolvableAnchors.length > 0 ? ` / 无效锚点 ${validation.unresolvableAnchors.length}` : ''}${validation.outOfRangeAnchors.length > 0 ? ` / 越界锚点 ${validation.outOfRangeAnchors.length}` : ''}${validation.lines > 300 && entry.dimension !== null ? ` / 超长 ${validation.lines} 行` : ''}${scorePart}）`;
             const dimension = entry.dimension === null ? '—' : entry.dimension;
             lines.push(
                 `  - [${entry.role}] ${entry.name}（维度 ${dimension}） → ${entry.path}（${entry.bytes} 字节 / ${entry.lines} 行 / sha256:${entry.sha256} / ${status}）`

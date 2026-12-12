@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:ad1da4ec66fcb648b10238f05b95fb7d61b31b6a31422dbdc914918e394ed139"
+  generatedFingerprint: "sha256:aae2a5a6b0193f325a1b97df40289fa70542e169bb9856185f6511010a03c512"
 ---
 
 生成服务端维度技能（dimension: service）—— 读取证据 → 维度关注点逐条采集 → 生成维度技能 → C1-C6 自检 → 双态注册。
@@ -86,6 +86,23 @@ metadata:
 - **安全边界**：MUST NOT 写入凭据值（口令、密钥、令牌、连接串中的口令段，只写键名与位置），MUST NOT 写入可利用的绕过细节。
 
 ### 10. 单维度报告
+
+- **生成后自校验（写入后强制，区别于 C1-C6）**：全部维度写入完成后 MUST 运行 `iagent skills --score`（程序化时为 `iagent skills --json` 读 `validation.score`），对每份维度技能做四项**内容**核验并评分：
+  - **计数声明核对**：正文「N 个/张/条 + 文件类名词」按同行反引号内的路径或 glob 定位作用域后实算比对（多作用域取并集；定位不到作用域或名词非文件类 → 记 `skipped`）；
+  - **锚点内容核对**：取规则行内的代码标识符（含下划线 / 全大写 / 驼峰 / 数字）与锚点**范围内**的实际内容比对（中文不参与；多跳链路行任一跳命中即可）；
+  - **覆盖矩阵一致性**：维度技能集合与覆盖复核的 `expected` 集比对，检出「适用但缺文件」；
+  - **负向断言反向核实**：`MUST NOT 假定 X` 类断言，在**排除依赖目录**（`.venv` / `site-packages` / `__pycache__` / `node_modules`）后检索 X。
+  - **评分口径**：等权 `通过项 / 参与项 × 100`，`skipped` 不进分母；阈值 **90**（与 `VERIFY_THRESHOLD` 同值，MUST NOT 另立第二个数字）；全部项 `skipped` 时评分为「无法评估」，MUST NOT 报 100 分。
+  - **自校验 MUST NOT 修改产物**：它只读产物与源码给出评分与缺陷清单。
+
+- **缺陷驱动的修复循环**（评分低于阈值时）：
+  - **只重蒸馏失败维度**：MUST 只对评分 < 90 的维度重新采集证据并重写，MUST NOT 触碰得分已达标的维度（与「单维度失败隔离」同语义；全量重蒸馏会重写已正确的产物并引入新错误）；
+  - **缺陷清单即修复输入**：每份失败维度 MUST 按 `defects[]` 逐条修正（`count-mismatch` 改数字或改作用域、`anchor-content` 换锚点或改结论、`coverage-missing` 补该维度文件、`negative-assertion` 核实断言方向），修正后重跑 `iagent skills --score`；
+  - **轮次上限 3**：同一维度连续 3 轮仍 < 90 → MUST 停止循环，保留三轮中**得分最高**的一轮产物，并在报告中标注该维度未达标及残留缺陷；
+  - **全部达标即直通**：全部维度 ≥ 90 时 MUST 直接进入落盘覆盖清单与汇总报告，MUST NOT 进入循环；
+  - 修复 MUST NOT 通过放宽检查项、删除证据锚点或缩小结论范围来「凑分」。
+
+- **自校验报告（汇总报告必备）**：逐维度给出 `评分 / 100`、是否达标、参与项数、缺陷数；未达标维度 MUST 逐条列出缺陷（检查类型 / 正文行号 / 声称值 / 实际值 / 证据位置）。MUST NOT 只报「C1-C6 通过」而不报自校验结论 —— 结构齐全不等于内容正确。多轮修复后收敛的维度 MUST 记录修复轮次与最终评分。
 
 - **报告**：逐维度给出状态（`generated` / `not-applicable` / `skipped` / `failed` / `legacy`）、生成文件、C1-C6 结论、不适用项依据、冲突项；未生成维度写明原因（证据不足）；并给出覆盖复核摘要（`expected` / `missing` / `notApplicable` / `legacy` 计数）。
 

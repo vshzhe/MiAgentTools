@@ -7,7 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { buildSkillsCommand } from '../src/commands/skills.js';
-import { collectProjectSkills, renderSkillsText } from '../src/core/project-skills.js';
+import { collectProjectSkills, renderScoreText, renderSkillsText } from '../src/core/project-skills.js';
 
 function makeTempProject(): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-skills-cli-'));
@@ -80,6 +80,11 @@ describe('iagent skills 命令', () => {
             uncoveredFocusPoints: [],
             unresolvableAnchors: [],
             outOfRangeAnchors: [],
+            score: null,
+            passed: null,
+            checked: 0,
+            defects: [],
+            skippedChecks: [],
         });
     });
 
@@ -209,5 +214,109 @@ describe('skills --phase / --scope：按阶段与范围筛选', () => {
         const flags = command.options.map((option) => option.long);
         expect(flags).toContain('--phase');
         expect(flags).toContain('--scope');
+    });
+});
+
+describe('iagent skills --score（维度技能自校验评分）', () => {
+    let projectRoot: string;
+
+    const DIMENSIONED = [
+        '---',
+        'name: testing',
+        'description: 测试策略规范',
+        'phases: both',
+        'scope: both',
+        'dimension: testing',
+        'source: distilled',
+        '---',
+        '## 框架与版本',
+        '- Vitest（证据：`package.json:1`）',
+        '## 目录与分层',
+        '- 测试位于 test/（证据：`package.json:1`）',
+        '## 维度关注点',
+        '- 测试框架与运行命令（证据：`package.json:1`）',
+        '- 测试层级划分（证据：`package.json:1`）',
+        '- fixture 与测试数据（证据：`package.json:1`）',
+        '- mock 与打桩方式（证据：`package.json:1`）',
+        '- 断言风格与命名约定（证据：`package.json:1`）',
+        '- 不测清单（证据：`package.json:1`）',
+        '## 设计规范',
+        '- 每层独立目录（证据：`package.json:1`）',
+        '## 实现规范',
+        '- 命名 *.test.ts（证据：`package.json:1`）',
+        '## 约定与禁止项',
+        '- 禁止 sleep（证据：`package.json:1`）',
+        '## 证据索引',
+        '- package.json:1',
+        '## 不适用项',
+        '- 无',
+        '',
+    ].join(String.fromCharCode(10));
+
+    beforeEach(() => {
+        projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-skills-score-'));
+        fs.mkdirSync(path.join(projectRoot, '.iagent', 'skills'), { recursive: true });
+        fs.writeFileSync(
+            path.join(projectRoot, '.iagent', 'config.yaml'),
+            ['skills:', '  project:', '    - testing', ''].join(String.fromCharCode(10)),
+            'utf8',
+        );
+        fs.writeFileSync(path.join(projectRoot, 'package.json'), '{"name":"x"}', 'utf8');
+        fs.writeFileSync(path.join(projectRoot, '.iagent', 'skills', 'testing.md'), DIMENSIONED, 'utf8');
+    });
+
+    afterEach(() => {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+
+    it('维度技能在 JSON 输出中带评分字段', () => {
+        const output = collectProjectSkills(projectRoot);
+        const entry = output.groups[0]?.entries[0];
+        expect(entry?.validation?.score).not.toBeNull();
+        expect(typeof entry?.validation?.score).toBe('number');
+        expect(Array.isArray(entry?.validation?.defects)).toBe(true);
+    });
+
+    it('侧别技能（无 dimension）不评分', () => {
+        const legacy = DIMENSIONED.replace('dimension: testing' + String.fromCharCode(10), '');
+        fs.writeFileSync(path.join(projectRoot, '.iagent', 'skills', 'testing.md'), legacy, 'utf8');
+        const output = collectProjectSkills(projectRoot);
+        const entry = output.groups[0]?.entries[0];
+        expect(entry?.validation?.score).toBeNull();
+        expect(entry?.validation?.passed).toBeNull();
+    });
+
+    it('--score 渲染评分表且含阈值', () => {
+        const output = collectProjectSkills(projectRoot);
+        const text = renderScoreText(output);
+        expect(text).toContain('阈值 90%');
+        expect(text).toContain('testing');
+    });
+
+    it('无维度技能时 --score 给出明确提示', () => {
+        const emptyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-skills-score-empty-'));
+        try {
+            const output = collectProjectSkills(emptyRoot);
+            expect(renderScoreText(output)).toContain('无可评分');
+        } finally {
+            fs.rmSync(emptyRoot, { recursive: true, force: true });
+        }
+    });
+
+
+    it('筛选不改变自校验参与项数（评分可比）', () => {
+        // 同一份技能在「无筛选」与「带 dimension 筛选」下必须得到相同的参与项数，
+        // 否则两种调用方式的评分百分比不可比（Review W1 回归）。
+        const unfiltered = collectProjectSkills(projectRoot);
+        const filtered = collectProjectSkills(projectRoot, undefined, { dimension: 'testing' });
+        const a = unfiltered.groups.flatMap((g) => g.entries)[0]?.validation;
+        const b = filtered.groups.flatMap((g) => g.entries)[0]?.validation;
+        expect(a?.checked).toBe(b?.checked);
+        expect(a?.score).toBe(b?.score);
+    });
+
+    it('命令行注册 --score 选项', () => {
+        const command = buildSkillsCommand();
+        expect(command.options.some((option) => option.long === '--score')).toBe(true);
     });
 });
