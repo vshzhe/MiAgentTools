@@ -9,6 +9,7 @@
 import { Command } from 'commander';
 import {
     collectProjectSkills,
+    rebuildCoverage,
     renderSkillsText,
     type ProjectSkillFilter,
 } from '../core/project-skills.js';
@@ -29,7 +30,8 @@ export function buildSkillsCommand(): Command {
         .option('--phase <phase>', `按阶段筛选（合法值：${SKILL_PHASES.join(' / ')}）`)
         .option('--scope <scope>', `按范围筛选（合法值：${SKILL_SCOPES.join(' / ')}）`)
         .option('--dimension <dimension>', `按维度筛选（合法值：${SKILL_DIMENSIONS.join(' / ')}）`)
-        .action((options: { json?: boolean; phase?: string; scope?: string; dimension?: string }) => {
+        .option('--sync-coverage', '由扫描基线与技能枚举对账并落盘 .iagent/skill-coverage.json')
+        .action((options: { json?: boolean; phase?: string; scope?: string; dimension?: string; syncCoverage?: boolean }) => {
             const filter: ProjectSkillFilter = {};
             if (options.phase !== undefined) {
                 if (!(SKILL_PHASES as readonly string[]).includes(options.phase)) {
@@ -56,6 +58,13 @@ export function buildSkillsCommand(): Command {
                     return;
                 }
                 filter.dimension = options.dimension as ProjectSkillFilter['dimension'];
+            }
+            // 先对账再枚举：保证本次输出的 coverage 反映刚写出的清单（同回合一致）
+            if (options.syncCoverage === true) {
+                const rebuilt = rebuildCoverage(process.cwd());
+                if (rebuilt.warn !== null) {
+                    console.error(`WARN：${rebuilt.warn}`);
+                }
             }
             const output = collectProjectSkills(process.cwd(), undefined, filter);
             console.log(

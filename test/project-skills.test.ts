@@ -14,6 +14,7 @@ import {
     resolveProjectSkillPath,
     validateProjectSkill,
 } from '../src/core/project-skills.js';
+import { focusPointsOfDimension } from '../src/core/skill-coverage.js';
 
 function makeTempProject(): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-skills-'));
@@ -228,6 +229,86 @@ describe('项目技能载体', () => {
         const before = fs.readFileSync(file, 'utf8');
         collectProjectSkills(projectRoot);
         expect(fs.readFileSync(file, 'utf8')).toBe(before);
+    });
+});
+
+describe('S2 校验补强：关注点逐条回答与 300 行上限', () => {
+    const dimensionBody = (options: { dimension?: string; extraLines?: number; focusLines?: string[] } = {}): string => {
+        const lines = [
+            '---',
+            'name: testing',
+            'description: 测试策略规范',
+            'phases: both',
+            'scope: both',
+            'dimension: testing',
+            'source: distilled',
+            '---',
+            '## 框架与版本',
+            '- Vitest 3（证据：package.json:20）',
+            '## 目录与分层',
+            '- 测试位于 test/（证据：test/a.test.ts:1）',
+            '## 维度关注点',
+            ...(options.focusLines ?? []),
+            '## 设计规范',
+            '- 每层测试独立目录（证据：test/a.test.ts:1）',
+            '## 实现规范',
+            '- 命名 *。test.ts（证据：test/a.test.ts:1）',
+            '## 约定与禁止项',
+            '- 禁止 sleep 等待（证据：test/a.test.ts:9）',
+            '## 证据索引',
+            '- package.json:20',
+            '## 不适用项',
+            '- 无',
+        ];
+        for (let index = 0; index < (options.extraLines ?? 0); index++) {
+            lines.push(`- 补充说明行 ${index}（证据：test/a.test.ts:1）`);
+        }
+        return lines.join(String.fromCharCode(10));
+    };
+
+    it('关注点未覆盖 → status=incomplete 并列出未覆盖项', () => {
+        const content = dimensionBody({ focusLines: ['- 测试框架与运行命令（证据：package.json:20）'] });
+        const validation = validateProjectSkill('testing', content, parseSkillFrontmatter(content));
+        expect(validation.uncoveredFocusPoints.length).toBeGreaterThan(0);
+        expect(validation.status).toBe('incomplete');
+    });
+
+    it('关注点全部覆盖 → 不报未覆盖', () => {
+        const focusLines = focusPointsOfDimension('testing').map(
+            (point) => `- ${point.split('（')[0]}（证据：test/a.test.ts:1）`,
+        );
+        const content = dimensionBody({ focusLines: [...focusLines] });
+        const validation = validateProjectSkill('testing', content, parseSkillFrontmatter(content));
+        expect(validation.uncoveredFocusPoints).toEqual([]);
+    });
+
+    it('无证据关注点写入「不适用项」时视为已覆盖', () => {
+        const points = focusPointsOfDimension('testing').slice(1);
+        const content = dimensionBody({
+            focusLines: [`- ${focusPointsOfDimension('testing')[0]}（证据：package.json:20）`],
+        }).replace(
+            '- 无',
+            points.map((point) => `- ${point.split('（')[0]}：本项目无此约定`).join(String.fromCharCode(10)),
+        );
+        const validation = validateProjectSkill('testing', content, parseSkillFrontmatter(content));
+        expect(validation.uncoveredFocusPoints).toEqual([]);
+    });
+
+    it('维度技能超 300 行 → status=incomplete', () => {
+        const content = dimensionBody({ extraLines: 300 });
+        const validation = validateProjectSkill('testing', content, parseSkillFrontmatter(content));
+        expect(validation.lines).toBeGreaterThan(300);
+        expect(validation.status).toBe('incomplete');
+    });
+
+    it('存量技能（无 dimension）不受 300 行与关注点约束', () => {
+        const legacy = parseSkillFrontmatter(['---', 'name: backend-design', 'phases: both', '---', ''].join(String.fromCharCode(10)));
+        const longLines = Array.from({ length: 400 }, (_unused, index) => `- 补充说明 ${index}（证据：a.java:1）`);
+        const longBody = [skillBody(), ...longLines].join(String.fromCharCode(10));
+        const validation = validateProjectSkill('backend-design', longBody, legacy);
+        expect(validation.uncoveredFocusPoints).toEqual([]);
+        expect(validation.lines).toBeGreaterThan(300);
+        expect(validation.status).toBe('ok');
     });
 });
 

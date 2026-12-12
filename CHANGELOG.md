@@ -7,6 +7,36 @@
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-12
+
+### Fixed
+
+- **存量侧别技能被误判为「维度已生成」**（`src/core/skill-coverage.ts`）：`frontend-design` / `backend-design`
+  与维度化拆分形态同名，此前按文件名计入 `expected`，导致刚升级的项目谎报该维度已覆盖。现以 frontmatter
+  `dimension` 字段为权威判据，无字段的历史侧别产物归入 `legacy`（`LEGACY_SIDE_SKILL_NAMES`），
+  MUST NOT 计入 `expected` / `missing`
+- **monorepo 覆盖矩阵未按 app 取并集**：`resolveCoverage(projectType, apps?)` 新增 `apps` 入参，逐维度取各 app
+  判定的并集（任一 app 适用即适用），冲突取较强判定并记 `warnings`；未传 `apps` 时退化为静态矩阵并记 WARN
+  （此前静态表被当作已按 app 判定）
+- **关注点覆盖与 300 行上限无确定性校验**：`SkillValidation` 增 `lines` / `uncoveredFocusPoints`，
+  `validateProjectSkill` 现在核对维度 `focusPoints` 是否逐条回答（含「不适用项」兜底）且维度技能 ≤300 行；
+  存量技能（无 `dimension`）不受这两项约束
+- **编排层丢弃覆盖缺口**：`iagent_workflow` / `iagent_auto_workflow` 的 Phase 1 回执改为 MUST 透传
+  `coverage.missing` / `coverage.legacy` 计数（非阻断但须在后续阶段可见）
+
+### Added
+
+- **`iagent skills --sync-coverage`**：由扫描基线 + 技能枚举 + 既有清单**对账**并落盘
+  `.iagent/skill-coverage.json`（`reconcileCoverage`）。语义边界：`generated` 以磁盘为准（产物消失即撤销），
+  `not-applicable` / `skipped` / `failed` 只继承既有清单的理由，MUST NOT 由代码凭空合成 —— 使覆盖清单不再
+  仅靠蒸馏技能正文的 AI 约定
+- `CoveragePlan.warnings`：判定期非阻断告警（monorepo 并集冲突、并集输入缺失降级）
+
+### Changed
+
+- `openspec/specs/project-skill-distillation/spec.md` 退役与维度化冲突的旧形态场景（`默认单文档` /
+  `复杂时拆分` / `多侧同文档分节` / `逐侧报告`），改为维度粒度；新增 `旧形态不再产出` 场景
+
 ## [5.2.0] - 2026-12-10
 
 ### Added
@@ -2201,7 +2231,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.2.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.3.0...HEAD
+[5.3.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.2.0...v5.3.0
 [5.2.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.0.0...v5.1.0
 [4.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v4.24.1...v4.25.0

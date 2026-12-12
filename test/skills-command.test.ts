@@ -76,6 +76,8 @@ describe('iagent skills 命令', () => {
             placeholders: [],
             ruleLinesWithoutEvidence: 0,
             nameMismatch: false,
+            lines: expect.any(Number),
+            uncoveredFocusPoints: [],
         });
     });
 

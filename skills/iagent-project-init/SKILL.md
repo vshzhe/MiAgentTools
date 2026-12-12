@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:6897e1136e3c3ed40ca018b1654418477a496cc65c357f3894cd16e5709b4657"
+  generatedFingerprint: "sha256:75364e321c46b7cb0d404487c062c5fd9c2194c051a61ccf61d6214b7044ddf4"
 ---
 
 初始化项目 —— 读扫描基线 → 五类语义扫描 → 逐份确认 → 落盘 → 回写 context → 蒸馏规则。
@@ -212,7 +212,7 @@ metadata:
 
 1. **读取扫描基线**（第 1 步已读，此处复用；须取 `projectType` 与 `signals.languages`）
 2. **项目类型判定**：基线含 `projectType` 时直接复用；缺失（旧基线 / 不可解析）时按 `src/core/project-type.ts` 的判定规则用已读信号判定一次并记 WARN。项目类型 MUST 来自确定性判定，AI MUST NOT 自行编造
-3. **取覆盖矩阵**：`resolveCoverage(projectType)` → 逐维度 `{ status, owner, focusPoints }`；类型为 `unknown` 时回退**通用维度集**（全部 `conditional`）并记 WARN，MUST NOT 阻断
+3. **取覆盖矩阵**：`resolveCoverage(projectType, apps?)` → 逐维度 `{ status, owner, focusPoints }`；类型为 `unknown` 时回退**通用维度集**（全部 `conditional`）并记 WARN，MUST NOT 阻断。`projectType=monorepo-multi-app` 时 MUST 逐个 app 判定后按 `apps` 传入取**并集**（任一 app 适用即适用；冲突取较强判定并记 WARN）；未传 `apps` 会退化为静态矩阵并记 WARN，MUST NOT 当作已按 app 判定
 4. **按执行者分派**：
    - `frontend` 维度（`owner=frontend-skill-gen`）→ 委派 `iagent-frontend-skill-gen`
    - `service` 维度（`owner=backend-skill-gen`）→ 委派 `iagent-backend-skill-gen`

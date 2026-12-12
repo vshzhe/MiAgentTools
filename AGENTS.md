@@ -395,8 +395,15 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   `integration` / `testing` / `build-release`）；项目类型由 `src/core/project-type.ts` 确定性判定
   （扫描基线 v3 写入 `projectType`，v2 读取兼容 → `unknown` 回退通用维度集）；覆盖矩阵
   `resolveCoverage(projectType)` 决定适用性与执行者（`frontend` → frontend-skill-gen、`service` →
-  backend-skill-gen、其余 6 个 → project-init 第 11 步内联；**每维度恰好一个执行者**）；蒸馏落盘
-  `.iagent/skill-coverage.json`，`iagent skills --json` 输出 `coverage` 使覆盖可核对（`missing` WARN 不阻断、
-  存量侧别技能归 `legacy` 不删除）。`iagent_project_init` 第 11 步写入前执行 C1-C6 自检（frontmatter 含
-  `dimension`、必需章节含 `## 维度关注点`、证据锚点 / 无占位符 / 冲突标注 / 超长拆分），无法补齐时
-  MUST NOT 写入该维度；`iagent_test` 的 J1 不再持有独立项目类型判定表（消费 `project-type.ts` 结论）
+  backend-skill-gen、其余 6 个 → project-init 第 11 步内联；**每维度恰好一个执行者**）；`monorepo-multi-app`
+  须传入 `apps` 取各 app 判定的**并集**（任一 app 适用即适用，冲突取较强判定并记 `warnings`；未传时退化静态
+  矩阵并记 WARN）；蒸馏落盘 `.iagent/skill-coverage.json`，`iagent skills --json` 输出 `coverage` 使覆盖可核对
+  （`missing` WARN 不阻断、存量侧别技能归 `legacy` 不删除）。**归类判据**：以 frontmatter `dimension` 为权威，
+  无字段的 `frontend-design` / `backend-design` 等历史侧别产物一律归 `legacy`，MUST NOT 按文件名推断为维度
+  （否则刚升级的项目会谎报维度已覆盖）。**覆盖清单对账**由 `reconcileCoverage` 承担
+  （`iagent skills --sync-coverage`）：`generated` 以磁盘为准（产物消失即撤销），`not-applicable` 等证据类
+  状态只继承既有清单理由，MUST NOT 由代码凭空合成。`iagent_project_init` 第 11 步写入前执行 C1-C6 自检
+  （frontmatter 含 `dimension`、必需章节含 `## 维度关注点` 且逐条回答 `focusPoints`、证据锚点 / 无占位符 /
+  冲突标注 / 超长拆分 ≤300 行），无法补齐时 MUST NOT 写入该维度；`iagent_test` 的 J1 不再持有独立项目类型
+  判定表（消费 `project-type.ts` 结论）。`SkillValidation` 的 `lines` / `uncoveredFocusPoints` 是上述两项
+  在 `iagent skills` 输出中的确定性核对结果（存量技能无 `dimension` 时不施加此约束）

@@ -171,7 +171,7 @@ ${renderGateWhitelistSection()}
 
 ## Phase 1: 探索（委派 iagent_spec_explore，交互阶段）
 
-Phase 1 SHALL 由主 agent 内联委派阶段 \`iagent_spec_explore\`（传 \`${renderDelegationModeOption('delegated')}\`）执行强制检查点体系探索（强制建探索文件、**项目规则基线**、**项目技能基线**、提示词校验门、CONTEXT.md 检查、CodeGraph 基础扫描含多项目派发与深度分析、L1-L5 grill 追问、功能流程图与流程最终确认门、聚合一致性门、探索完成检测），MUST NOT 内联执行探索逻辑。探索是**交互阶段**，MUST NOT 放入隔离子代理（提示词门 / 流程门需与用户交互）；回执 SHALL 携带技能基线状态（\`## 项目技能基线\` 是否存在 / 完整性），供 propose 与实现阶段读取。
+Phase 1 SHALL 由主 agent 内联委派阶段 \`iagent_spec_explore\`（传 \`${renderDelegationModeOption('delegated')}\`）执行强制检查点体系探索（强制建探索文件、**项目规则基线**、**项目技能基线**、提示词校验门、CONTEXT.md 检查、CodeGraph 基础扫描含多项目派发与深度分析、L1-L5 grill 追问、功能流程图与流程最终确认门、聚合一致性门、探索完成检测），MUST NOT 内联执行探索逻辑。探索是**交互阶段**，MUST NOT 放入隔离子代理（提示词门 / 流程门需与用户交互）；回执 SHALL 携带技能基线状态（\`## 项目技能基线\` 是否存在 / 完整性），供 propose 与实现阶段读取；基线段出现覆盖缺口时回执 SHALL 同时透传覆盖缺口计数（\`coverage.missing\` / \`coverage.legacy\` 条数，缺失维度名一并列出），MUST NOT 只写「已建立基线」而丢弃缺口 —— 缺口非阻断（MUST NOT 中止阶段推进），但 MUST 在后续阶段回执中保持可见。
 
 委派完成后 SHALL 消费 \`iagent_spec_explore\` 输出的**结构化 handoff**（探索文件路径、提示词基线、流程基准确认状态 \`flowBaselineConfirmed\`、Pending 影响符号），并**在同一用户回合内**推进 Phase 2 —— 回执是中间状态，MUST NOT 以回执结束回合。
 

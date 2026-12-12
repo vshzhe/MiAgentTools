@@ -12,11 +12,17 @@ import { createHash } from 'node:crypto';
 import { selectSkillEntries } from './rule-selection.js';
 import { AI_TOOLS } from './config.js';
 import {
-    SKILL_DIMENSIONS,
+    focusPointsOfDimension,
     readCoverage,
+    reconcileCoverage,
     reviewCoverage,
+    SKILL_DIMENSIONS,
+    writeCoverage,
     type CoverageReview,
+    type SkillCoverage,
 } from './skill-coverage.js';
+import { SCAN_BASELINE_PATH, parseScanBaseline } from './project-scan.js';
+import type { ProjectType, ProjectTypeConfidence } from './project-type.js';
 import {
     SKILLS_DIR_NAME,
     readProjectConfig,
@@ -82,6 +88,10 @@ export interface SkillValidation {
     placeholders: string[];
     ruleLinesWithoutEvidence: number;
     nameMismatch: boolean;
+    /** 单文件行数（维度技能按 C6 判 ≤300 行；非维度技能不改判定） */
+    lines: number;
+    /** 维度 `focusPoints` 中未在 `## 维度关注点` 覆盖的条数（仅维度技能统计） */
+    uncoveredFocusPoints: string[];
 }
 
 /** 单个项目技能条目 */
@@ -270,6 +280,19 @@ export function requiredSectionsForPhases(
     return base;
 }
 
+/** 维度技能单文件行数上限（C6：超限须下沉或拆分） */
+export const DIMENSION_MAX_LINES = 300;
+
+/**
+ * 关注点的核对关键词：取条目首段（`（` / `(` 之前），避免括号内说明影响匹配。
+ *
+ * 例：`测试框架与运行命令（框架 / 版本 / 收集路径）` → `测试框架与运行命令`。
+ */
+function focusPointKey(point: string): string {
+    const separator = point.search(/[（(]/);
+    return (separator > 0 ? point.slice(0, separator) : point).trim();
+}
+
 /** 校验一份项目技能文档 */
 export function validateProjectSkill(
     name: string,
@@ -308,12 +331,25 @@ export function validateProjectSkill(
             }
         }
     }
+    // 维度关注点逐条回答（Scenario: 关注点逐条回答）：无证据的关注点须在「不适用项」给依据
+    const focusPoints = focusPointsOfDimension(frontmatter.dimension);
+    const focusBody = (sections.get(DIMENSION_REQUIRED_SECTION) ?? []).join('\n');
+    const uncoveredFocusPoints = focusPoints.filter((point) => {
+        const key = focusPointKey(point);
+        if (key.length === 0) return false;
+        return !focusBody.includes(key) && !notApplicableBody.includes(key);
+    });
+    // 行数（C6 / Scenario: 单文件超 300 行被判不通过）
+    const lineCount = content.split(/\r?\n/).length;
+    const overLong = frontmatter.dimension !== null && lineCount > DIMENSION_MAX_LINES;
     const nameMismatch = frontmatter.name !== name;
     const status =
         missingSections.length === 0 &&
         emptySections.length === 0 &&
         placeholders.length === 0 &&
         ruleLinesWithoutEvidence === 0 &&
+        uncoveredFocusPoints.length === 0 &&
+        !overLong &&
         !nameMismatch
             ? 'ok'
             : 'incomplete';
@@ -324,6 +360,8 @@ export function validateProjectSkill(
         placeholders,
         ruleLinesWithoutEvidence,
         nameMismatch,
+        lines: lineCount,
+        uncoveredFocusPoints,
     };
 }
 
@@ -369,6 +407,74 @@ function describeSkill(
         source: frontmatter.source,
         validation: validateProjectSkill(name, content, frontmatter),
     };
+}
+
+/** 枚举全部技能条目（含空组；`collectProjectSkills` 与覆盖重建共用） */
+function collectAllEntries(
+    projectRoot: string,
+    activeTools?: readonly { skillsDir: string }[],
+): { groups: ProjectSkillGroupOutput[]; entries: ProjectSkillEntry[] } {
+    const config = readProjectConfig(projectRoot);
+    const tools = activeTools ?? resolveActiveTools(undefined, config?.tools, AI_TOOLS);
+    const groups: ProjectSkillGroupOutput[] = [];
+    for (const group of config?.skills ?? []) {
+        groups.push({ role: group.role, entries: group.entries.map((name) => describeSkill(projectRoot, group.role, name, tools)) });
+    }
+    return { groups, entries: groups.flatMap((group) => group.entries) };
+}
+
+/** 覆盖清单重建结果（`--sync-coverage` 的返回值） */
+export interface CoverageRebuildResult {
+    /** 对账后的清单（已按固定顺序规范化） */
+    coverage: SkillCoverage;
+    /** 落盘失败 / 降级提示（非阻断；成功且无提示为 null） */
+    warn: string | null;
+}
+
+/**
+ * 由**扫描基线 + 技能枚举 + 既有清单**确定性对账覆盖清单并落盘。
+ *
+ * 这是覆盖清单在生产路径上的确定性实现：`iagent skills --json --sync-coverage` 调用它，
+ * 使 `.iagent/skill-coverage.json` 的 `generated` 状态有代码保证（而非只靠蒸馏技能正文的
+ * AI 约定）。语义边界见 `reconcileCoverage`：`generated` 以磁盘为准，证据类状态只继承。
+ *
+ * 基线缺失 / 不可解析 → 项目类型降级 `unknown` 并记 warn（不阻断）；落盘失败同样只回 warn。
+ *
+ * @param projectRoot - 项目根目录
+ */
+export function rebuildCoverage(projectRoot: string): CoverageRebuildResult {
+    const { entries } = collectAllEntries(projectRoot);
+    const warned: string[] = [];
+    let projectType: ProjectType | null = null;
+    let confidence: ProjectTypeConfidence | null = null;
+    try {
+        const baselinePath = path.join(projectRoot, SCAN_BASELINE_PATH);
+        if (fs.existsSync(baselinePath) && fs.statSync(baselinePath).isFile()) {
+            const report = parseScanBaseline(fs.readFileSync(baselinePath, 'utf8'));
+            if (report.projectType !== null) {
+                projectType = report.projectType.primary;
+                confidence = report.projectType.confidence;
+            } else {
+                warned.push('扫描基线未含项目类型判定：按 unknown 回退通用维度集');
+            }
+        } else {
+            warned.push('扫描基线不存在：按 unknown 回退通用维度集（请先运行 iagent init）');
+        }
+    } catch (error) {
+        warned.push(`扫描基线解析失败：${error instanceof Error ? error.message : String(error)}`);
+    }
+    const skillLikes = entries.map((entry) => ({
+        name: entry.name,
+        path: entry.path,
+        exists: entry.exists,
+        dimension: entry.dimension,
+    }));
+    const coverage = reconcileCoverage(projectType, confidence, skillLikes, readCoverage(projectRoot));
+    const warn = writeCoverage(projectRoot, coverage);
+    if (warn !== null) {
+        warned.push(warn);
+    }
+    return { coverage, warn: warned.length > 0 ? warned.join('；') : null };
 }
 
 /** 枚举项目技能（只读）。 */
@@ -473,7 +579,7 @@ export function renderSkillsText(output: ProjectSkillsOutput): string {
                     ? '未校验'
                     : validation.status === 'ok'
                       ? '完整'
-                      : `不完整（缺章节 ${validation.missingSections.length} / 占位 ${validation.placeholders.length} / 无证据规则 ${validation.ruleLinesWithoutEvidence}）`;
+                      : `不完整（缺章节 ${validation.missingSections.length} / 占位 ${validation.placeholders.length} / 无证据规则 ${validation.ruleLinesWithoutEvidence}${validation.uncoveredFocusPoints.length > 0 ? ` / 未覆盖关注点 ${validation.uncoveredFocusPoints.length}` : ''}${validation.lines > 300 && entry.dimension !== null ? ` / 超长 ${validation.lines} 行` : ''}）`;
             const dimension = entry.dimension === null ? '—' : entry.dimension;
             lines.push(
                 `  - [${entry.role}] ${entry.name}（维度 ${dimension}） → ${entry.path}（${entry.bytes} 字节 / ${entry.lines} 行 / sha256:${entry.sha256} / ${status}）`
