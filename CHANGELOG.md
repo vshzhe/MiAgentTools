@@ -7,6 +7,26 @@
 
 ## [Unreleased]
 
+## [5.9.0] - 2026-12-13
+
+### Added
+
+- **项目技能声明对账**（`src/core/project-skills.ts`）：新增 `scanSkillFiles()` 扫描 `.iagent/skills/` 顶层 `*.md`（排除 `README`），新增 `auditSkillDeclarations()` 纯函数求双向差集 —— `missing`（声明了但文件不存在）与 `undeclared`（文件存在但未声明）。`iagent skills --json` 增补 `declarationAudit` 增量字段，文本模式新增「声明对账」段。
+- **受守护的声明移除**（`iagent skills --prune <names>`）：只接受解析为 `exists=false` 的声明；有效声明、未声明名称或混合批次一律**整批拒绝**且不写盘。底层新增 `removeSkillFromConfig()`，与 `registerSkillInConfig()` 对称：只删条目行、保留组头与段外注释、逐行段替换、幂等。
+- **doctor 双向漂移告警**（`src/core/doctor.ts`）：新增 `skill-declaration-drift` warning（文件存在但未声明），与既有 `missing-project-skill` 并列；两者均只报不修，判定复用 `auditSkillDeclarations` 单一实现。
+- **project-init 第 11 步声明对账子步骤**：注册之后、覆盖清单之前读取 `declarationAudit`，对 `missing` 逐份确认（移除声明 / 保留），`undeclared` 仅报告不登记；读取失败记 WARN 不中断。
+- **ADR-0006**（`openspec/docs/adr/0006-skill-file-declaration-boundary.md`）：澄清「存量侧别技能 MUST NOT 删除或改写」只约束技能**文件**，不约束 `skills:` **声明条目**。
+
+### Changed
+
+- **project-init 11.6 写回语义**：明确为「注册 = 逐条追加、移除 = 逐条删除」，均走逐行段替换，MUST NOT 用整段替换丢弃未参与本次操作的既有条目 —— 修正此前模板同时暗示整段替换与追加的措辞矛盾。
+- **`SKILL_DISTILL_EXISTING_HANDLING`**：补充「禁令只约束技能文件、不约束 config 声明」的边界说明（project-init / frontend-skill-gen / backend-skill-gen 三模板共享同一常量）。
+
+### Fixed
+
+- **config 声明与磁盘文件长期漂移不可见**：此前 `collectAllEntries` 只遍历 config 声明，`reviewCoverage` 把缺失文件归入 `legacy`，`missing` 恒为空；现由 `declarationAudit` 双向暴露，`doctor` 也覆盖反向方向。
+- **本机残留声明收敛**：经逐份确认后以 `--prune` 移除 `backend-design` / `backend-implement` 两条无对应文件的声明（`iagent doctor` 由 2 warning 降为 0）。
+
 ## [5.8.0] - 2026-12-12
 
 ### Added
@@ -2404,7 +2424,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.8.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.0...HEAD
+[5.9.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.8.0...v5.9.0
 [5.8.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.7.0...v5.8.0
 [5.7.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.6.0...v5.7.0
 [5.6.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.5.0...v5.6.0

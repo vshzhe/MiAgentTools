@@ -2,8 +2,11 @@
  * iagent skills 命令：枚举项目技能（`.iagent/config.yaml` 的 `skills:` 段）。
  *
  * 只读：解析配置条目、路径（`.iagent` 优先 → 宿主技能目录回退）、
- * frontmatter 与完整性校验（`validation`），并在无筛选时附覆盖复核（`coverage`）。
- * 供探索 / 实现阶段的技能基线消费。
+ * frontmatter 与完整性校验（`validation`），并在无筛选时附覆盖复核（`coverage`）
+ * 与声明对账（`declarationAudit`）。
+ *
+ * 写通道仅 `--prune`：按名称移除**解析为不存在**的声明（受守护，见规格
+ * `project-skill-declaration-audit` 的「受守护的声明移除命令」）。
  */
 
 import { Command } from 'commander';
@@ -13,7 +16,9 @@ import {
     renderScoreText,
     renderSkillsText,
     type ProjectSkillFilter,
+    type ProjectSkillsOutput,
 } from '../core/project-skills.js';
+import { removeSkillFromConfig } from '../core/project-config.js';
 import { SKILL_DIMENSIONS } from '../core/skill-coverage.js';
 
 export type { ProjectSkillsOutput } from '../core/project-skills.js';
@@ -22,6 +27,60 @@ export type { ProjectSkillsOutput } from '../core/project-skills.js';
 const SKILL_PHASES = ['design', 'implement'] as const;
 /** 合法范围值 */
 const SKILL_SCOPES = ['backend', 'frontend'] as const;
+
+/** `--prune` 的守护校验结论 */
+type PruneCheck =
+    | { ok: true; names: string[] }
+    | { ok: false; message: string };
+
+/**
+ * 校验 `--prune` 入参：只允许移除解析为不存在的声明。
+ *
+ * 任一名称不满足即整体拒绝（不做部分成功）—— 破坏性操作要么全做、要么全不做，
+ * 半成功会让配置处于难以描述的中间态。
+ */
+export function checkPruneNames(output: ProjectSkillsOutput, raw: string | undefined): PruneCheck {
+    if (raw === undefined || raw.trim() === '') {
+        return { ok: false, message: '--prune 需要至少一个技能名（逗号分隔）' };
+    }
+    const requested = [...new Set(raw.split(',').map((item) => item.trim()).filter((item) => item.length > 0))];
+    if (requested.length === 0) {
+        return { ok: false, message: '--prune 需要至少一个技能名（逗号分隔）' };
+    }
+    const entries = output.groups.flatMap((group) => group.entries);
+    const rejected: string[] = [];
+    for (const name of requested) {
+        const entry = entries.find((item) => item.name === name);
+        if (entry === undefined) {
+            rejected.push(`${name}（未在 skills: 段声明）`);
+            continue;
+        }
+        if (entry.exists) {
+            rejected.push(`${name}（技能文件存在，拒绝移除有效声明）`);
+        }
+    }
+    if (rejected.length > 0) {
+        return { ok: false, message: `拒绝执行（整批不写盘）：${rejected.join('；')}` };
+    }
+    return { ok: true, names: requested };
+}
+
+/** 渲染声明对账段（文本模式） */
+export function renderDeclarationAudit(output: ProjectSkillsOutput): string[] {
+    const audit = output.declarationAudit;
+    if (audit === undefined) return [];
+    if (audit.missing.length === 0 && audit.undeclared.length === 0) {
+        return ['声明对账：一致（声明集与 .iagent/skills/ 无差异）'];
+    }
+    const lines = ['声明对账：'];
+    for (const item of audit.missing) {
+        lines.push(`  - 缺失声明 [${item.role}] ${item.name}（文件不存在；可 --prune 移除）`);
+    }
+    for (const item of audit.undeclared) {
+        lines.push(`  - 未声明文件 ${item.path}（仅报告，不自动登记）`);
+    }
+    return lines;
+}
 
 /** 构造 skills 子命令。 */
 export function buildSkillsCommand(): Command {
@@ -33,7 +92,11 @@ export function buildSkillsCommand(): Command {
         .option('--dimension <dimension>', `按维度筛选（合法值：${SKILL_DIMENSIONS.join(' / ')}）`)
         .option('--sync-coverage', '由扫描基线与技能枚举对账并落盘 .iagent/skill-coverage.json')
         .option('--score', '只输出维度技能的自校验评分表（含缺陷明细）')
-        .action((options: { json?: boolean; phase?: string; scope?: string; dimension?: string; syncCoverage?: boolean; score?: boolean }) => {
+        .option('--prune <names>', '移除缺失声明（仅限文件不存在的声明；逗号分隔；其余整批拒绝）')
+        .action((options: {
+            json?: boolean; phase?: string; scope?: string; dimension?: string;
+            syncCoverage?: boolean; score?: boolean; prune?: string;
+        }) => {
             const filter: ProjectSkillFilter = {};
             if (options.phase !== undefined) {
                 if (!(SKILL_PHASES as readonly string[]).includes(options.phase)) {
@@ -68,6 +131,40 @@ export function buildSkillsCommand(): Command {
                     console.error(`WARN：${rebuilt.warn}`);
                 }
             }
+            // --prune 的守护校验必须基于**未筛选**的全量枚举
+            if (options.prune !== undefined) {
+                const full = collectProjectSkills(process.cwd());
+                const check = checkPruneNames(full, options.prune);
+                if (!check.ok) {
+                    if (options.json === true) {
+                        console.log(JSON.stringify({ error: 'prune-rejected', message: check.message }, null, 2));
+                    } else {
+                        console.error(check.message);
+                    }
+                    process.exitCode = 1;
+                    return;
+                }
+                const result = removeSkillFromConfig(process.cwd(), check.names);
+                const after = collectProjectSkills(process.cwd());
+                const payload = {
+                    action: 'prune',
+                    removed: result.removed,
+                    declarationAudit: after.declarationAudit ?? { missing: [], undeclared: [] },
+                };
+                if (options.json === true) {
+                    console.log(JSON.stringify(payload, null, 2));
+                    return;
+                }
+                console.log(
+                    result.removed.length > 0
+                        ? `已移除声明：${result.removed.join(', ')}`
+                        : '无声明被移除'
+                );
+                for (const line of renderDeclarationAudit(after)) {
+                    console.log(line);
+                }
+                return;
+            }
             const output = collectProjectSkills(process.cwd(), undefined, filter);
             if (options.json === true) {
                 console.log(JSON.stringify(output, null, 2));
@@ -78,5 +175,8 @@ export function buildSkillsCommand(): Command {
                 return;
             }
             console.log(renderSkillsText(output));
+            for (const line of renderDeclarationAudit(output)) {
+                console.log(line);
+            }
         });
 }

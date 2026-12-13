@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:aae2a5a6b0193f325a1b97df40289fa70542e169bb9856185f6511010a03c512"
+  generatedFingerprint: "sha256:bfba50b3c287077e69c36f18b31319b10db2dd086dd0ea382c2ae1c9d0eed3b4"
 ---
 
 生成服务端维度技能（dimension: service）—— 读取证据 → 维度关注点逐条采集 → 生成维度技能 → C1-C6 自检 → 双态注册。
@@ -79,7 +79,7 @@ metadata:
 
 ### 8. 已存在处理
 
-- **已存在处理**：复用逐份确认（确认重新生成 / 修改 / 跳过）与人工域标记（`<!-- 人工域:开始 -->` 与 `<!-- 人工域:结束 -->` 区间**逐字保留**，破损取保留侧——未闭合由开始标记至文末整体保留，嵌套或乱序取最外层最大连续区间）；全部跳过时正常结束。存量侧别技能（如 `frontend-design.md` / `backend-design.md`）MUST NOT 删除或改写，由覆盖复核归入 `legacy`。
+- **已存在处理**：复用逐份确认（确认重新生成 / 修改 / 跳过）与人工域标记（`<!-- 人工域:开始 -->` 与 `<!-- 人工域:结束 -->` 区间**逐字保留**，破损取保留侧——未闭合由开始标记至文末整体保留，嵌套或乱序取最外层最大连续区间）；全部跳过时正常结束。存量侧别技能（如 `frontend-design.md` / `backend-design.md`）MUST NOT 删除或改写，由覆盖复核归入 `legacy`。该禁令**只约束技能文件**；`.iagent/config.yaml` 的 `skills:` 声明条目按第 11 步声明对账逐份确认处置（缺失声明可经 `iagent skills --prune` 移除），MUST NOT 被解读为「声明永不可移除」。
 
 ### 9. 安全边界
 

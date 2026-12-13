@@ -389,9 +389,19 @@ ${CODEGRAPH_CLI_BOUNDARY}
    - 其余 6 个维度（\`owner=project-init\`：\`domain\` / \`architecture\` / \`data-contracts\` / \`integration\` / \`testing\` / \`build-release\`）→ 本步骤**内联**执行
    - \`status=not-applicable\` 的维度 MUST NOT 被派发，只记报告（含矩阵给出的依据）
 5. **逐维度处理**（每个维度独立走完）：证据采集 → 生成候选 → C1-C6 自检 → 已存在处理（逐份确认 + 人工域逐字保留）→ 写入
-6. **单点串行注册**：全部维度完成后由本步骤统一写 \`.iagent/config.yaml\` 的 \`skills:\` 段 —— \`frontend\` 维度 → frontend 组、\`service\` 维度 → backend 组、其余维度 → **project 组**；条目 MUST 写**裸名**（文件名主干，如 \`frontend-design\`，对应 \`.iagent/skills/<name>.md\`），MUST NOT 写路径形态（\`.iagent/skills/<name>.md\` 会被当成裸名拼成重复路径而读不到文件）；逐行段替换、保留注释与未知段（MUST NOT 重新序列化 YAML）；注册失败记 WARN，不回滚已生成文件
-7. **落盘覆盖清单**：写 \`.iagent/skill-coverage.json\`（结构见 \`src/core/skill-coverage.ts\` 的 \`writeCoverage\`）；写失败记 WARN 并继续
-8. **汇总报告**（见下）
+6. **单点串行注册**：全部维度完成后由本步骤统一写 \`.iagent/config.yaml\` 的 \`skills:\` 段 —— \`frontend\` 维度 → frontend 组、\`service\` 维度 → backend 组、其余维度 → **project 组**；条目 MUST 写**裸名**（文件名主干，如 \`frontend-design\`，对应 \`.iagent/skills/<name>.md\`），MUST NOT 写路径形态（\`.iagent/skills/<name>.md\` 会被当成裸名拼成重复路径而读不到文件）。
+   - **写回语义**：注册 = 逐条追加、移除 = 逐条删除；均走逐行段替换，只改目标条目行，段外注释、空行与未知配置段 MUST 逐字保留；MUST NOT 重新序列化 YAML，MUST NOT 用整段替换丢弃未参与本次操作的既有条目。
+   - 注册失败记 WARN，不回滚已生成文件。
+7. **声明对账与逐份确认**（注册之后、覆盖清单之前）：
+   - 读取 \`iagent skills --json\` 的 \`declarationAudit\`：\`missing\` = 声明了但解析不到文件，\`undeclared\` = 文件存在但未声明。
+   - \`missing\` 非空时**逐份**呈现（角色 + 名称 + 「文件不存在」），取得选择：「移除声明」/「保留」。
+   - 「移除声明」→ 调用 \`iagent skills --prune <name>\`（只接受缺失声明，其余整批拒绝）；失败记 WARN 继续。
+   - 「保留」→ 声明不动，记 WARN 并写明理由。
+   - \`undeclared\` 非空时**仅报告**，MUST NOT 自动写入 \`skills:\` 段。
+   - 本子步骤 MUST NOT 删除或改写任何技能文件；「存量侧别技能 MUST NOT 删除或改写」只约束文件，不约束声明条目。
+   - 读取 \`declarationAudit\` 失败记 WARN 并继续，MUST NOT 中断初始化。
+8. **落盘覆盖清单**：写 \`.iagent/skill-coverage.json\`（结构见 \`src/core/skill-coverage.ts\` 的 \`writeCoverage\`）；写失败记 WARN 并继续
+9. **汇总报告**（见下）
 
 - **委派输入（Stage Envelope 最小输入）**：只传路径与结构化字段 —— \`integration-mode: project-init\` 标记、扫描基线路径、五类文档路径、\`.iagent/config.yaml\` 路径、输出路径、该维度的 \`focusPoints\`；MUST NOT 内联制品正文或蒸馏协议全文（被委派技能自带同源协议）。被委派的生成侧 MUST NOT 写 \`.iagent/config.yaml\`（注册归第 6 步单点承担）。
 - **并发派发**：宿主具备子代理派发能力时，两个生成侧维度同回合并发派发（MUST NOT 串行等待）；派发失败自动重试一次，仍失败 → 该维度降级内联（见下）。

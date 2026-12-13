@@ -18,6 +18,7 @@
 | 2026-12-12 | add-skill-distill-selfcheck | skills | 维度技能蒸馏补生成后确定性自校验：四项内容核验（计数/锚点内容/覆盖矩阵/负向断言）+ 90% 阈值 + 缺陷驱动修复循环，填补「结构齐全≠内容正确」空白 [含测试] |
 | 2026-12-12 | harden-codegraph-lock-recovery | codegraph | CodeGraph 锁判定升级为四类锁产物 + 日志时间戳三元一致性：五态分流、unlock 语义纠正、锁冲突与 busy 分离，接入 6 技能与 doctor [含测试] |
 | 2026-12-12 | upgrade-review-multistage-dimensions | templates | 审查能力升级为 R1-R9 九维（含前端/后端/数据库/数据安全/通用安全）+ 维度单一源 + 设计/实现/代码三阶段分级阻断接入 [含测试/使用说明] |
+| 2026-12-13 | project-init-skill-consistency | skills | project-init 第 11 步新增声明对账（declarationAudit 双向差集 + doctor 双层告警）与受守护 --prune（仅缺失声明，整批拒绝），澄清「不删除」只约束文件 [含测试/使用说明] |
 
 ---
 
@@ -28,7 +29,7 @@
 | config | 1 | align-config-rules (2026-12-07) |
 | doctor | 1 | doctor-orphans-and-docs-alignment (2026-12-07) |
 | spec | 2 | simplify-spec-update (2026-12-09), divergence-spec-fix (2026-12-12) |
-| skills | 3 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12) |
+| skills | 4 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12), project-init-skill-consistency (2026-12-13) |
 | templates | 2 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12) |
 | codegraph | 1 | harden-codegraph-lock-recovery (2026-12-12) |
 

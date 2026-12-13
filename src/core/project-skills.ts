@@ -27,6 +27,7 @@ import { SCORE_THRESHOLD, scoreSkill, type SkillDefect, type SkippedCheck } from
 import type { ProjectType, ProjectTypeConfidence } from './project-type.js';
 import {
     SKILLS_DIR_NAME,
+    normalizeSkillEntry,
     readProjectConfig,
     resolveActiveTools,
     type ProjectSkillGroup,
@@ -344,6 +345,37 @@ export interface ProjectSkillsOutput {
      * 增量字段：既有消费方只读 `groups` 时不受影响；`--dimension` 筛选态下同样输出。
      */
     coverage?: CoverageReview;
+    /**
+     * 声明集与磁盘集对账结论（增量字段）。
+     *
+     * 与 `coverage` 正交：`coverage` 回答「维度是否按矩阵生成」，本字段回答
+     * 「`skills:` 声明与 `.iagent/skills/` 文件是否一一对应」。两个方向都可见：
+     * `missing` = 声明了但没有文件；`undeclared` = 有文件但没有声明。
+     *
+     * 计算恒按全量进行（与筛选无关），输出口径与 `coverage` 一致。
+     */
+    declarationAudit?: SkillDeclarationAudit;
+}
+
+/** 单条缺失声明（已声明但解析不到文件） */
+export interface MissingSkillDeclaration {
+    role: ProjectSkillRole;
+    name: string;
+}
+
+/** 单条未声明文件（磁盘存在但未在 `skills:` 段登记） */
+export interface UndeclaredSkillFile {
+    name: string;
+    /** 项目相对 posix 路径 */
+    path: string;
+}
+
+/** 声明集与磁盘集的对账结论 */
+export interface SkillDeclarationAudit {
+    /** 已声明但解析不到文件 */
+    missing: MissingSkillDeclaration[];
+    /** `.iagent/skills/` 存在但未声明 */
+    undeclared: UndeclaredSkillFile[];
 }
 
 /** frontmatter 解析结果 */
@@ -675,6 +707,89 @@ function collectAllEntries(
     return { groups, entries: groups.flatMap((group) => group.entries) };
 }
 
+/** 对账扫描时排除的非技能文件（通常是说明文档） */
+const DECLARATION_SCAN_EXCLUDED = new Set(['README']);
+
+/**
+ * 扫描 `.iagent/skills/` 顶层 `*.md`，返回文件名主干集合。
+ *
+ * 只扫顶层（项目技能载体为平铺 `<name>.md`，不递归子目录）；`README.md`
+ * 等说明文档不计入技能集合。目录不存在返回空集合（合法终态）。
+ */
+export function scanSkillFiles(projectRoot: string): Set<string> {
+    const names = new Set<string>();
+    const dir = path.join(projectRoot, SKILLS_DIR_NAME);
+    let entries: fs.Dirent[];
+    try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+        return names;
+    }
+    for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        if (!entry.name.toLowerCase().endsWith('.md')) continue;
+        const stem = entry.name.slice(0, -'.md'.length);
+        if (stem.length === 0) continue;
+        if (DECLARATION_SCAN_EXCLUDED.has(stem)) continue;
+        names.add(stem);
+    }
+    return names;
+}
+
+/**
+ * 声明集 × 磁盘集求差（纯函数，无 I/O）。
+ *
+ * - `missing`：声明条目名不在「已解析存在的名称集合」中
+ * - `undeclared`：磁盘文件名不在任何声明条目中
+ *
+ * 条目名与磁盘主干都按 `normalizeSkillEntry` 口径归一（去路径与扩展名），
+ * 因此存量路径形态条目不会与裸文件名产生假差异。
+ *
+ * @param groups - config `skills:` 的角色分组
+ * @param files - `.iagent/skills/` 顶层文件名主干（`scanSkillFiles` 产出）
+ * @param resolvedNames - 已解析到文件的声明名（含宿主目录回退命中）；缺省时仅用 `files`
+ */
+export function auditSkillDeclarations(
+    groups: readonly { role: ProjectSkillRole; entries: readonly string[] }[],
+    files: ReadonlySet<string>,
+    resolvedNames?: ReadonlySet<string>,
+): SkillDeclarationAudit {
+    // 存在性集合 = 磁盘集合 ∪ 宿主回退命中集合
+    const existing = new Set<string>(files);
+    for (const name of resolvedNames ?? []) {
+        existing.add(normalizeSkillEntry(name));
+    }
+    const missing: MissingSkillDeclaration[] = [];
+    for (const group of groups) {
+        for (const raw of group.entries) {
+            const name = normalizeSkillEntry(raw);
+            if (name.length === 0) continue;
+            if (existing.has(name)) continue;
+            if (missing.some((item) => item.name === name && item.role === group.role)) continue;
+            missing.push({ role: group.role, name });
+        }
+    }
+    const declared = new Set<string>();
+    for (const group of groups) {
+        for (const raw of group.entries) {
+            const name = normalizeSkillEntry(raw);
+            if (name.length > 0) declared.add(name);
+        }
+    }
+    // 宿主回退命中的技能同样视为「已声明」—— 其文件不在 `.iagent/skills/` 中。
+    // 注意：这里只并入 `resolvedNames`，MUST NOT 并入 `files`
+    // （磁盘文件本身就是待判定的「可能未声明」集合）。
+    for (const name of resolvedNames ?? []) {
+        declared.add(normalizeSkillEntry(name));
+    }
+    const undeclared: UndeclaredSkillFile[] = [];
+    for (const name of [...files].sort()) {
+        if (declared.has(name)) continue;
+        undeclared.push({ name, path: toPosix(path.join(SKILLS_DIR_NAME, `${name}.md`)) });
+    }
+    return { missing, undeclared };
+}
+
 /** 覆盖清单重建结果（`--sync-coverage` 的返回值） */
 export interface CoverageRebuildResult {
     /** 对账后的清单（已按固定顺序规范化） */
@@ -806,10 +921,38 @@ export function collectProjectSkills(
     // 覆盖复核（无筛选时才输出：筛选态是「看某些维度」的子集视图，不是整体覆盖判定）
     // coverage 字段只在无筛选时输出（筛选态是子集视图，不构成整体覆盖判定），
     // 但覆盖率**计算**已在上面无条件完成，供自校验使用。
+    //
+    // declarationAudit 与 coverage 同口径：**计算恒按全量**，输出只在无筛选态
+    // （筛选态是子集视图，整体对账结论会误导为「这批维度即全部声明」）。
+    const declarationAudit = buildDeclarationAudit(config?.skills ?? [], skeleton, projectRoot);
     if (isUnfiltered) {
-        return { groups, coverage: coverageInput };
+        return { groups, coverage: coverageInput, declarationAudit };
     }
     return { groups };
+}
+
+/**
+ * 构造声明对账结论（薄封装：把已解析结果转成统一入参后委托 `auditSkillDeclarations`）。
+ *
+ * 存在性判定必须与 `resolveProjectSkillPath` **同一口径**：宿主目录回退命中的
+ * 技能不算缺失（否则会把 `.claude/skills/x/SKILL.md` 已存在的条目误报为缺失）。
+ * 因此把 `skeleton` 解析出的命中名作为 `resolvedNames` 传入 —— 对账算法本身
+ * 仍只有 `auditSkillDeclarations` 一处实现。
+ */
+function buildDeclarationAudit(
+    groups: readonly { role: ProjectSkillRole; entries: readonly string[] }[],
+    skeleton: readonly { role: ProjectSkillRole; items: { name: string; abs: string | null }[] }[],
+    projectRoot: string,
+): SkillDeclarationAudit {
+    const resolvedNames = new Set<string>();
+    for (const group of skeleton) {
+        for (const item of group.items) {
+            if (item.abs === null) continue;
+            const name = normalizeSkillEntry(item.name);
+            if (name.length > 0) resolvedNames.add(name);
+        }
+    }
+    return auditSkillDeclarations(groups, scanSkillFiles(projectRoot), resolvedNames);
 }
 
 /** 技能筛选选项（`iagent skills --phase / --scope / --dimension`） */

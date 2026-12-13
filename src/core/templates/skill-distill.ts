@@ -70,7 +70,8 @@ export const SKILL_DISTILL_SELFCHECK_LOOP = `- **缺陷驱动的修复循环**�
 /** 自校验评分报告（汇总报告中的必备段落） */
 export const SKILL_DISTILL_SCORE_REPORT = `- **自校验报告（汇总报告必备）**：逐维度给出 \`评分 / 100\`、是否达标、参与项数、缺陷数；未达标维度 MUST 逐条列出缺陷（检查类型 / 正文行号 / 声称值 / 实际值 / 证据位置）。MUST NOT 只报「C1-C6 通过」而不报自校验结论 —— 结构齐全不等于内容正确。多轮修复后收敛的维度 MUST 记录修复轮次与最终评分。`;
 
-/** 已存在处理（逐份确认 + 人工域标记，破损取保留侧） */export const SKILL_DISTILL_EXISTING_HANDLING = `- **已存在处理**：复用逐份确认（确认重新生成 / 修改 / 跳过）与人工域标记（\`<!-- 人工域:开始 -->\` 与 \`<!-- 人工域:结束 -->\` 区间**逐字保留**，破损取保留侧——未闭合由开始标记至文末整体保留，嵌套或乱序取最外层最大连续区间）；全部跳过时正常结束。存量侧别技能（如 \`frontend-design.md\` / \`backend-design.md\`）MUST NOT 删除或改写，由覆盖复核归入 \`legacy\`。`;
+/** 已存在处理（逐份确认 + 人工域标记，破损取保留侧） */
+export const SKILL_DISTILL_EXISTING_HANDLING = `- **已存在处理**：复用逐份确认（确认重新生成 / 修改 / 跳过）与人工域标记（\`<!-- 人工域:开始 -->\` 与 \`<!-- 人工域:结束 -->\` 区间**逐字保留**，破损取保留侧——未闭合由开始标记至文末整体保留，嵌套或乱序取最外层最大连续区间）；全部跳过时正常结束。存量侧别技能（如 \`frontend-design.md\` / \`backend-design.md\`）MUST NOT 删除或改写，由覆盖复核归入 \`legacy\`。该禁令**只约束技能文件**；\`.iagent/config.yaml\` 的 \`skills:\` 声明条目按第 11 步声明对账逐份确认处置（缺失声明可经 \`iagent skills --prune\` 移除），MUST NOT 被解读为「声明永不可移除」。`;
 
 /** 安全边界（两条显式禁令） */
 export const SKILL_DISTILL_SECURITY_BAN = `- **安全边界**：MUST NOT 写入凭据值（口令、密钥、令牌、连接串中的口令段，只写键名与位置），MUST NOT 写入可利用的绕过细节。`;
