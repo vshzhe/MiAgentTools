@@ -121,6 +121,11 @@ const IAGENT_COMMANDS: {
 ];
 
 /** 校验 shell 参数 */
+/** 全部 iagent 顶层命令名（`doctor` 的 docs 漂移检查以此为准，MUST NOT 另立清单） */
+export function listIagentCommandNames(): string[] {
+    return IAGENT_COMMANDS.map((command) => command.name);
+}
+
 export function isCompletionShell(value: string): value is CompletionShell {
     return value === 'bash' || value === 'powershell';
 }

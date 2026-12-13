@@ -25,13 +25,16 @@
 | 2026-12-13 | archive-docs-sync | spec | 归档收尾新增 docs 对账（轻量幂等，只核命令数/测试规模/清单/新增条目）+ 写入面九条逐条列举 + 批量归档批后单点 [含测试/使用说明] |
 
 ---
+| 2026-12-13 | doctor-docs-drift | doctor | `iagent doctor` 新增 docs 检查面：只读比对文档机械事实（命令数/测试文件数/模板数），检出漂移报 docs-fact-drift [含测试/使用说明] |
+
+---
 
 ## 模块统计
 
 | 模块 | 归档数 | 变更列表 |
 |------|-------|---------|
 | config | 1 | align-config-rules (2026-12-07) |
-| doctor | 1 | doctor-orphans-and-docs-alignment (2026-12-07) |
+| doctor | 2 | doctor-orphans-and-docs-alignment (2026-12-07), doctor-docs-drift (2026-12-13) |
 | spec | 3 | simplify-spec-update (2026-12-09), divergence-spec-fix (2026-12-12), archive-docs-sync (2026-12-13) |
 | skills | 4 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12), project-init-skill-consistency (2026-12-13) |
 | templates | 3 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13) |
