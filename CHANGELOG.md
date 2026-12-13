@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [6.0.0] - 2026-12-13
+
+### Changed
+
+- **教训库落点由 `.iagent/lessons/` 迁至 `docs/lessons/`**（`src/core/lessons.ts`）：`.iagent/` 整目录被 `.gitignore` 忽略，教训因此无法入库、无法随仓库分发给团队；`docs/` 已纳管，改落点即可入库，**无需修改 `.gitignore`**。`iagent lessons` 的命令选项与 `--json` 字段形状不变，仅 `path` 字段值变为 `docs/lessons/<topic>.md`。
+- **新增一次性迁移 `migrateLessonsToDocs`**：内置 `iagent init` / `iagent update`（位于配置读取之前，与既有旧装机迁移同一前置纪律）。整文件搬运（不重新序列化条目）、冲突不覆盖（保留两侧 + WARN）、幂等（旧落点不存在即返回）、失败保留源文件且不阻断。
+- **过渡期读取回退**：`docs/lessons/` 缺失某 topic 时，若 `.iagent/lessons/` 存在同名文件（尚未迁移）仍读取并记 WARN 提示运行 `iagent update`；新位置**优先**，同一 topic 两侧并存时只取新位置，不合并。
+- **协议与文档表述同步**：`rule-loading-protocol.ts` 的教训库路径、`AGENTS.md` 规则 12 一并更新为新落点。
+
 ## [5.11.0] - 2026-12-13
 
 ### Added
@@ -2467,7 +2476,7 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.11.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v6.0.0...HEAD
 [5.11.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.10.0...v5.11.0
 [5.10.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.1...v5.10.0
 [5.9.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.0...v5.9.1

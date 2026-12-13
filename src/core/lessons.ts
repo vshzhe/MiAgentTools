@@ -1,11 +1,15 @@
 /**
- * 教训库内核（`.iagent/lessons/<topic>.md`）。
+ * 教训库内核（`docs/lessons/<topic>.md`）。
  *
  * 「教训」是**实现期实然反馈**的沉淀：与 `.iagent/rules/*.md`（事前约束）、
  * `.iagent/skills/*.md`（人写设计规范）、`openspec/specs/<cap>/explorations.md`
  * （探索期按能力累积的记忆）语义分离，MUST NOT 互相替代或自动迁移。
  *
- * 契约见 `openspec/specs/lesson-capture/spec.md`；加载协议见
+ * **落点选择**：`docs/lessons/` 而非 `.iagent/lessons/` —— `docs/` 已被仓库纳管，
+ * 教训可随仓库分发给团队；`.iagent/` 整目录被 `.gitignore` 忽略，落在那里等于本机私有。
+ * 旧的 `.iagent/lessons/` 由 `migrateLessonsToDocs` 一次性迁移，读取侧保留过渡期回退。
+ *
+ * 契约见 `openspec/specs/lesson-loading-contract/spec.md`；加载协议见
  * `src/core/templates/lessons-protocol.ts`。
  *
  * 设计要点：
@@ -20,11 +24,17 @@ import { createHash } from 'node:crypto';
 import { isSkillType, type SkillType } from './config.js';
 import { IAGENT_DIR_NAME, RULES_DIR_NAME } from './project-config.js';
 
-/** 教训库目录名（相对 `.iagent/`） */
+/** 教训库父目录（仓库内，可分发） */
+export const LESSONS_PARENT_DIR = 'docs';
+
+/** 教训库目录名（相对项目根） */
 export const LESSONS_SUBDIR = 'lessons';
 
 /** 教训库项目相对路径（正斜杠） */
-export const LESSONS_DIR_NAME = path.join(IAGENT_DIR_NAME, LESSONS_SUBDIR).replaceAll('\\', '/');
+export const LESSONS_DIR_NAME = `${LESSONS_PARENT_DIR}/${LESSONS_SUBDIR}`;
+
+/** 旧落点（相对项目根）：仅用于迁移与过渡期读取回退，MUST NOT 写新条目 */
+export const LEGACY_LESSONS_DIR_NAME = `${IAGENT_DIR_NAME}/${LESSONS_SUBDIR}`;
 
 /** topic 名合法形态（kebab-case，与 `iagent generate --name` 同规则） */
 const TOPIC_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -159,6 +169,11 @@ export function isLessonStatus(value: string): value is LessonStatus {
 
 /** topic 文件的绝对路径 */
 export function lessonFilePath(projectRoot: string, topic: string): string {
+    return path.join(projectRoot, LESSONS_PARENT_DIR, LESSONS_SUBDIR, `${topic}.md`);
+}
+
+/** 旧落点下 topic 文件的绝对路径（仅迁移与读取回退使用） */
+export function legacyLessonFilePath(projectRoot: string, topic: string): string {
     return path.join(projectRoot, IAGENT_DIR_NAME, LESSONS_SUBDIR, `${topic}.md`);
 }
 
@@ -398,32 +413,64 @@ export function findByFingerprint(
     return null;
 }
 
-/** 读取教训库（不存在的 topic 目录视为空库，BS-2） */
+/**
+ * 读取教训库（不存在的 topic 目录视为空库，BS-2）。
+ *
+ * **过渡期读取回退**：`docs/lessons/` 缺失某 topic 时，若 `.iagent/lessons/` 存在同名
+ * 文件（尚未迁移），仍读取它并记 WARN 提示运行 `iagent update`。新位置**优先**且
+ * 不与旧位置合并 —— 同一 topic 两侧并存时只取 `docs/lessons/`。
+ */
 export function readLessonStore(projectRoot: string, topic?: string): LessonStore {
     const warnings: string[] = [];
-    const lessonsDir = path.join(projectRoot, IAGENT_DIR_NAME, LESSONS_SUBDIR);
-    if (!fs.existsSync(lessonsDir)) {
-        return { entries: [], topics: [], warnings };
-    }
-    let files: string[];
-    try {
-        files = fs
-            .readdirSync(lessonsDir)
-            .filter((name) => name.endsWith('.md'))
-            .sort();
-    } catch (error) {
-        warnings.push(`教训库读取失败（已跳过）：${describeError(error)}`);
-        return { entries: [], topics: [], warnings };
-    }
-    if (topic !== undefined) {
-        files = files.filter((name) => name.slice(0, -'.md'.length) === topic);
-    }
     const topics: string[] = [];
     const entries: LessonEntry[] = [];
-    for (const file of files) {
-        const bare = file.slice(0, -'.md'.length);
+
+    const readDir = (dir: string, relPrefix: string): Map<string, string> => {
+        const byTopic = new Map<string, string>();
+        let files: string[];
+        try {
+            files = fs
+                .readdirSync(dir)
+                .filter((name) => name.endsWith('.md'))
+                .sort();
+        } catch (error) {
+            warnings.push(`教训库读取失败（已跳过）：${describeError(error)}`);
+            return byTopic;
+        }
+        for (const file of files) {
+            const bare = file.slice(0, -'.md'.length);
+            if (topic !== undefined && bare !== topic) continue;
+            byTopic.set(bare, path.join(dir, file));
+        }
+        void relPrefix;
+        return byTopic;
+    };
+
+    // 新位置优先
+    const primary = new Map<string, string>();
+    const primaryDir = path.join(projectRoot, LESSONS_PARENT_DIR, LESSONS_SUBDIR);
+    if (fs.existsSync(primaryDir)) {
+        for (const [bare, full] of readDir(primaryDir, LESSONS_DIR_NAME)) {
+            primary.set(bare, full);
+        }
+    }
+
+    // 过渡期回退：旧位置独有 topic
+    const secondaryDir = path.join(projectRoot, IAGENT_DIR_NAME, LESSONS_SUBDIR);
+    if (fs.existsSync(secondaryDir)) {
+        for (const [bare, full] of readDir(secondaryDir, LEGACY_LESSONS_DIR_NAME)) {
+            if (primary.has(bare)) continue;   // 新位置优先，不合并
+            primary.set(bare, full);
+            warnings.push(
+                `教训 topic「${bare}」仍位于旧落点 ${LEGACY_LESSONS_DIR_NAME}/，尚未迁移（运行 iagent update 迁移到 ${LESSONS_DIR_NAME}/）`,
+            );
+        }
+    }
+
+    for (const bare of [...primary.keys()].sort()) {
+        const absolute = primary.get(bare);
+        if (absolute === undefined) continue;
         topics.push(bare);
-        const absolute = path.join(lessonsDir, file);
         let content: string;
         try {
             content = fs.readFileSync(absolute, 'utf8');
@@ -436,6 +483,84 @@ export function readLessonStore(projectRoot: string, topic?: string): LessonStor
         entries.push(...parsed.entries);
     }
     return { entries, topics, warnings };
+}
+
+/** 迁移结果 */
+export interface LessonMigrationResult {
+    /** 成功迁移的 topic（按字典序） */
+    migrated: string[];
+    /** 因目标已存在而跳过（两侧保留）的 topic */
+    conflicts: string[];
+    /** 迁移过程中的 WARN（失败原因等） */
+    warnings: string[];
+}
+
+/**
+ * 把旧落点 `.iagent/lessons/*.md` 一次性迁移到 `docs/lessons/`.
+ *
+ * 纪律（与配置迁移同源）：
+ *   - **内容保真**：整文件复制后删源，MUST NOT 重新序列化条目；
+ *   - **冲突不覆盖**：目标已存在时保留两侧并记 WARN（合并需按条目指纹去重，属独立能力）；
+ *   - **幂等**：旧落点不存在时直接返回；
+ *   - **失败非阻断**：读取 / 写入 / 删除失败记 WARN 并保留源文件。
+ */
+export function migrateLessonsToDocs(projectRoot: string): LessonMigrationResult {
+    const result: LessonMigrationResult = { migrated: [], conflicts: [], warnings: [] };
+    const legacyDir = path.join(projectRoot, IAGENT_DIR_NAME, LESSONS_SUBDIR);
+    if (!fs.existsSync(legacyDir)) {
+        return result;
+    }
+    let files: string[];
+    try {
+        files = fs.readdirSync(legacyDir).filter((name) => name.endsWith('.md')).sort();
+    } catch (error) {
+        result.warnings.push(`旧教训库读取失败（未迁移）：${describeError(error)}`);
+        return result;
+    }
+    if (files.length === 0) {
+        return result;
+    }
+    const targetDir = path.join(projectRoot, LESSONS_PARENT_DIR, LESSONS_SUBDIR);
+    try {
+        fs.mkdirSync(targetDir, { recursive: true });
+    } catch (error) {
+        result.warnings.push(`教训库目标目录创建失败（未迁移）：${describeError(error)}`);
+        return result;
+    }
+    for (const file of files) {
+        const source = path.join(legacyDir, file);
+        const target = path.join(targetDir, file);
+        if (fs.existsSync(target)) {
+            const bare = file.slice(0, -'.md'.length);
+            result.conflicts.push(bare);
+            result.warnings.push(
+                `教训 topic「${bare}」迁移冲突：${LESSONS_DIR_NAME}/${file} 已存在，保留两侧未覆盖`,
+            );
+            continue;
+        }
+        let content: string;
+        try {
+            content = fs.readFileSync(source, 'utf8');
+        } catch (error) {
+            result.warnings.push(`旧教训文件 ${file} 读取失败（未迁移）：${describeError(error)}`);
+            continue;
+        }
+        try {
+            fs.writeFileSync(target, content, 'utf8');
+        } catch (error) {
+            result.warnings.push(`教训文件 ${file} 写入新落点失败（未迁移）：${describeError(error)}`);
+            continue;
+        }
+        try {
+            fs.unlinkSync(source);
+        } catch (error) {
+            result.warnings.push(
+                `教训文件 ${file} 已复制到新落点，但旧文件删除失败（请手动删除）：${describeError(error)}`,
+            );
+        }
+        result.migrated.push(file.slice(0, -'.md'.length));
+    }
+    return result;
 }
 
 /** 错误文本（失败原因须可读） */
@@ -467,8 +592,8 @@ function sameContent(a: LessonEntry, b: LessonEntry): boolean {
  * 旧条目标「待合并」→ 追加新条目 → 写回。**无文件锁**（D13）；并发竞争由
  * `verifyLessons` 的重复诊断兜底。
  *
- * 目录边界（D12）：`.iagent/` 不存在时只创建 `.iagent/lessons/`，
- * MUST NOT 创建 `config.yaml` 或 `rules/` —— 该例外是刻意为之，勿「修正」为完整 init。
+ * 目录边界（D12）：`docs/lessons/` 不存在时只创建该目录，
+ * MUST NOT 创建 `.iagent/` 下的 `config.yaml` 或 `rules/` —— 该例外是刻意为之，勿「修正」为完整 init。
  *
  * 失败处置（D9）：写盘 / 建目录失败时把错误放进 `warnings` 并返回 outcome，
  * MUST NOT 抛错，以免阻断调用方的阶段收尾。
@@ -536,7 +661,7 @@ export function appendLesson(projectRoot: string, input: NewLessonInput): Append
     const body = nextEntries.map((entry) => renderLessonEntry(entry)).join('\n\n');
     const output = `${body}\n`;
 
-    // 惰性创建：只建 `.iagent/lessons/`，不碰 config.yaml / rules/（D12）
+    // 惰性创建：只建 `docs/lessons/`，不碰 `.iagent/` 的 config.yaml / rules/（D12）
     const lessonsDir = path.dirname(target);
     if (!fs.existsSync(lessonsDir)) {
         try {

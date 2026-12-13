@@ -47,6 +47,7 @@ import { ensureDir, writeFile, readFileIfExists, writeSkillReferences, removeDir
 import { runLegacyMigration, type LegacyMigrationReport } from '../core/legacy-migration.js';
 import { cleanupMisplacedCommands, type MisplacedCleanupResult } from '../core/command-artifacts.js';
 import { runSkillIdMigration, type SkillIdMigrationReport } from '../core/skill-id-migration.js';
+import { migrateLessonsToDocs } from '../core/lessons.js';
 import {
     ORCHESTRATOR_AGENT_ID,
     writeOpenCodeProjectArtifacts,
@@ -165,6 +166,16 @@ export function runUpdate(projectRoot: string, options: UpdateOptions = {}): Upd
 
     // 0.2 legacy 下划线技能目录 → canonical kebab-case 迁移（须先于产物生成）
     const skillIdMigration = runSkillIdMigration(projectRoot);
+
+    // 0.25 教训库落点迁移（`.iagent/lessons/` → `docs/lessons/`，幂等、失败非阻断）
+    //      与 0 同一前置纪律：迁移须早于任何读取；冲突不覆盖（保留两侧 + WARN）。
+    const lessonMigration = migrateLessonsToDocs(projectRoot);
+    for (const warning of lessonMigration.warnings) {
+        console.warn(`  ! ${warning}`);
+    }
+    if (lessonMigration.migrated.length > 0) {
+        console.log(`  教训库已迁移到 docs/lessons/：${lessonMigration.migrated.length} 个 topic`);
+    }
 
     // 0.3 规则文件重建/修复（须先于读 config：修复结果立即可被 readProjectConfig 读到，
     //     missingRuleFiles 不因缺失误报；也须后于 0 legacy 迁移 —— 迁移产物优先落盘）。
