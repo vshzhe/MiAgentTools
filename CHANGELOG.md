@@ -7,6 +7,19 @@
 
 ## [Unreleased]
 
+## [5.10.0] - 2026-12-13
+
+### Added
+
+- **归档收尾的 docs 对账**（`src/core/templates/workflows/spec-archive.ts` 新增 Step 4.9）：归档前对 `docs/project/README.md`、`docs/project/architecture/技术框架.md`、`docs/project/modules/模块与功能点.md` 与 `AGENTS.md` 做**轻量、幂等**的增量核对，只核可机械验证项（`iagent --help` 命令数 / `test/*.test.ts` 文件数与 vitest 用例数 / 模块与命令清单条目 / 本次新增能力条目）。无差异时零改动；`docs/project/` 不存在时跳过且不创建；对账失败记 WARN 不阻断归档；人工域标记区间逐字保留。
+- **批量归档的批后单点 docs 对账**（`spec-bulk-archive` 新增 Step 10.7）：并行归档单元 MUST NOT 各自写 docs，全部变更归档完成后由主代理统一对账一次，口径与单变更归档完全一致。
+- **归档写入面白名单逐条化**（`spec-archive`）：由原来的四类路径扩展为九条逐条列举（新增三份 docs 与 `AGENTS.md`），并明确 MUST NOT 使用 `docs/project/**` 通配；`database/` / `api/` / `security/` 仍排除在外。
+
+### Changed
+
+- **`AGENTS.md` 纳入归档可写范围**：仅用于补充仓库地图的模块清单与守则覆盖面条目，MUST NOT 改写既有守则措辞。
+- **`doctor-health-check` 规格补充边界说明**：明确 `iagent doctor` 的「文档事实与实测一致」是**体检口径**（只报），归档的 docs 对账是**主动对齐口径**（可写），两者互补而非重复实现。
+
 ## [5.9.1] - 2026-12-13
 
 ### Changed
@@ -2435,7 +2448,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.1...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.10.0...HEAD
+[5.10.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.1...v5.10.0
 [5.9.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.0...v5.9.1
 [5.9.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.8.0...v5.9.0
 [5.8.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.7.0...v5.8.0
