@@ -7,6 +7,17 @@
 
 ## [Unreleased]
 
+## [5.9.1] - 2026-12-13
+
+### Changed
+
+- **主 `SKILL.md` 字符预算由 20,000 放宽至 24,000**（`test/skill-size-budget.test.ts`）：500 行预算保持不变。实测 23 个技能快照显示行预算从未触发（最大 498/500），而字符预算绑定（7 个 ≥91%，3 个恰好 100%）—— 全量平均 43.6 字符/行，500 行等效约 21,800 字符，字符预算比行预算提前约 9% 生效，已退化为「第二道行预算」。新阈值 24,000 ÷ 500 = 48 字符/行，使其恢复「中文密度护栏」的原始定位。
+- **规格与文档同步**（`openspec/specs/template-generation/spec.md` / `AGENTS.md`）：明确字符预算为密度护栏、阈值的唯一可执行落点在测试常量、逐技能更紧预算（如 `iagent-spec-explore ≤ 250 行`）不得因放宽而移除；`AGENTS.md` 补齐此前缺失的字符预算表述。
+
+### Added
+
+- **「放宽不得填充」守护**（`test/skill-size-budget.test.ts`）：新增密度护栏推导、常规密度由行预算绑定、以及 23 个既有技能的字符数冻结基线三组断言，防止后续以「预算还有空间」为由向技能正文新增内容。
+
 ## [5.9.0] - 2026-12-13
 
 ### Added
@@ -2424,7 +2435,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.1...HEAD
+[5.9.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.0...v5.9.1
 [5.9.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.8.0...v5.9.0
 [5.8.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.7.0...v5.8.0
 [5.7.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.6.0...v5.7.0

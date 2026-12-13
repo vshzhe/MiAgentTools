@@ -317,7 +317,7 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   `iagent_review` / `iagent_proposal_review` / `iagent_migration_check`）；`spec` 兼具类型 id 与名称领域段
 - 技能 `description` 统一结构：**中文一句话用途 + 触发词（中英）+ `NOT for …（改用 X）` 排歧**；长度
   ≤ 1024（硬，Agent Skills 上限）、≥ 800 视为过长并软告警；英文化改写 MUST 保留原英文触发关键词
-- 技能主 `SKILL.md` 渐进披露：行数 ≤ 500（`test/skill-size-budget.test.ts` 守护）；主文件保留触发/阶段骨架/
+- 技能主 `SKILL.md` 渐进披露：行数 ≤ 500 **且字符数 ≤ 24,000**（`test/skill-size-budget.test.ts` 守护，阈值唯一可执行落点）；字符预算是中文密度护栏（24,000 ÷ 500 = 48 字符/行，常规密度由行预算绑定），放宽不得被用作填充内容的理由；主文件保留触发/阶段骨架/
   确认门/委派清单/护栏，参考性明细下沉 `references/*.md` 并以 `Read references/...` 引导按需加载
 - 模板正文中的指令引用以**规范形** `/iagent:<id>` 书写（单一源 `command-references.ts`），生成期按工具
   布局改写（Pi 为 `/iagent-<id>`）；未注册 id 由 `test/command-reference-refs.test.ts` 拦截

@@ -3,9 +3,14 @@
  *
  * 对应变更 improve-skill-progressive-disclosure 的
  * `template-generation / SKILL.md 渐进披露与尺寸预算`：
- *   1. 主 SKILL.md 行数 ≤ 500（软预算）且全文字符数 ≤ 20,000（双预算取更严格者）
+ *   1. 主 SKILL.md 行数 ≤ 500（软预算）且全文字符数 ≤ 24,000（双预算取更严格者）
  *   2. 主文件引用的 references/*.md 均存在于 SkillTemplate.references
  *   3. references 内容非空
+ *
+ * 字符预算的定位是**中文密度护栏**（`skill-size-budget-relax`）：
+ * `BUDGET_CHARS / BUDGET` = 48 字符/行。常规密度（低于 48）由行预算绑定，
+ * 仅病态中文密度才让字符预算先触发。本文件的 `BUDGET_CHARS` 是该阈值的
+ * **唯一可执行落点**（规格与 AGENTS.md 中的数值只作语义陈述）。
  */
 
 import { describe, it, expect } from 'vitest';
@@ -13,7 +18,10 @@ import { getSkillTemplates } from '../src/core/templates/index.js';
 import { generateSkillContent } from '../src/core/command-generation/index.js';
 
 const BUDGET = 500;
-const BUDGET_CHARS = 20000;
+const BUDGET_CHARS = 24000;
+
+/** 字符预算推导出的触发密度（字符/行）；仅高于此密度的技能由字符预算先绑定 */
+const DENSITY_THRESHOLD = BUDGET_CHARS / BUDGET;   // = 48
 
 describe('SKILL.md 渐进披露与尺寸预算', () => {
     const skills = getSkillTemplates();
@@ -122,5 +130,80 @@ describe('SKILL.md 渐进披露与尺寸预算', () => {
         ]) {
             expect(proto, `主协议未引用 ${p}`).toContain(p);
         }
+    });
+});
+
+describe('字符预算的密度护栏定位（skill-size-budget-relax）', () => {
+    const skills = getSkillTemplates();
+
+    it('阈值与行预算的推导关系为 48 字符/行', () => {
+        expect(BUDGET).toBe(500);
+        expect(BUDGET_CHARS).toBe(24000);
+        expect(DENSITY_THRESHOLD).toBe(48);
+    });
+
+    it('常规密度技能由行预算绑定（字符预算不先触发）', () => {
+        // 只要某技能密度低于 48 且行数未超 500，其字符数必然远低于预算。
+        // 这是「字符预算不是第二道行预算」的确定性证据。
+        const regular = skills
+            .map(({ template }) => {
+                const content = generateSkillContent(template, 'snapshot').fileContent;
+                const lines = content.split('\n').length;
+                return { name: template.name, lines, chars: content.length, density: content.length / lines };
+            })
+            .filter((item) => item.density < DENSITY_THRESHOLD);
+        expect(regular.length).toBeGreaterThan(0);
+        for (const item of regular) {
+            // 500 行 × 48 = 24000；密度低于 48 时 500 行内字符数必然 < 24000
+            expect(item.chars, `${item.name} 密度 ${item.density.toFixed(1)}`).toBeLessThanOrEqual(BUDGET_CHARS);
+        }
+    });
+
+    it('无技能因本次放宽而增加字符数（放宽不得填充）', () => {
+        // 冻结基线 = 本次变更（2026-12-13）实测值。若某技能字符数上涨，
+        // 说明以「放宽」为由新增了内容 —— 正是规格「放宽不得填充」要拦的。
+        const FROZEN: Record<string, number> = {
+            iagent_debug: 19999,
+            iagent_spec_apply: 19993,
+            iagent_project_init: 19978,
+            iagent_spec_propose: 19669,
+            iagent_workflow: 19169,
+            iagent_spec_bulk_archive: 18706,
+            iagent_spec_archive: 18328,
+            iagent_auto_workflow: 17124,
+            iagent_spec_verify_proposal: 14363,
+            iagent_feature_doc: 12564,
+            iagent_migration: 12554,
+            iagent_proposal_review: 11943,
+            iagent_spec_verify: 11077,
+            iagent_migration_check: 10560,
+            iagent_requirement_doc: 10302,
+            iagent_svn_commit: 9401,
+            iagent_spec_explore: 9142,
+            iagent_test: 8938,
+            iagent_review: 8027,
+            iagent_frontend_skill_gen: 7277,
+            iagent_backend_skill_gen: 6779,
+            iagent_spec_update: 5116,
+            iagent_commit: 3310,
+        };
+        const grown: string[] = [];
+        for (const { template } of skills) {
+            const frozen = FROZEN[template.name];
+            if (frozen === undefined) continue;   // 新增技能不在冻结面内
+            const length = generateSkillContent(template, 'snapshot').fileContent.length;
+            if (length > frozen) {
+                grown.push(`${template.name}: ${frozen} → ${length}`);
+            }
+        }
+        expect(grown).toEqual([]);
+    });
+
+    it('逐技能更紧预算未被本次放宽波及（spec_explore ≤ 250 行仍生效）', () => {
+        // 放宽只动 BUDGET_CHARS；逐技能更紧的行预算 MUST NOT 被移除或上调。
+        const entry = skills.find((s) => s.template.name === 'iagent_spec_explore');
+        expect(entry).toBeDefined();
+        const lines = generateSkillContent(entry!.template, 'snapshot').fileContent.split('\n').length;
+        expect(lines).toBeLessThanOrEqual(250);
     });
 });
