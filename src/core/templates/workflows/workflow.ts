@@ -7,7 +7,7 @@ import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { GATE_PROTOCOL_PREAMBLE, renderGateWhitelistSection } from '../prompt-gate.js';
 import { CODEGRAPH_MCP, skillDelegation } from '../tool-whitelist.js';
-import { renderVerifyChecklist } from '../verify-checklist.js';
+import { VERIFY_THRESHOLD, renderVerifyChecklist, renderVerifyThreshold } from '../verify-checklist.js';
 import {
     GATE_SKIP_IDS,
     LEGACY_AUTO_MODE_PARAM,
@@ -60,9 +60,9 @@ ${renderVerifyChecklist()}
 **Overall Score**: 89%
 \`\`\`
 
-评分口径（统一 90% 阈值——此前的 70%/90% 双档已移除）：
-- ≥90%：质量达标，可进入实现（PASS——按 3.5 收束进入实现 + 测试桥）
-- <90%：实现前需修订（FAIL——按 3.6 自动修复）
+评分口径（${renderVerifyThreshold('统一')}阈值——此前的 70%/90% 双档已移除）：
+- ≥${VERIFY_THRESHOLD}%：质量达标，可进入实现（PASS——按 3.5 收束进入实现 + 测试桥）
+- <${VERIFY_THRESHOLD}%：实现前需修订（FAIL——按 3.6 自动修复）
 
 ### 3.4 技术栈检测
 
@@ -78,7 +78,7 @@ ${renderVerifyChecklist()}
 
 ### 3.5 验证通过 → 收束并进入 Phase 3.7 交付桥
 
-当全部清单项 PASS（≥90%，含 B1-B7 边界清单）时：
+当全部清单项 PASS（≥${VERIFY_THRESHOLD}%，含 B1-B7 边界清单）时：
 
 1. **深度复查已并入同一轮** — B1-B7 边界清单与 D1-D10 在**同一次内联验证**中完成，MUST NOT 另起 \`iagent_proposal_review\` 子代理，也不存在第二次独立复查轮次
 2. 深度复查结论作为验证报告的一部分展示（每条结论附 \`文件:行\` 或章节锚点）
@@ -93,7 +93,7 @@ ${renderVerifyChecklist()}
 
 **FAIL 时不进入实现桥。** 仅在修复后经重新验证通过时才进入 Phase 3.7 实现 + 测试桥。
 
-任一清单项 FAIL（<90%）时，系统 MUST 在**同一主上下文**内自动修复：
+任一清单项 FAIL（<${VERIFY_THRESHOLD}%）时，系统 MUST 在**同一主上下文**内自动修复：
 
 1. **自动生成修复建议**：
    - 对每个 FAIL 项生成具体修复项（缺失场景、未完成小节）
@@ -335,7 +335,7 @@ Phase 2.0 预迁移验证与影响分析完成后，探索文件迁移与全部�
 
 **⛔ GATE: 实现 + 测试桥（强制停止，单一阻塞门）** — 内联验证（D1-D10 + B1-B7 清单）收束后，**一次呈现**「提案摘要 + 验证评分与证据摘要 + 深度复查清单结论 + 实现方案 + 测试与一致性门预告」，等待用户**一次确认**后进入实现。预告 MUST 说明：实现后将执行**自动单测补齐**（\`testGate.autoGenerate\` 默认 true）、范围内测试门、**实现一致性门**与三类证据判定；任一失败会阻断归档。需求文档选项已移除；本桥 MUST NOT 提供文档生成选项，MUST NOT 在实现阶段再设第二个确认门。
 
-- 就绪检查：proposal.md / design.md / specs/**/*.md / tasks.md 齐全；验证 PASS（≥90%）；深度复查清单（B1-B7）完成；apply instruction 状态 = ready（\`iagent spec instructions apply --change "<name>" --json\`；CLI 不可用读 tasks.md 推断）
+- 就绪检查：proposal.md / design.md / specs/**/*.md / tasks.md 齐全；验证 PASS（≥${VERIFY_THRESHOLD}%）；深度复查清单（B1-B7）完成；apply instruction 状态 = ready（\`iagent spec instructions apply --change "<name>" --json\`；CLI 不可用读 tasks.md 推断）
 - **三出口（一次呈现，禁止拆成多次停顿）**：① 确认 → 进入 Phase 4（含条件测试生成）；② 修改 → 回 Phase 2 调整制品或回 Phase 1 补决策，MUST NOT 进入实现；③ 拒绝 → 记录未确认状态并停止，不进入实现
 - **FAIL 不进入实现**：验证 FAIL、重验循环中或深度复查未收束时 MUST NOT 呈现本桥
 - 交付桥确认后 MUST 先写门账本再委派（见 Phase 4 首段）

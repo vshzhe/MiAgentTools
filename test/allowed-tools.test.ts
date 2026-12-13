@@ -358,11 +358,13 @@ describe('调用类白名单条目（MCP / Skill 委派 / 子代理派发）', (
         const dispatching = skills.filter(({ template }) =>
             parseEntries(template.allowedTools).includes('Agent')
         );
-        // 派发技能集合（回归锁）：propose / apply 内联 ⇒ migration（阈值降级）、
-        // spec-bulk-archive（并行单元）与 project-init（第 11 步并发派发两侧生成侧技能）保留子代理
+        // 派发技能集合（回归锁）：migration（阈值降级）、spec-bulk-archive（并行单元）、
+        // project-init（第 11 步并发派发两侧生成侧技能）与 spec-apply（条件多 agent：
+        // delegate + 单元≥3 + 文件不交叉）保留子代理派发
         expect(dispatching.map((s) => s.commandId).sort()).toEqual([
             'migration',
             'project-init',
+            'spec-apply',
             'spec-bulk-archive',
         ]);
         for (const { template } of dispatching) {

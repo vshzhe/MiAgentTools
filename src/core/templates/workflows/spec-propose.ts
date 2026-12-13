@@ -171,7 +171,7 @@ ${renderGateWhitelistSection({ variant: 'no-gate' })}
       - **每次写入后**运行 \`iagent spec validate --change "<name>" --partial\`：\`incomplete\` 表示「还没写」，不是错误；已存在但 \`invalid\` 的制品 MUST 修复而非直接覆盖
       - 并行读取失败时：串行重试该制品的生成
 
-   c. **design 可选**：无跨切面设计（纯配置/文档变更）时 MUST NOT 强制创建 \`design.md\`；\`status: optional\` 表示可生成但不阻塞 \`tasks\` 与 apply-ready
+   c. **design 触发判定（确定性，强制先判后写）**：design 可选（\`status: optional\` 不阻塞 \`tasks\` 与 apply-ready）；**需要**（任一命中）触及跨模块契约 / 数据迁移 / 性能并发 / 依赖变化，**不需要**纯配置、纯文档、单模块内部改动，判据不可得按「需要」fail-safe；结论 MUST 在报告留痕（产 / 不产 + 依据），不产时不建文件且就绪门跳过 \`### 架构影响\` 判定。**职责去重**：design 的 \`### 架构影响\` 只写模块职责 / 本变更影响 / 断裂风险并引用 proposal 的 \`### Impact Analysis\`，MUST NOT 复制其 \`## Why\` 背景或符号级影响表
 
    d. **若某制品需要用户输入**（上下文不清晰）：
       - 使用 **{{ASK_USER}} tool** 澄清
@@ -286,8 +286,9 @@ ${renderVerifyChecklist({ variant: 'propose-selfcheck' })}
 - 逐个遍历 \`specs/**/*.md\` 的 Requirement/Scenario 块，判定每个是否可测（历史 JSON-only 变更仅只读降级）
 - **可测场景** → MUST 生成一个带层级 + 优先级的 \`[测试]\` 任务
 - **硬约束覆盖**：handoff \`## 硬约束\` 每行列出的约束 MUST 至少有一个 \`[测试]\` 任务覆盖（测试任务覆盖相关硬约束），其 Scenario Ref 或验证描述能与对应 Spec Requirement 对齐
-- **不可测场景**（无可验证行为的纯文档 / 配置变更）→ MUST 仍然生成一个记录判定结论及其依据的 \`[测试]\` 任务，即「已评估、无需测试」，例如 \`- [ ] [测试][单元][P2] 4.2 评估：纯文档变更，无需测试（依据：无可验证行为）\`
+- **不可测场景**（无可验证行为的纯文档 / 配置变更）→ MUST 汇总到 \`tasks.md\` 末尾的变更级 \`## 不测清单\` 段（「已评估、无需测试」的留痕），逐条写 \`- <capability> / <Requirement> / <Scenario> — <判定依据>\`；MUST NOT 为每个不可测 Scenario 单独产出 \`[测试]\` 占位任务
   - 理由：留痕的判定结论使"未编写测试"可与"从未评估"区分 —— 与 \`iagent_test\` 的不测闸门同一原则
+  - 该清单是 \`scenario-without-test\` 的合法覆盖证据（三段式全路径精确匹配）；全部 Scenario 均可测时该段写固定字面量 \`无（全部 Scenario 均可测）\`
 - 测试任务依赖其对应的实现任务 —— 当某测试任务覆盖由另一任务实现的行为时，在任务描述中标注依赖，使 apply 串行调度它们
 - **可测场景任务配对（强制）**：每个可测 Scenario MUST 同时有实现类任务与 \`[测试]\` 任务以 \`Scenario Ref\` 覆盖；仅有实现任务时，提案自检 MUST 报 \`scenario-without-test\` 并补齐 \`[测试]\` 任务（或按不测清单留痕），MUST NOT 静默省略
 - **规范要点来源**：handoff \`## 规范要点\` 的来源清单 MUST 与 \`iagent rules --json\` 的 \`exists=true\` 集合一致（缺失源除外）；\`always\` / \`phase\` 层为蒸馏要点、\`onDemand\` 层为指针 + 一行摘要，两者合计 MUST 覆盖全部存在源

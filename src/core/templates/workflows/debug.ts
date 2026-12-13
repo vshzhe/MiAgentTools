@@ -9,7 +9,7 @@ import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { buildPromptGateBlock, BUG_DIMENSIONS, GATE_PROTOCOL_PREAMBLE, renderGateWhitelistSection } from '../prompt-gate.js';
 import { buildFlowchartBlock, FAULT_CHAIN_FLOW_COLUMNS } from '../flowchart-gate.js';
 import { CODEGRAPH_CLI, CODEGRAPH_MCP, skillDelegation } from '../tool-whitelist.js';
-import { renderVerifyChecklist } from '../verify-checklist.js';
+import { VERIFY_THRESHOLD, renderVerifyChecklist } from '../verify-checklist.js';
 import {
     CODEGRAPH_BUSY_LADDER,
     CODEGRAPH_CALL_DISCIPLINE,
@@ -491,7 +491,7 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 
 ### 7.2 验证 FAIL → 自动修复循环
 
-当任一维度得分低于阈值（<90%）时：
+当任一维度得分低于阈值（<${VERIFY_THRESHOLD}%）时：
 
 - 为每个未通过维度自动生成具体修复建议（如缺边界场景 → 向 spec 补场景）
 - 将修复应用到制品文件

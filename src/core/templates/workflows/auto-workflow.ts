@@ -6,7 +6,7 @@ import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 import { CODEGRAPH_MCP, skillDelegation } from '../tool-whitelist.js';
-import { renderVerifyChecklist } from '../verify-checklist.js';
+import { VERIFY_THRESHOLD, renderVerifyChecklist, renderVerifyThreshold } from '../verify-checklist.js';
 import {
     GATE_SKIP_IDS,
     LEGACY_AUTO_MODE_PARAM,
@@ -91,13 +91,13 @@ Phase 2 的探索文件迁移与全部制品生成 SHALL 由主 agent 内联执�
 - **固定清单（单一源渲染）**：${renderVerifyChecklist()}
 - **证据契约（强制）**：每条结论 MUST 带 \`文件:行\` 或制品章节锚点；**无证据的结论 MUST NOT 计入通过**；报告 MUST 落盘 \`.openspec-tmp/pipeline-<change-name>/verify-report.md\`，回执记 \`executionMode=inline\` / \`independence=self\` / \`readScope\`
 - **同上下文修复重跑（强制）**：FAIL 后在同一主上下文修复并按 \`fixDiff\` 只重跑受影响清单项；MUST NOT 新开验证代理、MUST NOT 重读未改动制品或全量重读；循环上限 3 次，超出暂停并报告
-- 计算覆盖率与总分（统一 90% 阈值）
+- 计算覆盖率与总分（${renderVerifyThreshold('统一')}阈值）
 - 从 config.yaml 的 context 探测技术栈
 - 完整报告正文 MUST NOT 内联进回执；父级仅在需要时读取 \`reportPath\` / 验证报告文件
 
 ### 3.3 处理结果
 
-**PASS (≥90%)**：
+**PASS (≥${VERIFY_THRESHOLD}%)**：
 - 展示「验证分数 + 逐项证据摘要 + 深度复查清单结论」—— 报告质量信息，但**不再展示需求文档桥、不再请求用户确认**
 - **门账本写入（委派前强制，双条件）**：仅当探索回执 \`flowBaselineConfirmed=true\` **且**验证 PASS（D1-D10 + B1-B7 全部收束）时，把门承载 id \`design-confirmation\` 写入 handoff 包 \`## 已确认门\` 段（\`| design-confirmation | verify |\`；只追加），并在**委派前校验存在**：
   - 写入失败或校验失败 → 停止并报告期望路径与原因，MUST NOT 进入 Phase 4
@@ -106,7 +106,7 @@ Phase 2 的探索文件迁移与全部制品生成 SHALL 由主 agent 内联执�
 - **自动修复后重建包**：若验证阶段自动修复改动制品，MUST 在验证通过后按新 \`sourceFingerprint\` 重建 handoff 包一次；重建失败 → \`incomplete\`，MUST NOT 进入 Phase 4
 - **自动转入 Phase 4**：在同一用户回合内继续（自动实现），不追加对该阶段技能的调用确认
 
-**FAIL (<90%)**：
+**FAIL (<${VERIFY_THRESHOLD}%)**：
 - 自动生成修复建议并在**同一主上下文**应用修复
 - 按 \`fixDiff\` 只重跑受影响清单项（MUST NOT 新开验证代理或全量重读；循环 ≤3）
 - 仍 FAIL 或超限时：[手动修改] [返回探索] [查看详细 diff]（不提供跳过验证直接实现的路径）
@@ -122,7 +122,7 @@ Phase 2 的探索文件迁移与全部制品生成 SHALL 由主 agent 内联执�
 
 ### 4.1 自动执行实现
 
-验证通过（≥90%，含 B1-B7）后：
+验证通过（≥${VERIFY_THRESHOLD}%，含 B1-B7）后：
 - 宣告：明确标题「## Auto-Apply Phase」
 - 展示：「验证通过 —— 自动进入实现阶段」
 - 构造实现上下文，包含：

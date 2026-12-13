@@ -170,11 +170,13 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //   - 2026-12-13 skill-size-budget-relax：初版基线（放宽前实测值）
         //   - 2026-12-13 archive-docs-sync：spec_archive +1956 / spec_bulk_archive +800，
         //     来源为归档 4.9「docs 对账」与批量归档 10.7「批后单点 docs 对账」两个新步骤
+        //   - 2026-12-13 improve-proposal-apply-pipeline：propose +389（design 触发判定）、
+        //     proposal_review +78（Phase 8 改为评分结论消费）；均为规格依据的功能新增
         const FROZEN: Record<string, number> = {
             iagent_debug: 19999,
             iagent_spec_apply: 19993,
             iagent_project_init: 19978,
-            iagent_spec_propose: 19669,
+            iagent_spec_propose: 20058,
             iagent_spec_archive: 20284,
             iagent_spec_bulk_archive: 19506,
             iagent_workflow: 19169,
@@ -182,7 +184,7 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_spec_verify_proposal: 14363,
             iagent_feature_doc: 12564,
             iagent_migration: 12554,
-            iagent_proposal_review: 11943,
+            iagent_proposal_review: 12021,
             iagent_spec_verify: 11077,
             iagent_migration_check: 10560,
             iagent_requirement_doc: 10302,

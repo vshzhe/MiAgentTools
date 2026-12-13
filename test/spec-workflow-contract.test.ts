@@ -643,3 +643,63 @@ describe('归档名冲突唯一化（improve-archive-name-collision）', () => {
     });
 });
 
+
+describe('apply 批调度与共享资源协议（spec-workflow-skills 回归）', () => {
+    const applyEntry = getSkillTemplates().find((item) => item.commandId === 'spec-apply');
+    const applyText = [
+        applyEntry?.template.instructions ?? '',
+        ...(applyEntry?.template.references ?? []).map((ref) => ref.content),
+    ].join('\n');
+
+    it('Scenario: 主 agent 分批实现 / 批内并行只读 / 同文件串行', () => {
+        expect(applyText).toContain('主 agent');
+        expect(applyText).toContain('批内并行只读');
+        expect(applyText).toContain('同一回合');
+        expect(applyText).toContain('MUST 串行');
+    });
+
+    it('Scenario: 跨阶段复用 propose 产出的包 / 独立调用产出包', () => {
+        expect(applyText).toContain('只读复用');
+        expect(applyText).toContain('MUST NOT 重产整包');
+        expect(applyText).toContain('按同一六节协议');
+    });
+
+    it('Scenario: 进度表跨批共享', () => {
+        expect(applyText).toContain('apply-progress.md');
+        expect(applyText).toContain('公开签名');
+    });
+
+    it('Scenario: 指纹不一致时重建', () => {
+        expect(applyText).toContain('sourceFingerprint');
+        expect(applyText).toContain('重建');
+    });
+
+    it('Scenario: 阶段结论只追加', () => {
+        expect(applyText).toContain('## 阶段结论');
+        expect(applyText).toContain('只追加');
+    });
+
+    it('Scenario: 空值处置不留空不编造', () => {
+        expect(applyText).toContain('记「无」');
+        expect(applyText).toContain('MUST NOT 编造');
+    });
+
+    it('Scenario: 包机制失效 fail-safe 降级', () => {
+        expect(applyText).toContain('fail-safe 降级');
+        expect(applyText).toContain('MUST NOT 阻断实现');
+    });
+
+    it('Scenario: 单任务批次直接实现', () => {
+        expect(applyText).toContain('单任务批');
+    });
+
+    it('Scenario: auto-mode 不豁免共享资源协议', () => {
+        expect(applyText).toContain('auto-mode');
+        expect(applyText).toContain('共享资源协议');
+    });
+
+    it('Scenario: 消费确定性 batchPlan', () => {
+        expect(applyText).toContain('batchPlan');
+        expect(applyText).toContain('按 `group` 串行');
+    });
+});

@@ -10,6 +10,7 @@ import { createChange } from '../src/core/spec/new-change.js';
 import { parseSpec } from '../src/core/spec/parser/spec-parser.js';
 import { parseTasks } from '../src/core/spec/parser/task-parser.js';
 import { buildConformance, renderConformanceReport } from '../src/core/spec/validation/conformance.js';
+import { indexUntestedList, parseUntestedList } from '../src/core/spec/parser/untested-list-parser.js';
 import { runSpecConformance, runSpecValidate } from '../src/commands/spec.js';
 
 function makeTempProject(): string {
@@ -262,5 +263,82 @@ describe('validate --conformance 严格模式', () => {
         const codes = result.diagnostics.map((item) => item.code);
         expect(codes).toContain('untested-scenario');
         expect(codes).toContain('requirement-without-task');
+    });
+});
+
+describe('不测清单作为覆盖证据（spec-conformance）', () => {
+    let projectRoot: string;
+    let changeRoot: string;
+
+    beforeEach(() => {
+        projectRoot = makeTempProject();
+        changeRoot = path.join(projectRoot, 'openspec', 'changes', 'untested-list');
+        fs.mkdirSync(changeRoot, { recursive: true });
+    });
+
+    afterEach(() => {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+
+    const IMPL_ONLY_TASKS = `## 1. 实现
+
+- [x] 1.1 [代码] 实现登录
+  - 文件：\`src/login.ts\`
+  - Spec Ref：auth / 登录
+  - Scenario Ref：成功登录
+`;
+
+    it('Scenario: 不测清单命中时不报缺测试', () => {
+        const specFile = writeSpec(changeRoot, 'auth', ['成功登录']);
+        const tasksBody = `${IMPL_ONLY_TASKS}\n## 不测清单\n\n- auth / 登录 / 成功登录 — 纯配置变更，无可验证行为\n`;
+        const tasksFile = writeTasks(changeRoot, tasksBody);
+        const entries = indexUntestedList(parseUntestedList(tasksBody));
+        const result = buildConformance([parseSpec(specFile)], parseTasks(tasksFile).tasks, {
+            tasksFilePath: tasksFile,
+            untestedScenarios: entries,
+        });
+        expect(result.findings.map((item) => item.code)).not.toContain('scenario-without-test');
+        expect(result.matrix[0].status).toBe('covered');
+        expect(result.matrix[0].coverageSource).toBe('untested-list');
+    });
+
+    it('Scenario: 不测清单不豁免可测 Scenario（未命中的 Scenario 仍报缺测试）', () => {
+        const specFile = writeSpec(changeRoot, 'auth', ['成功登录', '锁定账号']);
+        const tasksBody = `${IMPL_ONLY_TASKS}\n## 不测清单\n\n- auth / 登录 / 成功登录 — 纯配置变更\n`;
+        const tasksFile = writeTasks(changeRoot, tasksBody);
+        const param = {
+            tasksFilePath: tasksFile,
+            outputByTask: { '1.1': ['src/login.ts'] },
+        };
+        const withList = buildConformance([parseSpec(specFile)], parseTasks(tasksFile).tasks, {
+            ...param,
+            untestedScenarios: indexUntestedList(parseUntestedList(tasksBody)),
+        });
+        // 未命中清单的「锁定账号」仍报缺测试
+        expect(withList.findings.filter((f) => f.code === 'scenario-without-test')).toHaveLength(1);
+        expect(withList.findings.find((f) => f.code === 'scenario-without-test')?.message).toContain('锁定账号');
+    });
+
+    it('Scenario: 无清单时行为不变', () => {
+        const specFile = writeSpec(changeRoot, 'auth', ['成功登录']);
+        const tasksFile = writeTasks(changeRoot, IMPL_ONLY_TASKS);
+        const result = buildConformance([parseSpec(specFile)], parseTasks(tasksFile).tasks, {
+            tasksFilePath: tasksFile,
+            outputByTask: { '1.1': ['src/login.ts'] },
+        });
+        expect(result.findings.map((item) => item.code)).toContain('scenario-without-test');
+        expect(result.matrix[0].coverageSource).toBeUndefined();
+    });
+
+    it('报告渲染带不测清单豁免标记', () => {
+        const specFile = writeSpec(changeRoot, 'auth', ['成功登录']);
+        const tasksBody = `${IMPL_ONLY_TASKS}\n## 不测清单\n\n- auth / 登录 / 成功登录 — 纯配置变更\n`;
+        const tasksFile = writeTasks(changeRoot, tasksBody);
+        const result = buildConformance([parseSpec(specFile)], parseTasks(tasksFile).tasks, {
+            tasksFilePath: tasksFile,
+            untestedScenarios: indexUntestedList(parseUntestedList(tasksBody)),
+        });
+        const report = renderConformanceReport('untested-list', result);
+        expect(report).toContain('不测清单豁免');
     });
 });

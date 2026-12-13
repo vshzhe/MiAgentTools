@@ -16,7 +16,9 @@ import {
     DEFAULT_TEST_GATE,
     ensureProjectConfig,
     readProjectConfig,
+    resolveApply,
     resolveCompileCheck,
+    type ResolvedApply,
     type ResolvedCompileCheck,
     writeWorkflowsToConfig,
 } from '../core/project-config.js';
@@ -109,6 +111,7 @@ export function runConfigShow(projectRoot: string): string {
         lines.push('  .iagent/config.yaml 不存在（用 iagent init 创建）');
     }
     lines.push(...renderCompileCheckLines(projectConfig));
+    lines.push(...renderApplyLines(projectConfig));
     lines.push(`  testGate: autoGenerate=${projectConfig?.testGate?.autoGenerate ?? DEFAULT_TEST_GATE.autoGenerate}（自动补齐未覆盖单测）`);
     lines.push(`  生效 workflow（来源：${source}）：${resolved.workflows.length} 项`);
     for (const wf of resolved.workflows) {
@@ -150,6 +153,43 @@ function renderCompileCheckLines(
     const lines = [
         `  compileCheck: enabled=${config.enabled}, command=${command}, incremental=${config.incremental}, ` +
             `timeoutMs=${config.timeoutMs}, autoFix=${config.autoFix}, maxRetries=${config.maxRetries}（来源：${sourceLabel}）`,
+    ];
+    for (const warning of warnings) {
+        lines.push(`    WARN ${warning}`);
+    }
+    return lines;
+}
+
+/**
+ * 渲染生效批调度配置（`apply`）及其段级来源与回退告警。
+ *
+ * 只消费 `project-config.ts` 的解析结果，MUST NOT 在此另算默认值。
+ */
+function renderApplyLines(
+    projectConfig: ReturnType<typeof readProjectConfig>
+): string[] {
+    let resolution: ResolvedApply;
+    if (projectConfig) {
+        resolution = {
+            config: projectConfig.apply,
+            source: projectConfig.applySource,
+            warnings: projectConfig.applyWarnings,
+        };
+    } else {
+        resolution = resolveApply();
+    }
+    const { config, source, warnings } = resolution;
+    const sourceLabel =
+        source === 'default'
+            ? '默认值'
+            : warnings.length > 0
+              ? '用户配置（含回退字段）'
+              : '用户配置';
+    const dispatch =
+        config.maxParallelSubagents <= 1 ? '(纯内联)' : `(最多 ${config.maxParallelSubagents} 个)`;
+    const lines = [
+        `  apply: concurrency=${config.concurrency}, mergeAdjacent=${config.mergeAdjacent}, ` +
+            `maxParallelSubagents=${config.maxParallelSubagents}${dispatch}（来源：${sourceLabel}）`,
     ];
     for (const warning of warnings) {
         lines.push(`    WARN ${warning}`);

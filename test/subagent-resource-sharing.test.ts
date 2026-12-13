@@ -70,11 +70,13 @@ describe('A1–A4 · spec-apply 共享资源协议（单一源正文）', () => 
         expect(body).toContain('追加本批产出文件与公开签名');
     });
 
-    it('A2 派发协议改为主 agent 分批（不再每单元一个子代理）', () => {
+    it('A2 派发协议改为主 agent 分批（默认内联，条件派发）', () => {
         expect(body).not.toContain('每单元派发一个子代理');
         expect(body).not.toContain('每个派发单元一个子代理');
-        expect(body).toContain('主 agent 单 agent 分批实现');
+        // 默认主 agent 内联分批；条件多 agent 仅在 delegate + 单元≥3 + 文件不交叉时启用
+        expect(body).toContain('默认由主 agent 内联');
         expect(body).toContain('批内并行只读');
+        expect(body).toContain('条件派发');
     });
 
     it('A3 禁止项、缺口补查、公开签名定义与空值处置', () => {
@@ -308,7 +310,7 @@ describe('6.9–6.11 · handoff 包跨阶段协议', () => {
     it('6.11 单 agent 分批协议逐条可定位', () => {
         const apply = skillBody('iagent_spec_apply');
         const scenarios: [string, string][] = [
-            ['主 agent 分批', '主 agent 单 agent 分批实现'],
+            ['主 agent 分批', '默认由主 agent 内联'],
             ['批内并行只读', '批内并行只读'],
             ['产出登记表跨批共享', '## 已产出（跨单元可见）'],
             ['进度登记表', 'apply-progress.md'],

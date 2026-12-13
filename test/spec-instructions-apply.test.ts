@@ -353,3 +353,96 @@ describe('skip_specs instructions specs 冲突态', () => {
         expect(info.outputPath).toBe('');
     });
 });
+describe('taskList 结构化字段与 batchPlan（apply-scheduling）', () => {
+    let projectRoot: string;
+
+    beforeEach(() => {
+        projectRoot = makeTempProject();
+    });
+
+    afterEach(() => {
+        fs.rmSync(projectRoot, { recursive: true, force: true });
+    });
+
+    /** 写入含结构化字段的任务清单 */
+    function writeStructuredTasks(changeDir: string): void {
+        const lines = [
+            '# Tasks',
+            '',
+            '## 1. 实现',
+            '',
+            '- [ ] [测试][单元][P0] 1.1 覆盖结构化字段 [N4]',
+            '  - 文件：`src/a.ts`',
+            '  - 依赖：1.0',
+            '  - Spec Ref：auth / Markdown source',
+            '  - Scenario Ref：Read source',
+            '',
+            '- [ ] 1.2 无标签任务',
+        ];
+        fs.writeFileSync(path.join(changeDir, 'tasks.md'), `${lines.join('\n')}\n`);
+    }
+
+    it('Scenario: taskList 回显结构化字段', () => {
+        const changeDir = makeChange(projectRoot, 'structured-tasks');
+        writeMetadata(changeDir);
+        writeChangeJson(changeDir, { proposal: true, specs: true });
+        writeStructuredTasks(changeDir);
+
+        const result = getApplyInstructions(projectRoot, 'structured-tasks');
+        const first = result.taskList[0];
+        expect(first.id).toBe('1.1');
+        expect(first.kind).toBe('测试');
+        expect(first.testLevel).toBe('单元');
+        expect(first.priority).toBe('P0');
+        expect(first.specRefs).toEqual(['auth / Markdown source']);
+        expect(first.scenarioRefs).toEqual(['Read source']);
+        expect(first.dependencies).toEqual(['1.0']);
+        expect(first.files).toEqual(['src/a.ts']);
+        expect(first.group).toBe('1. 实现');
+        expect(first.nodeRefs).toEqual(['N4']);
+        // 既有字段语义不变
+        expect(first.checked).toBe(false);
+        expect(first.indent).toBe(0);
+        expect(first.text).toContain('[测试][单元][P0] 1.1');
+    });
+
+    it('Scenario: 结构化字段缺失不影响既有消费方', () => {
+        const changeDir = makeChange(projectRoot, 'plain-tasks');
+        writeMetadata(changeDir);
+        writeChangeJson(changeDir, { proposal: true, specs: true });
+        writeStructuredTasks(changeDir);
+
+        const result = getApplyInstructions(projectRoot, 'plain-tasks');
+        const second = result.taskList[1];
+        expect(second.id).toBe('1.2');
+        expect(second.kind).toBeNull();
+        expect(second.testLevel).toBeNull();
+        expect(second.priority).toBeNull();
+        expect(second.specRefs).toEqual([]);
+        expect(second.nodeRefs).toEqual([]);
+        expect(second.text).toContain('1.2 无标签任务');
+    });
+
+    it('Scenario: batchPlan 随 apply 上下文返回', () => {
+        const changeDir = makeChange(projectRoot, 'batch-plan');
+        writeMetadata(changeDir);
+        writeChangeJson(changeDir, { proposal: true, specs: true });
+        writeStructuredTasks(changeDir);
+
+        const result = getApplyInstructions(projectRoot, 'batch-plan');
+        expect(result.batchPlan).toBeDefined();
+        expect(result.batchPlan!.units.length).toBeGreaterThan(0);
+        expect(result.batchPlan!.units[0]).toHaveProperty('batch');
+        expect(result.batchPlan!.units[0]).toHaveProperty('serial');
+    });
+
+    it('batchPlan 不可派生时字段缺省（无任务）', () => {
+        const changeDir = makeChange(projectRoot, 'no-tasks');
+        writeMetadata(changeDir);
+        writeChangeJson(changeDir, { proposal: true, specs: true });
+        fs.writeFileSync(path.join(changeDir, 'tasks.md'), '# Tasks\n\n无任务\n');
+
+        const result = getApplyInstructions(projectRoot, 'no-tasks');
+        expect(result.batchPlan).toBeUndefined();
+    });
+});

@@ -12,6 +12,7 @@ import {
     VERIFY_THRESHOLD,
     VERIFY_SCORE_FORMULA,
     PROPOSE_SELF_CHECK_ITEMS,
+    renderVerifyThreshold,
 } from '../src/core/templates/verify-checklist.js';
 import { getSpecVerifyProposalSkillTemplate } from '../src/core/templates/workflows/spec-verify-proposal.js';
 import { getSpecVerifyChangeSkillTemplate } from '../src/core/templates/workflows/spec-verify.js';
@@ -135,5 +136,38 @@ describe('压缩自检清单与验证清单同源', () => {
         for (const item of PROPOSE_SELF_CHECK_ITEMS) {
             expect(item).toMatch(/Spec Ref|Scenario Ref|锚点|能力|节点|承接/);
         }
+    });
+});
+
+describe('阈值文本源自插值（verify-checklist-single-source）', () => {
+    it('Scenario: 五个技能正文阈值与 VERIFY_THRESHOLD 一致', () => {
+        expect(VERIFY_THRESHOLD).toBe(90);
+        const threshold = String(VERIFY_THRESHOLD);
+        const proposeInstructions = getSpecVerifyProposalSkillTemplate().instructions;
+        expect(proposeInstructions).toContain(`≥${threshold}%`);
+        expect(proposeInstructions).toContain(`<${threshold}%`);
+        expect(proposeInstructions).toContain(`unified ${threshold}%`);
+    });
+
+    it('Scenario: 阈值文本不含与常量冲突的手工副本', () => {
+        const threshold = String(VERIFY_THRESHOLD);
+        // 若模板出现 ≥NN% / <NN% 形式的阈值表述，必须是 VERIFY_THRESHOLD
+        const templates = [
+            getSpecVerifyProposalSkillTemplate().instructions,
+            getSpecVerifyChangeSkillTemplate().instructions,
+            getWorkflowSkillTemplate().instructions,
+            getAutoWorkflowSkillTemplate().instructions,
+            ...[getDebugSkillTemplate().references ?? []].map((refs) => refs.map((r) => r.content).join('\n')),
+        ];
+        for (const body of templates) {
+            for (const match of body.matchAll(/[≥<](\d+)%/g)) {
+                expect(match[1], `发现冲突阈值 ${match[0]}`).toBe(threshold);
+            }
+        }
+    });
+
+    it('Scenario: 阈值为单一可执行源 —— renderVerifyThreshold 随常量变化', () => {
+        expect(renderVerifyThreshold('统一')).toBe(`统一 ${VERIFY_THRESHOLD}%`);
+        expect(renderVerifyThreshold()).toBe(`统一 ${VERIFY_THRESHOLD}%`);
     });
 });

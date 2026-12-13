@@ -23,6 +23,7 @@ import { buildConformance } from './conformance.js';
 import { VERIFY_ANCHORS, ANCHOR_ARTIFACTS } from './anchors.js';
 import { IMPACT_FILES_ANCHOR, IMPACT_HANDOFF_ANCHOR } from '../../templates/divergence.js';
 import { findImpactHandoffGaps } from './divergence-check.js';
+import { indexUntestedList, parseUntestedList } from '../parser/untested-list-parser.js';
 
 /** 就绪门能力生效日期（此日之后创建的变更按新变更严格度判定） */
 export const READINESS_EFFECTIVE_DATE = '2026-11-22';
@@ -167,6 +168,9 @@ function checkCoverage(change: ParsedChange, diagnostics: ArtifactDiagnostic[]):
     }
     const result = buildConformance(change.specs, change.tasks.tasks, {
         tasksFilePath: change.tasks.filePath,
+        untestedScenarios: indexUntestedList(
+            parseUntestedList(change.tasks.rawContent),
+        ),
     });
     for (const finding of result.findings) {
         diagnostics.push({

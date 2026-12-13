@@ -2,13 +2,9 @@
 
 > 本文件是「影响面制品存在性判定」（流程节点 N3）与「影响范围一致性检查」（流程节点 N5，并入 D2/D3）的细则展开。主 SKILL 正文是唯一执行顺序；冲突时以主文件为准。
 
-## 1. 存在性判定矩阵（N3）
+## 1. 存在性判定（N3，已下沉 CLI）
 
-| 制品 | 判定锚点（由 `anchors.ts` 单一源渲染） | 缺失处置 |
-| :--- | :--- | :--- |
-| `proposal.md` 影响面 | `## Impact` 下的 `### Impact Analysis` 小节 | 检查点 SKIP 排除分母 |
-| `design.md` 影响面 | `## Context` 下的 `### 架构影响` 小节 | 同上 |
-| `tasks.md` 影响面 | `### Caller Updates` 小节 | 同上 |
+**正确性**：三制品存在性判定由 `iagent spec validate --ready` 的 `anchors` 判定承担（锚点定义单一源 `anchors.ts`），本技能 MUST NOT 重写锚点匹配。
 
 - 判定以**小节标题锚点**为准；语义等价标题（不同措辞指向同一内容）MAY 计为存在，MUST 能指出对应之处，拿不准标「待验证」且 MUST NOT 据此判 FAIL
 - 生成侧来源：三制品由 workflow / auto-workflow 影响分析产出；独立 `iagent-spec-propose` 路径可能无影响面小节 —— 属「影响分析未触发」，合法 SKIP

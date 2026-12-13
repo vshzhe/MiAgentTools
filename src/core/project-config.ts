@@ -115,10 +115,16 @@ export interface ResolvedProjectConfig {
     compileCheck: CompileCheckConfig;
     /** 生效的测试门配置（补全默认值后的完整值） */
     testGate: TestGateConfig;
+    /** 生效的批调度配置（补全默认值后的完整值） */
+    apply: ApplyConfig;
     /** 段级来源：段存在 = `config`（用户配置），段缺失 = `default`（默认值） */
     compileCheckSource: 'config' | 'default';
     /** 逐字段回退告警（非法取值回退默认值时给出，供 `iagent config show` 输出） */
     compileCheckWarnings: string[];
+    /** `apply:` 段级来源 */
+    applySource: 'config' | 'default';
+    /** `apply:` 段逐字段回退告警 */
+    applyWarnings: string[];
 }
 
 // ── 编译检查配置（compileCheck 单一源） ──────────────────────────
@@ -350,6 +356,160 @@ export function resolveTestGate(parsed?: ParsedTestGate): TestGateConfig {
     return { ...DEFAULT_TEST_GATE, ...(parsed?.values ?? {}) };
 }
 
+// ── 批调度配置（apply 单一源） ──────────────────────────────────
+
+/**
+ * 生效的批调度配置（`.iagent/config.yaml` 的 `apply:` 段）。
+ *
+ * 单一源：默认值只在 `DEFAULT_APPLY_CONFIG` 定义一次；技能模板 MUST NOT
+ * 各自定义一套默认值（缺段时经 `iagent config show` 读取生效值）。
+ */
+export interface ApplyConfig {
+    /** 每批单元数软上限（正整数；非法值回退默认） */
+    concurrency: number;
+    /** 相邻简单任务是否合并为一个派发单元 */
+    mergeAdjacent: boolean;
+    /** 单批允许派发的子代理数上限；1 = 不派发（纯内联），0 = 显式关闭 */
+    maxParallelSubagents: number;
+}
+
+/** 批调度默认值（单一源；缺段 / 缺字段 / 非法取值均回退到此处） */
+export const DEFAULT_APPLY_CONFIG: Readonly<ApplyConfig> = {
+    concurrency: 3,
+    mergeAdjacent: true,
+    maxParallelSubagents: 1,
+};
+
+/** `apply` 段的原始解析结果（仅含显式声明且合法的字段） */
+export interface ApplyRawConfig {
+    concurrency?: number;
+    mergeAdjacent?: boolean;
+    maxParallelSubagents?: number;
+}
+
+/** `apply` 段解析结果 */
+export interface ParsedApply {
+    /** 段是否出现在配置中 */
+    present: boolean;
+    values: ApplyRawConfig;
+    warnings: string[];
+}
+
+/** 生效批调度配置 + 来源标记 */
+export interface ResolvedApply {
+    config: ApplyConfig;
+    source: 'config' | 'default';
+    warnings: string[];
+}
+
+/** `apply` 段可识别的字段名（未知字段忽略并 WARN） */
+const APPLY_KEYS = ['concurrency', 'mergeAdjacent', 'maxParallelSubagents'] as const;
+
+/** 回退告警文本 */
+function applyFallbackWarning(field: string, rawValue: string, fallback: string | number): string {
+    return `apply: ${field} 非法，已回退默认值 ${fallback}（原值：${rawValue}）`;
+}
+
+/**
+ * 解析 config.yaml 的 `apply:` 段（与 `compileCheck` 同模式的极简 YAML 子集）。
+ *
+ * - 段缺失 → `present: false`（生效值全部取默认）；
+ * - 字段缺失 → 该字段留空（由 `resolveApply` 回退默认）；
+ * - 非法取值 → 不写入 `values`，记一条回退告警；
+ * - 未知字段 → 忽略并记告警（不阻断）。
+ *
+ * @param raw - config.yaml 原始内容
+ */
+export function parseApply(raw: string): ParsedApply {
+    const warnings: string[] = [];
+    const values: ApplyRawConfig = {};
+    const lines = raw.split(/\r?\n/);
+    const head = lines.findIndex((line) => /^apply:\s*(#.*)?$/.test(line));
+    if (head === -1) {
+        return { present: false, values, warnings };
+    }
+
+    for (let i = head + 1; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.trim() === '') {
+            continue;
+        }
+        // 段体结束：顶格行（下一个顶层键）
+        if (!/^\s+/.test(line)) {
+            break;
+        }
+        if (/^\s*#/.test(line)) {
+            continue;
+        }
+        const match = /^\s+([A-Za-z0-9_]+):\s*(.*)$/.exec(line);
+        if (!match) {
+            continue;
+        }
+        const field = match[1];
+        const rawValue = stripInlineComment(stripQuotes(match[2])).trim();
+        if (!(APPLY_KEYS as readonly string[]).includes(field)) {
+            warnings.push(`apply: 未知字段 ${field} 已忽略`);
+            continue;
+        }
+        if (field === 'mergeAdjacent') {
+            const lowered = rawValue.toLowerCase();
+            if (lowered === 'true' || lowered === 'false') {
+                values.mergeAdjacent = lowered === 'true';
+            } else {
+                warnings.push(applyFallbackWarning(field, rawValue, String(DEFAULT_APPLY_CONFIG.mergeAdjacent)));
+            }
+            continue;
+        }
+        // concurrency：正整数；maxParallelSubagents：非负整数（0 显式关闭）
+        const allowZero = field === 'maxParallelSubagents';
+        const valid = allowZero ? /^\d+$/.test(rawValue) : /^\d+$/.test(rawValue) && Number(rawValue) > 0;
+        if (valid) {
+            if (field === 'concurrency') {
+                values.concurrency = Number(rawValue);
+            } else {
+                values.maxParallelSubagents = Number(rawValue);
+            }
+        } else {
+            const fallbackNumber =
+                field === 'concurrency' ? DEFAULT_APPLY_CONFIG.concurrency : DEFAULT_APPLY_CONFIG.maxParallelSubagents;
+            warnings.push(applyFallbackWarning(field, rawValue, fallbackNumber));
+        }
+    }
+
+    return { present: true, values, warnings };
+}
+
+/** 由原始解析结果得到生效批调度配置（补全默认值 + 段级来源 + 逐字段回退告警） */
+export function resolveApply(parsed?: ParsedApply): ResolvedApply {
+    const source = parsed?.present ? 'config' : 'default';
+    const config: ApplyConfig = { ...DEFAULT_APPLY_CONFIG, ...(parsed?.values ?? {}) };
+    return { config, source, warnings: [...(parsed?.warnings ?? [])] };
+}
+
+/**
+ * 旧配置位置弃用检查（`openspec/config.yaml` 的 `apply` 字段）。
+ *
+ * 本工具从不生成 `openspec/config.yaml`；若目标项目手写了该文件且含 `apply`
+ * 相关字段，按「一次性 WARN 指向迁移目标」处理，MUST NOT 采用其取值。
+ *
+ * @param raw - `openspec/config.yaml` 的内容（不存在时传 undefined）
+ * @returns 告警行（空数组 = 无旧字段）
+ */
+export function detectLegacyApplyConfig(raw: string | undefined): string[] {
+    if (raw === undefined) {
+        return [];
+    }
+    const hasApplySection = /^apply:\s*(#.*)?$/m.test(raw);
+    const hasLegacyFields = /^\s+(concurrency|mergeAdjacent|incrementalCheck):/m.test(raw);
+    if (!hasApplySection && !hasLegacyFields) {
+        return [];
+    }
+    return [
+        'openspec/config.yaml 的 apply 配置已弃用（本工具从不生成该文件）：'
+        + '请迁移到 .iagent/config.yaml 的 apply: 段（concurrency / mergeAdjacent / maxParallelSubagents），旧取值不会被采用',
+    ];
+}
+
 /** 默认 config.yaml 内容 */
 export function defaultConfigFileContent(): string {
     return `# MiAgentTools 项目配置
@@ -401,6 +561,13 @@ tools:
 #   incremental: true        # 批调度每批结束后执行批后编译检查（复用同一命令）
 #   autoFix: true            # 编译失败后进入自动修复循环
 #   maxRetries: 3            # 自动修复重试上限
+
+# 批调度（spec-apply 的批计划；缺省时全部取默认值）
+# 唯一权威载体：本文件。openspec/config.yaml 的同名字段已弃用（只读一次 WARN）
+# apply:
+#   concurrency: 3             # 每批单元数软上限（正整数）
+#   mergeAdjacent: true        # 相邻简单任务是否合并为一个派发单元
+#   maxParallelSubagents: 1    # 单批允许派发的子代理数上限；1 = 不派发（纯内联），0 = 显式关闭
 `;
 }
 
@@ -943,12 +1110,19 @@ export function readProjectConfig(projectRoot: string): ResolvedProjectConfig | 
         compileCheckSource: 'default',
         compileCheckWarnings: [],
         testGate: { ...DEFAULT_TEST_GATE },
+        apply: { ...DEFAULT_APPLY_CONFIG },
+        applySource: 'default',
+        applyWarnings: [],
     };
     const compileCheck = resolveCompileCheck(parseCompileCheck(raw));
     resolved.compileCheck = compileCheck.config;
     resolved.compileCheckSource = compileCheck.source;
     resolved.compileCheckWarnings = compileCheck.warnings;
     resolved.testGate = resolveTestGate(parseTestGate(raw));
+    const apply = resolveApply(parseApply(raw));
+    resolved.apply = apply.config;
+    resolved.applySource = apply.source;
+    resolved.applyWarnings = apply.warnings;
 
     for (const type of rules) {
         const ruleFile = path.join(projectRoot, RULES_DIR_NAME, ruleFileNameFor(type));

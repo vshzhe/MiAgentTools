@@ -48,6 +48,18 @@ export const VERIFY_BOUNDARY_RULES = [
 /** 阈值（单一源；改动须单独显式确认） */
 export const VERIFY_THRESHOLD = 90;
 
+/**
+ * 渲染阈值引用文本（技能正文插值用）。
+ *
+ * 技能正文 MUST 通过本函数获取阈值数值，MUST NOT 手写 `90%` 作为唯一权威
+ * （`test/verify-checklist-single-source.test.ts` 的「阈值文本源自插值」守护）。
+ *
+ * @param suffix - 阈值后的说明（如「统一」「PASS」）
+ */
+export function renderVerifyThreshold(suffix = '统一'): string {
+    return `${suffix} ${VERIFY_THRESHOLD}%`;
+}
+
 /** 总分公式（单一源） */
 export const VERIFY_SCORE_FORMULA =
     'Overall Score = (D1 + D2 + D3 + D4 + D5 + sum(triggered D6-D10)) / (5 + triggered_count)';

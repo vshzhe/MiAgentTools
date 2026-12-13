@@ -16,6 +16,8 @@ import {
 } from '../src/core/templates/flowchart-gate.js';
 import { GATE_MUST_NOT_CONFIRM_ITEMS } from '../src/core/templates/prompt-gate.js';
 import { GATE_WHITELIST } from '../src/core/host-orchestration/protocol.js';
+import { SPEC_DRIVEN_SCHEMA } from '../src/core/spec/schema.js';
+import { PROPOSAL_TEMPLATE, DESIGN_TEMPLATE, TASKS_TEMPLATE } from '../src/core/spec/templates/index.js';
 
 /** 全量技能模板（模块级共用，供跨 describe 的契约断言使用） */
 const allSkills = getSkillTemplates();
@@ -1620,5 +1622,65 @@ describe('11.1-11.7 auto-migration 内联复查与上下文阈值', () => {
     it('source-scan 内联且不派生扫描子代理', () => {
         expect(migration).toContain('source-scan 由主 agent 内联执行');
         expect(migration).toContain('MUST NOT 派生源扫描子代理');
+    });
+});
+
+describe('制品生成协议：design 触发与不测清单（artifact-generation-protocol）', () => {
+    it('Scenario: Generate artifacts in dependency order —— schema 依赖序不变', () => {
+        // proposal → specs/design → tasks，design 保持可选依赖
+                const byId = new Map(SPEC_DRIVEN_SCHEMA.artifacts.map((a: { id: string }) => [a.id, a]));
+        expect(byId.get('proposal').requires).toEqual([]);
+        expect(byId.get('specs').requires).toEqual(['proposal']);
+        expect(byId.get('design').requires).toEqual(['proposal']);
+        expect(byId.get('tasks').requires).toEqual(['specs', 'design?']);
+    });
+
+    it('Scenario: 制品包含验证锚点 —— proposal/design/tasks 模板含三锚点', () => {
+                expect(PROPOSAL_TEMPLATE).toContain('### Impact Analysis');
+        expect(DESIGN_TEMPLATE).toContain('### 架构影响');
+        expect(TASKS_TEMPLATE).toContain('### Caller Updates');
+        expect(TASKS_TEMPLATE).toContain('[N<id>]');
+    });
+
+    it('Scenario: 跨契约变更产 design 且职责去重 —— design 模板不复制 proposal 影响表', () => {
+                // design 的架构影响表是模块级（模块/职责/影响/风险），不是符号级（符号/位置/上游影响）
+        expect(DESIGN_TEMPLATE).toContain('受影响模块');
+        expect(DESIGN_TEMPLATE).not.toContain('| 符号 | 位置 |');
+        expect(DESIGN_TEMPLATE).toContain('MUST NOT 复制 proposal');
+    });
+
+    it('Scenario: 不可测场景汇总为不测清单 —— tasks 模板含不测清单段', () => {
+                expect(TASKS_TEMPLATE).toContain('## 不测清单');
+        expect(TASKS_TEMPLATE).toContain('<capability> / <Requirement> / <Scenario> — <判定依据>');
+    });
+
+    it('Scenario: 终检按固定顺序执行 —— spec-propose 正文声明四步顺序', () => {
+        const instructions = getSkillTemplates().find((entry) => entry.template.name === 'iagent_spec_propose')?.template.instructions ?? '';
+        expect(instructions).toContain('partial 逐制品校验 → **就绪门');
+        expect(instructions).toContain('strict 终检 → handoff 包');
+    });
+
+    it('Scenario: Generation protocol is shared —— 三路径共用协议', () => {
+        const skillNames = getSkillTemplates().map((entry) => entry.template.name);
+        expect(skillNames).toContain('iagent_workflow');
+        expect(skillNames).toContain('iagent_auto_workflow');
+        expect(skillNames).toContain('iagent_spec_propose');
+    });
+
+    it('Scenario: 目标项目缺项目侧协议文件时降级 —— 正文声明 WARN 降级', () => {
+        const instructions = getSkillTemplates().find((entry) => entry.template.name === 'iagent_spec_propose')?.template.instructions ?? '';
+        expect(instructions).toContain('缺失时以本章内联要点为准并记 WARN');
+    });
+
+    it('Scenario: Validation failure is actionable —— 正文声明按诊断修复', () => {
+        const instructions = getSkillTemplates().find((entry) => entry.template.name === 'iagent_spec_propose')?.template.instructions ?? '';
+        expect(instructions).toContain('修复路径/行号诊断');
+    });
+
+    it('Scenario: 纯文档变更不产 design —— propose 含触发判定', () => {
+        const instructions = getSkillTemplates().find((entry) => entry.template.name === 'iagent_spec_propose')?.template.instructions ?? '';
+        expect(instructions).toContain('design 触发判定（确定性，强制先判后写）');
+        expect(instructions).toContain('design 可选');
+        expect(instructions).toContain('纯配置、纯文档、单模块内部改动');
     });
 });

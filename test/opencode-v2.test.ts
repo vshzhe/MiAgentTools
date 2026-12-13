@@ -318,9 +318,17 @@ describe('4.2 OpenCode 权限翻译完整性', () => {
                 'utf8'
             );
             expect(worker).toContain('resource: "iagent-test"');
-            expect(worker).not.toContain('action: subagent');
+            // spec-apply 正文含条件派发段（SUBAGENT_DISPATCH）⇒ 授予 subagent 动作
+            expect(worker).toContain('action: subagent');
             expect(worker).toContain('action: shell');
             expect(worker).toContain('resource: "pnpm "');
+
+            // 只读阶段（spec-explore）无派发段 ⇒ 不授予 subagent 动作
+            const exploreWorker = fs.readFileSync(
+                path.join(root, OPENCODE_AGENTS_DIR, `${openCodeAgentId('spec-explore')}.md`),
+                'utf8'
+            );
+            expect(exploreWorker).not.toContain('action: subagent');
 
             const migrationWorker = fs.readFileSync(
                 path.join(root, OPENCODE_AGENTS_DIR, `${openCodeAgentId('migration')}.md`),

@@ -119,13 +119,12 @@ describe('spec-verify-proposal：影响范围一致性检查（N3 存在性 / N5
     const instructions = getSpecVerifyProposalSkillTemplate().instructions;
 
     it('三制品存在且对齐：N3 锚点矩阵 + N5 三条对齐核查 + 细则读取引导', () => {
-        // N3 存在性判定（三制品小节锚点；锚点文本 MUST 来自 anchors.ts 单一源）
-        expect(instructions).toContain('## 影响面制品存在性判定（条件检查点，流程节点 N3）');
-        expect(instructions).toContain(`\`proposal.md\` 影响面 | \`## Impact\` 下的 \`### ${VERIFY_ANCHORS.impactAnalysis}\` 小节`);
-        expect(instructions).toContain(`\`design.md\` 影响面 | \`## Context\` 下的 \`### ${VERIFY_ANCHORS.architectureImpact}\` 小节`);
-        expect(instructions).toContain(`\`tasks.md\` 影响面 | \`### ${VERIFY_ANCHORS.callerUpdates}\` 小节`);
-        // N5 对齐核查三条
-        expect(instructions).toContain('## 影响范围一致性检查（条件检查点，并入 D2/D3，流程节点 N5）');
+        // N3 存在性判定已下沉 CLI（确定性判定由 --ready 的 anchors 判定承担）
+        expect(instructions).toContain('## 确定性判定（下沉 CLI，强制）');
+        expect(instructions).toContain('iagent spec validate --ready --json');
+        expect(instructions).toContain('确定性可判项 MUST 由 CLI 承担');
+        // N5 对齐核查三条（语义层保留）
+        expect(instructions).toContain('## 影响范围一致性检查（语义层，并入 D2/D3，流程节点 N5）');
         expect(instructions).toContain('**proposal Impact ↔ design 架构影响**');
         expect(instructions).toContain('**proposal Impact ↔ tasks 承接**');
         expect(instructions).toContain('**design 架构影响 ↔ specs 范围**');
@@ -146,27 +145,27 @@ describe('spec-verify-proposal：影响范围一致性检查（N3 存在性 / N5
         expect(instructions).toContain('MUST NOT 笼统放行');
     });
 
-    it('无影响面制品：SKIP 排除分母，不按 0 分拉低、不判 FAIL', () => {
-        // 触发范围：含独立 spec-propose 路径未产影响面小节
-        expect(instructions).toContain('**任一缺失**（影响分析未触发，含独立 spec-propose 路径未产影响面小节）');
-        // SKIP 处置：排除分母（不计入 triggered_count）
-        expect(instructions).toContain('标 **SKIP** 并从总分分母排除（不计入 triggered_count）');
-        expect(instructions).toContain('MUST NOT 按 0 分拉低总分');
-        // 与 D10 缺失处理先例同构
-        expect(instructions).toContain('MUST NOT 据此判 FAIL（对齐 D10 缺失处理先例）');
+    it('无影响面制品：存在性由 CLI 判定，语义层 SKIP 口径保留于细则', () => {
+        // 存在性判定由 CLI 承担，主文件声明下沉 + 不重复实现
+        expect(instructions).toContain('MUST NOT 重新实现');
+        const template = getSpecVerifyProposalSkillTemplate();
+        const ref = template.references?.find((r) => r.path === 'references/impact-consistency.md');
+        expect(ref?.content).toContain('从总分分母排除（不计入 triggered_count）');
+        expect(ref?.content).toContain('MUST NOT 按 0 分拉低总分');
     });
 
-    it('存量 JSON-only 降级：SKIP + WARN 且不阻断评分', () => {
-        expect(instructions).toContain('**存量 JSON-only 降级**（Markdown 缺失且仅有历史 JSON）→ **SKIP + WARN**');
-        expect(instructions).toContain('MUST NOT 阻断评分，验证报告注明该处置');
+    it('存量 JSON-only 降级：SKIP + WARN 且不阻断评分（细则保留）', () => {
+        const template = getSpecVerifyProposalSkillTemplate();
+        const ref = template.references?.find((r) => r.path === 'references/impact-consistency.md');
+        expect(ref?.content).toContain('SKIP + WARN');
     });
 
     it('references/impact-consistency.md 细则条目存在且含判定矩阵三节', () => {
         const template = getSpecVerifyProposalSkillTemplate();
         const ref = template.references?.find((r) => r.path === 'references/impact-consistency.md');
         expect(ref, 'references 数组缺少 references/impact-consistency.md 条目').toBeDefined();
-        // 细则三节：存在性判定矩阵 / 对齐核查规则 / 评分并入与处置
-        expect(ref?.content).toContain('## 1. 存在性判定矩阵（N3）');
+        // 细则三节：存在性判定（已下沉 CLI）/ 对齐核查规则 / 评分并入与处置
+        expect(ref?.content).toContain('## 1. 存在性判定（N3，已下沉 CLI）');
         expect(ref?.content).toContain('## 2. 对齐核查规则（N5）');
         expect(ref?.content).toContain('## 3. 评分并入与处置（D2/D3）');
         // 处置口径与主文件一致（SKIP 排除分母 / SKIP + WARN / 语义等价）

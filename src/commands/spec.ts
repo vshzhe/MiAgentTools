@@ -46,6 +46,7 @@ import {
     initChangeJson,
 } from '../core/spec/sidecar-writer.js';
 import { parseTasks } from '../core/spec/parser/task-parser.js';
+import { indexUntestedList, parseUntestedList } from '../core/spec/parser/untested-list-parser.js';
 import { findMarkdownFiles } from '../core/spec/parser/markdown-parser.js';
 import { parseProposal } from '../core/spec/parser/proposal-parser.js';
 import { parseDesign } from '../core/spec/parser/design-parser.js';
@@ -100,6 +101,47 @@ export interface TaskListItem {
     checked: boolean;
     /** 缩进空格数（层级信息） */
     indent: number;
+    /** 稳定任务编号（如 `1.1`）；解析不出时为 null */
+    id: string | null;
+    /** 类型标签（无标签时为 null） */
+    kind: '代码' | '测试' | 'DB脚本' | '使用说明' | null;
+    /** `[测试]` 层级子标注；非测试任务或未标注时为 null */
+    testLevel: '单元' | '功能' | null;
+    /** `[测试]` 优先级子标注；非测试任务或未标注时为 null */
+    priority: 'P0' | 'P1' | 'P2' | null;
+    /** Spec Ref（规范形态 `<capability> / <Requirement>`） */
+    specRefs: string[];
+    /** Scenario Ref */
+    scenarioRefs: string[];
+    /** `依赖:` 字段解析出的任务编号 */
+    dependencies: string[];
+    /** 目标文件 */
+    files: string[];
+    /** 产出路径 */
+    outputs: string[];
+    /** 所属 `## N` 任务组标题 */
+    group: string | null;
+    /** 功能流程图节点标注（`[N<id>]`） */
+    nodeRefs: string[];
+}
+
+/** 批计划单元 */
+export interface BatchPlanUnit {
+    /** 单元标识（取组标题或首个任务 id） */
+    id: string;
+    /** 该单元包含的任务 id */
+    tasks: string[];
+    /** 批次序号（从 1 开始） */
+    batch: number;
+    /** 是否必须串行（与本批其他单元存在文件交集） */
+    serial: boolean;
+    /** 派生依据 */
+    reason: 'group' | 'dependencies' | 'fileConflict';
+}
+
+/** 确定性批调度计划 */
+export interface BatchPlan {
+    units: BatchPlanUnit[];
 }
 
 /** apply 阶段动态指导 */
@@ -122,6 +164,8 @@ export interface ApplyInstructionsResult {
     };
     progress: { total: number; complete: number; remaining: number };
     taskList: TaskListItem[];
+    /** 确定性批调度计划（可选；派生失败时缺省） */
+    batchPlan?: BatchPlan;
     instruction: ApplyInstruction;
     /** 与 `status --json` 一致的制品状态集（含 optional / skipped / conflict） */
     artifacts: ExtendedArtifactStatus[];
@@ -1000,6 +1044,9 @@ export function runSpecConformance(
         tasksFilePath: tasksPath,
         skipSpecs: readSkipSpecs(changeRoot),
         legacyJson,
+        untestedScenarios: tasks === undefined
+            ? undefined
+            : indexUntestedList(parseUntestedList(tasks.rawContent)),
         ...(requiredRules !== undefined && options.rulesRead !== undefined
             ? { rules: { required: requiredRules, read: options.rulesRead, skip: options.rulesSkip ?? [] } }
             : {}),
@@ -1270,6 +1317,7 @@ export function getApplyInstructions(projectRoot: string, changeName: string): A
     const rawProgress = parseTaskProgress(changeRoot);
     const progress = rawProgress ?? { total: 0, complete: 0, remaining: 0 };
     const taskList = parseTaskList(changeRoot);
+    const batchPlan = deriveBatchPlan(taskList);
 
     // 必需集：applyRequires 的必需依赖闭包（可选依赖 `design?` 不计入），tasks 自身单独处理
     const requiredIds = requiredClosure(status.applyRequires).filter((id) => id !== 'tasks');
@@ -1303,6 +1351,7 @@ export function getApplyInstructions(projectRoot: string, changeName: string): A
         contextFiles,
         progress,
         taskList,
+        batchPlan,
         instruction: {
             state,
             text,
@@ -1325,6 +1374,17 @@ function parseTaskList(changeRoot: string): TaskListItem[] {
             text: task.rawLine,
             checked: task.checked,
             indent: task.indent,
+            id: task.id,
+            kind: normalizeKind(task.kind),
+            testLevel: normalizeTestLevel(task.testLevel),
+            priority: normalizePriority(task.priority),
+            specRefs: task.specRefs,
+            scenarioRefs: task.scenarioRefs,
+            dependencies: task.dependencies,
+            files: task.files,
+            outputs: task.outputs,
+            group: task.group ?? null,
+            nodeRefs: task.nodeRefs ?? (task.nodeRef !== undefined ? [task.nodeRef] : []),
         }));
     }
     const legacyFile = path.join(changeRoot, 'tasks.json');
@@ -1336,8 +1396,136 @@ function parseTaskList(changeRoot: string): TaskListItem[] {
             text: `- [${task.status === 'done' ? 'x' : ' '}] [${task.label ?? ''}] ${task.id ?? ''} ${task.description ?? ''}`,
             checked: task.status === 'done',
             indent: 0,
+            id: task.id ?? null,
+            kind: normalizeKind(task.label),
+            testLevel: null,
+            priority: null,
+            specRefs: [],
+            scenarioRefs: [],
+            dependencies: [],
+            files: [],
+            outputs: [],
+            group: null,
+            nodeRefs: [],
         }));
     } catch {
         return [];
     }
+}
+
+/** 归一化任务类型标签（无法识别时为 null） */
+function normalizeKind(kind: string | undefined): TaskListItem['kind'] {
+    return kind === '代码' || kind === '测试' || kind === 'DB脚本' || kind === '使用说明' ? kind : null;
+}
+
+/** 归一化测试层级（非 `单元`/`功能` 时为 null） */
+function normalizeTestLevel(level: string | undefined): TaskListItem['testLevel'] {
+    return level === '单元' || level === '功能' ? level : null;
+}
+
+/** 归一化优先级（仅 `P0`/`P1`/`P2` 有效） */
+function normalizePriority(priority: string | undefined): TaskListItem['priority'] {
+    return priority === 'P0' || priority === 'P1' || priority === 'P2' ? priority : null;
+}
+
+/**
+ * 确定性批调度派生（纯函数）。
+ *
+ * 规则：
+ * - 单元聚合按 `group`（无 group 时单任务成单元）；
+ * - 批次依据任务 `依赖:` 边（同一单元内取最大批次 + 1）与**文件集合冲突**
+ *   （同批两个单元 `files` 有交集 → 串行约束，后者顺延仍同批但标 `serial`）；
+ * - 无任何依赖与文件信息时，每个单元单独成批并标 `serial`（不推断并行）。
+ *
+ * @param taskList - 已解析的结构化任务列表
+ * @returns 批计划；无任务时返回 `undefined`（字段缺省）
+ */
+export function deriveBatchPlan(taskList: readonly TaskListItem[]): BatchPlan | undefined {
+    const tasks = taskList.filter((task) => task.id !== null);
+    if (tasks.length === 0) return undefined;
+
+    // 1) 按 group 聚合为单元（无 group 的单任务成单元）
+    const unitOfGroup = new Map<string, BatchPlanUnit>();
+    const units: BatchPlanUnit[] = [];
+    for (const task of tasks) {
+        const key = task.group ?? `__task__${task.id}`;
+        let unit = unitOfGroup.get(key);
+        if (unit === undefined) {
+            unit = { id: key, tasks: [], batch: 1, serial: false, reason: task.group !== null ? 'group' : 'dependencies' };
+            unitOfGroup.set(key, unit);
+            units.push(unit);
+        }
+        if (task.id !== null) unit.tasks.push(task.id);
+    }
+
+    const taskBatch = new Map<string, number>();
+    const hasDependencyInfo = tasks.some((task) => task.dependencies.length > 0);
+    const hasFileInfo = tasks.some((task) => task.files.length > 0);
+
+    // 2) 依赖边：不动点迭代（单元声明顺序与依赖方向可能相反，单趟会漏判）。
+    //    第 0 轮只建立基线批次（依赖尚未进入 taskBatch，无法传播），之后逐轮传播
+    //    直至稳定；上限为 units.length 轮（循环依赖时批次有界，不无限增长）。
+    for (let pass = 0; pass < units.length; pass += 1) {
+        // 快照本轮开始时的 taskBatch，避免同轮内后处理单元污染先处理单元的判定
+        const snapshot = new Map(taskBatch);
+        let changed = false;
+        for (const unit of units) {
+            let batch = 1;
+            for (const id of unit.tasks) {
+                const task = tasks.find((item) => item.id === id);
+                for (const dep of task?.dependencies ?? []) {
+                    batch = Math.max(batch, (snapshot.get(dep) ?? 0) + 1);
+                }
+            }
+            if (unit.batch !== batch) {
+                unit.batch = batch;
+                changed = true;
+            }
+            for (const id of unit.tasks) taskBatch.set(id, batch);
+        }
+        // 第 0 轮仅为基线，不能据「无变化」提前退出（传播尚未开始）
+        if (pass > 0 && !changed) break;
+    }
+
+    // 3) 文件冲突：同批单元文件交集 → 标 serial
+    if (hasFileInfo) {
+        const byBatch = new Map<number, BatchPlanUnit[]>();
+        for (const unit of units) {
+            const list = byBatch.get(unit.batch) ?? [];
+            list.push(unit);
+            byBatch.set(unit.batch, list);
+        }
+        for (const list of byBatch.values()) {
+            const fileSets = list.map((unit) => {
+                const files = new Set<string>();
+                for (const id of unit.tasks) {
+                    const task = tasks.find((item) => item.id === id);
+                    for (const file of task?.files ?? []) files.add(file.replaceAll('\\', '/'));
+                }
+                return files;
+            });
+            for (let i = 0; i < list.length; i += 1) {
+                for (let j = i + 1; j < list.length; j += 1) {
+                    const overlap = [...fileSets[i]].some((file) => fileSets[j].has(file));
+                    if (overlap) {
+                        list[i].serial = true;
+                        list[j].serial = true;
+                        if (list[i].reason === 'group') list[i].reason = 'fileConflict';
+                        if (list[j].reason === 'group') list[j].reason = 'fileConflict';
+                    }
+                }
+            }
+        }
+    }
+
+    // 4) 无任何依赖与文件信息：每单元单独成批并标串行（不推断并行）
+    if (!hasDependencyInfo && !hasFileInfo) {
+        units.forEach((unit, index) => {
+            unit.batch = index + 1;
+            unit.serial = true;
+            if (unit.reason === 'group') unit.reason = 'dependencies';
+        });
+    }
+
+    return { units };
 }

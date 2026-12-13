@@ -1,8 +1,9 @@
 /**
- * spec 类型技能模板：变更提案完整性复查（深度代码库探索+多维完整性检查+合规性验证+量化评分）。
+ * spec 类型技能模板：变更提案完整性复查（深度代码库探索+多维完整性检查+合规性验证+评分报告消费）。
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
+import { VERIFY_THRESHOLD, renderVerifyThreshold } from '../verify-checklist.js';
 
 const DETAIL_CHECKS_FULL = `## Phase 5: 特殊功能场景检查
 
@@ -207,32 +208,17 @@ const DETAIL_CHECKS_FULL = `## Phase 5: 特殊功能场景检查
 | **按钮权限** | 功能按钮按权限显示/隐藏 | 无权限用户可见按钮 |
 | **API权限** | REST API的权限校验 | API无权限校验 |
 
-## Phase 8: 量化评分
+## Phase 8: 评分结论消费（不重复量化评分）
 
-为每个维度计算覆盖率和合规率：
+本技能 MUST NOT 自行计算 D1-DN 量化评分或总分公式 —— 那是 \`iagent_spec_verify_proposal\` 的唯一职责。
 
-\`\`\`markdown
-## 评分结果
+消费顺序：
 
-| 检查维度 | 场景覆盖率 | 合规性评分 | 关键遗漏 |
-|---------|-----------|-----------|---------|
-| 参数配置 | 85% (6/7) | 90% | 参数异常处理 |
-| 输入输出 | 70% (7/10) | 85% | 特殊字符处理 |
-| 数据库操作 | 80% (5/6) | 75% | 批量操作分批 |
-| 前端交互 | 90% (5/6) | 95% | 浏览器兼容未考虑 |
-| 错误处理 | 75% (3/4) | 80% | 外部调用超时 |
-| 日志记录 | 80% (4/5) | 85% | 敏感信息脱敏 |
-| 安全性 | 60% (3/5) | 70% | CSRF防护遗漏 |
-| 兼容性 | 85% (3/4) | 90% | 语言版本特性 |
-| 页面设计 | 75% (6/8) | 80% | 分页标签结构、隐藏字段 |
-| 逻辑细节 | 70% (7/10) | 75% | 编辑旧数据清理、状态流转 |
-| 特殊功能 | 70% (7/10) | 75% | 导出导入、并发安全 |
+1. 读取 \`iagent_spec_verify_proposal\` 的回执 \`reportPath\`（技能报告路径）；
+2. 报告存在且可读 → 以其维度评分为基线，本技能只补充**报告未覆盖的深度复查项**（代码库探索、遗漏场景、规范符合度），MUST NOT 重跑评分；
+3. 报告缺失 / 不可读 → 退化为独立全量语义复查并记 WARN，MUST NOT 伪造量化评分结论。
 
-**总体评分**: XX%
-- >=90%: 提案完整，可直接进入实现
-- 70%-90%: 建议补充P0遗漏项
-- <70%: 需要重新完善提案
-\`\`\`
+深度复查发现的问题按 P0 / P1 / P2 分级（与审查维度单一源一致），P0 阻断进入实现，P1 / P2 记录不阻断。
 
 `;
 
@@ -301,15 +287,14 @@ const REPORT_TEMPLATE_FULL = `## 输出格式
 
 ---
 
-### 4. 量化评分
+### 4. 评分结论（消费 verify-proposal 报告）
 
-| 检查维度 | 场景覆盖率 | 合规性评分 | 关键遗漏 |
-|---------|-----------|-----------|---------|
+| 项目 | 值 | 来源 |
+|------|-----|------|
+| verify-proposal 报告 | <reportPath 或「缺失，已降级全量复查」> | iagent_spec_verify_proposal 回执 |
+| 总分 | <照抄报告，MUST NOT 重算> | 同上 |
 
-**总体评分**: XX%
-- >=90%: 提案完整，可直接进入实现
-- 70%-90%: 建议补充P0遗漏项
-- <70%: 需要重新完善提案
+本技能 MUST NOT 在该节重算维度评分或总分；此处只引用上游报告结论。
 
 ---
 
@@ -415,10 +400,10 @@ const REPORT_TEMPLATE_FULL = `## 输出格式
 export function getProposalReviewSkillTemplate(): SkillTemplate {
     return {
         name: 'iagent_proposal_review',
-        description: '检查变更提案完整性与实现合规性——深度代码库探索、多维度完整性检查（引用 R1-R9 审查维度单一源）、合规性验证、量化评分与遗漏场景补充。触发词"检查提案 / 检查设计 / review proposal / 检查遗漏 / 提案完整性 / 检查合规性 / 验证实现方式"；在 /iagent:spec-propose 或 /iagent:workflow 验证通过后自动调用，也可手动调用；NOT for 代码审查（改用 iagent_review）',
+        description: '检查变更提案完整性与实现合规性——深度代码库探索、多维度完整性检查（引用 R1-R9 审查维度单一源）、合规性验证与遗漏场景补充（只读消费 verify-proposal 评分报告，不重复量化评分）。触发词"检查提案 / 检查设计 / review proposal / 检查遗漏 / 提案完整性 / 检查合规性 / 验证实现方式"；在 /iagent:spec-propose 或 /iagent:workflow 验证通过后自动调用，也可手动调用；NOT for 代码审查（改用 iagent_review）',
         instructions: `**适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
 
-检查变更提案完整性与实现合规性——深度代码库探索、多维度完整性检查（引用 R1-R9 审查维度单一源）、合规性验证、量化评分与遗漏场景补充。在 /iagent:spec-propose 创建提案后，或经过 /iagent:spec-explore 探索分析后，使用此 skill 验证提案是否完整覆盖需求场景、是否符合项目规范。确保每个变更提案都经过完整性验证和合规性检查后再进入实现阶段。
+检查变更提案完整性与实现合规性——深度代码库探索、多维度完整性检查（引用 R1-R9 审查维度单一源）、合规性验证与遗漏场景补充（只读消费 verify-proposal 评分报告，不重复量化评分）。在 /iagent:spec-propose 创建提案后，或经过 /iagent:spec-explore 探索分析后，使用此 skill 验证提案是否完整覆盖需求场景、是否符合项目规范。确保每个变更提案都经过完整性验证和合规性检查后再进入实现阶段。
 
 **输入**：待审查的变更名称（kebab-case，可选；未指定时自动扫描活跃变更）。
 
@@ -428,7 +413,7 @@ export function getProposalReviewSkillTemplate(): SkillTemplate {
 3. 代码设计符合框架模式
 4. 安全性和性能考虑充分
 
-**职责边界（双门非重叠）**：本 skill 是提案验证的**深度层**——应在 \`iagent_spec_verify_proposal\`（D1-D5 核心 + D6-D10 条件维度，统一 90% 阈值）PASS（≥90%）之后调用；本 skill 只做深度代码库探索、多维完整性/合规复查与遗漏场景补充，MUST NOT 重复 D1-DN 量化评分（那是 spec_verify_proposal 的职责）。
+**职责边界（双门非重叠）**：本 skill 是提案验证的**深度层**——应在 \`iagent_spec_verify_proposal\`（D1-D5 核心 + D6-D10 条件维度，${renderVerifyThreshold('统一')}阈值）PASS（≥${VERIFY_THRESHOLD}%）之后调用；本 skill 只做深度代码库探索、多维完整性/合规复查与遗漏场景补充，MUST NOT 重复 D1-DN 量化评分（那是 spec_verify_proposal 的职责）。
 
 ---
 
@@ -821,7 +806,7 @@ iagent spec status --change "add-order-query" --json
 | **特殊功能** | Phase 5 | 导出导入功能、外部回调、并发安全、搜索条件处理 |
 | **页面设计** | Phase 6 | 页面结构、表单元素、数据绑定、分页标签、JS逻辑、前端组件 |
 | **逻辑细节** | Phase 7 | 业务逻辑完整性、数据一致性、编辑场景、缓存处理、批量操作、权限细节 |
-| **量化评分** | Phase 8 | 11个维度的覆盖率+合规率评分+总体评分 |
+| **评分结论消费** | Phase 8 | 只读消费 verify-proposal 报告，MUST NOT 重算评分 |
 | **文档更新** | Phase 9 | P0/P1/P2遗漏场景的文档补充模板 |
 
 **核心能力**：
@@ -865,7 +850,7 @@ iagent spec status --change "add-order-query" --json
 export function getProposalReviewCommandTemplate(): CommandTemplate {
     return {
         name: 'iAgent: 提案复查',
-        description: '变更提案完整性复查：代码库深探 + 多维度完整性检查（R1-R9）+ 合规性验证 + 量化评分',
+        description: '变更提案完整性复查：代码库深探 + 多维度完整性检查（R1-R9）+ 合规性验证 + 深度复查（评分消费 verify-proposal 报告）',
         category: 'iAgent / 实现',
         tags: ['iagent', 'spec', 'review', 'proposal', 'completeness', 'compliance'],
         content: deriveCommandContent(getProposalReviewSkillTemplate().instructions),

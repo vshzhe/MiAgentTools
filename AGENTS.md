@@ -117,7 +117,7 @@ src/
 │   └── legacy-migration.ts          旧装机一次性迁移（旧标识常量 + 映射表的唯一落点）
 └── utils/file-system.ts             文件系统工具
 
-test/                                vitest（114 个测试文件 + setup）
+test/                                vitest（118 个测试文件 + setup）
 test/setup-home-sandbox.ts           vitest setupFiles：把主目录沙箱到临时目录
 skills/                              静态快照（勿手编，pnpm generate:skills 生成）
 scripts/generate-skills.mjs          快照生成脚本
@@ -359,12 +359,18 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   degradation 由 `negotiateCapabilities` 显式标记，MUST NOT 把本地执行伪装为委派完成
 - **分级执行（inline-propose-apply-parallel）**：**全部编排阶段默认主 agent 内联** ——
   `propose` / `apply` / `verify` / `archive` / `debug fix` / `migration`（source-scan、Phase 3、Phase 4）。
-  子代理仅用于 `spec-bulk-archive` 的内部并行单元（≤3），以及 `migration` 的上下文阈值降级逃生口。
+  子代理仅用于 `spec-bulk-archive` 的内部并行单元（≤3）、`migration` 的上下文阈值降级逃生口，以及
+  **`spec-apply` 的条件多 agent 派发**（仅当宿主声明 `delegate`、本批单元数 ≥3、各单元目标文件两两不相交
+  三者同时满足；任一不满足 / 派发失败 / 能力降级即回退内联，`apply.maxParallelSubagents` 缺省 1 时完全不派发）。
   `propose` / `apply` / `verify` / `archive` / `fix` / `migration` 的 `execution.allowed` 为
   `['inline','subagent']` 兼容窗，`subagent` 回执记 deprecation WARN（下个 major 收紧为 `['inline']`）；
   inline 阶段 `requiredCapabilities` MUST NOT 含 `delegate`。
   **propose / apply 为单 agent 分批**：同一 `group` 聚为单元；批内独立只读调用可并行，写同一文件串行；
   进度落盘 `.openspec-tmp/pipeline-<change>/apply-progress.md`；`apply.concurrency` 语义为「每批单元数」。
+  **批计划由 CLI 确定性派生**：`iagent spec instructions apply --json` 返回可选 `batchPlan`（按 group 聚合、
+  按 `依赖:` 与文件集合冲突划批），技能消费而非从 design 文本推断；缺失时回退按 group 串行。
+  **批调度配置载体**：`.iagent/config.yaml` 的 `apply:` 段（`concurrency` / `mergeAdjacent` / `maxParallelSubagents`），
+  `openspec/config.yaml` 的同名字段已弃用（只读一次 WARN，不采用其取值）。
   「单 agent 并行」MUST NOT 被表述为独立上下文的并行代码生成。
   验证内联以**固定清单（D1-D10 + B1-B7）+ 每条结论 `文件:行` 证据 + 报告落盘
   `.openspec-tmp/pipeline-<change>/verify-report.md`** 承担可信度（`independence=self` 记 WARN）；FAIL 后在同一

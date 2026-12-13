@@ -74,13 +74,17 @@ export const SPECS_TEMPLATE = `## ADDED Requirements
 
 export const DESIGN_TEMPLATE = `## Context
 
-<!-- 相关代码、架构现状、影响链（来自探索阶段的分析结论） -->
+<!-- 架构视角的现状：相关模块、分层与依赖约束。
+     MUST NOT 复述 proposal 的 ## Why 背景 —— 此处只写「为什么这样设计」所需的架构前提。 -->
 
 ${ARCHITECTURE_IMPACT_HEADING}
 
 <!-- 必填（验证门影响范围一致性检查依赖本小节；无跨切面影响时可写
      「无架构影响」但 MUST NOT 删除本标题）。
-     列：受影响模块 / 模块职责 / 本变更对它的影响 / 断裂风险。 -->
+     列：受影响模块 / 模块职责 / 本变更对它的影响 / 断裂风险。
+     MUST NOT 复制 proposal 的 ### Impact Analysis 符号级影响表 ——
+     符号 / 位置 / 上游影响属于 proposal，design 只承接模块级架构视角，
+     并在需要时引用 proposal：见 proposal.md 的 ### Impact Analysis。 -->
 
 | 受影响模块 | 模块职责 | 本变更的影响 | 断裂风险 |
 | :--- | :--- | :--- | :--- |
@@ -149,6 +153,16 @@ ${CALLER_UPDATES_HEADING}
 | 影响模块 | 承接任务 |
 | :--- | :--- |
 | \`<module-path>\` | <task ids> |
+
+## 不测清单
+
+<!-- 变更级汇总：逐条列出「已评估、判定无需测试」的 Scenario 与依据。
+     一行一条，格式：- <capability> / <Requirement> / <Scenario> — <判定依据>
+     该段是 scenario-without-test 的合法覆盖证据（三段式全路径精确匹配，不做语义推断）；
+     MUST NOT 借此豁免可测 Scenario —— 可测场景仍 MUST 产出 [测试] 任务。
+     全部 Scenario 均可测时写固定字面量：无（全部 Scenario 均可测）。 -->
+
+- <capability> / <Requirement> / <Scenario> — <判定依据>
 `;
 
 // ── JSON 模板（JSON-primary 真源示例：change.json 段落 / tasks.json）────

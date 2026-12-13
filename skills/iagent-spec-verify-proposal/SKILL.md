@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:4b35535ea7c0374e8b2cfce819e29868696238886225bdc067eac62a60dc4fa8"
+  generatedFingerprint: "sha256:609282c9ac32b10bfe840a9f2f5b33b7da53f8ed382c7cacbc8990a92b75238e"
 ---
 
 **验证前先阅读 .iagent/rules/coding-rules.md 中的验证标准。**
@@ -140,27 +140,25 @@ Enabled Dimensions: D6 [✓/✗], D7 [✓/✗], D8 [✓/✗], D9 [✓/✗], D10 
 
 ---
 
-## 影响面制品存在性判定（条件检查点，流程节点 N3）
+## 确定性判定（下沉 CLI，强制）
 
-执行 D1-D10 评分前，先对**影响面三制品**做存在性判定（决定「影响范围一致性检查点」是否激活）：
+**确定性可判项 MUST 由 CLI 承担，本技能 MUST NOT 重新实现**：
 
-| 制品 | 存在判定锚点（MUST 来自 `anchors.ts`，MUST NOT 手写） |
-| :--- | :--- |
-| `proposal.md` 影响面 | `## Impact` 下的 `### Impact Analysis` 小节 |
-| `design.md` 影响面 | `## Context` 下的 `### 架构影响` 小节 |
-| `tasks.md` 影响面 | `### Caller Updates` 小节 |
+| 项 | CLI 命令 | 本技能动作 |
+| :--- | :--- | :--- |
+| 结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 影响承接 | `iagent spec validate --ready --json` | 只读消费结论 |
+| Requirement → 任务、Scenario → `[测试]` 任务的三层一致性 | `iagent spec conformance --change <name> --json` | 只读消费矩阵与 findings |
+| 影响面三锚点存在性 | 同上 `--ready` 的 `anchors` 判定 | 只读消费，MUST NOT 自写锚点匹配 |
 
-**判定结果与处置**：
+处置：
 
-- 三制品**均存在**（影响分析已触发）→ 执行「影响范围一致性检查」，结论并入 D2/D3 评分
-- **任一缺失**（影响分析未触发，含独立 spec-propose 路径未产影响面小节）→ 影响范围一致性检查标 **SKIP** 并从总分分母排除（不计入 triggered_count），MUST NOT 按 0 分拉低总分、MUST NOT 据此判 FAIL（对齐 D10 缺失处理先例）
-- **存量 JSON-only 降级**（Markdown 缺失且仅有历史 JSON）→ **SKIP + WARN**（注明降级原因），MUST NOT 阻断评分，验证报告注明该处置
+- CLI 不可用（旧版 / 环境缺失）→ 降级为内联判定并记 WARN，MUST NOT 静默跳过。
+- CLI 结论与本技能语义判定冲突 → **以 CLI 确定性结论为准**，并在报告记 WARN 列出冲突项与证据。
+- 本技能只保留**语义评分**职责（D1-D5 语义、D6-D10 条件维度、总分与 PASS/FAIL 处置）。
 
----
+## 影响范围一致性检查（语义层，并入 D2/D3，流程节点 N5）
 
-## 影响范围一致性检查（条件检查点，并入 D2/D3，流程节点 N5）
-
-三制品均存在时，对以下对齐关系核查（细则见 `references/impact-consistency.md`，评分前 MUST 先 `Read` 该文件）：
+三制品均存在时，对以下对齐关系做**语义层**核查（结构层的存在性判定已由 CLI `--ready` 承担，此处不重复；细则见 `references/impact-consistency.md`，评分前 MUST 先 `Read` 该文件）：
 
 1. **proposal Impact ↔ design 架构影响**：Impact 声明的影响模块在架构影响小节有对应描述；模块缺失或描述矛盾 → 不一致
 2. **proposal Impact ↔ tasks 承接**：Impact 声明的每个影响模块在 tasks.md 有对应任务（Caller Updates 条目或直接改动该模块的任务）；无任何承接 → 不一致
@@ -371,7 +369,7 @@ Threshold interpretation (unified 90% — the previous 70%/90% dual-band is remo
 
 ## PASS 处理：内联只读深度复查
 
-当所有维度 PASS（≥90%）时：
+当所有维度 PASS（≥统一阈值 90%）时：
 
 > "验证通过！总分：XX%"
 > "自动运行内联只读深度复查……"

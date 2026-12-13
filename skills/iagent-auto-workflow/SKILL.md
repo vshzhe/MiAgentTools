@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:dffd25a69b1601094392ef086ca44df8c0c953f91c55f30f58af2388db8a0898"
+  generatedFingerprint: "sha256:af5c0ebc0920cf1f9b30c58930d0b0000dcb2de27a109fc408e3984ab4722994"
 ---
 
 
@@ -112,7 +112,7 @@ Phase 2 的探索文件迁移与全部制品生成 SHALL 由主 agent 内联执�
 > 本清单由 `src/core/templates/verify-checklist.ts` 单一源渲染，MUST NOT 在各技能正文另写副本。
 - **证据契约（强制）**：每条结论 MUST 带 `文件:行` 或制品章节锚点；**无证据的结论 MUST NOT 计入通过**；报告 MUST 落盘 `.openspec-tmp/pipeline-<change-name>/verify-report.md`，回执记 `executionMode=inline` / `independence=self` / `readScope`
 - **同上下文修复重跑（强制）**：FAIL 后在同一主上下文修复并按 `fixDiff` 只重跑受影响清单项；MUST NOT 新开验证代理、MUST NOT 重读未改动制品或全量重读；循环上限 3 次，超出暂停并报告
-- 计算覆盖率与总分（统一 90% 阈值）
+- 计算覆盖率与总分（统一 90%阈值）
 - 从 config.yaml 的 context 探测技术栈
 - 完整报告正文 MUST NOT 内联进回执；父级仅在需要时读取 `reportPath` / 验证报告文件
 

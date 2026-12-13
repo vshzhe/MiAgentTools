@@ -68,7 +68,8 @@ const VERIFY_PHASE: PhaseSpec = {
 const APPLY_PHASE: PhaseSpec = {
     id: 'apply',
     input: { required: ['changeName'], optional: ['autoMode'] },
-    // 实现由主 agent 单 agent 分批执行；兼容窗接受旧 subagent 回执。
+    // 默认主 agent 内联；条件派发（宿主 delegate + 单元≥3 + 文件不交叉）在技能内判定，
+    // 故 `delegate` 不进 requiredCapabilities —— 缺失时仅允许 inline，不得 strict 阻断。
     requiredCapabilities: ['receipt', 'state'],
     execution: { allowed: ['inline', 'subagent'] },
     // `confirmedGates`：交付桥确认后写入门账本的事实随回执交付（门承载语义，非阶段门 id）

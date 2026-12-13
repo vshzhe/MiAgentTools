@@ -64,11 +64,15 @@ describe('锚点单一源：生成模板产出全部锚点', () => {
 
 describe('锚点单一源：验证侧复用同一常量', () => {
     it('spec-verify-proposal 正文引用 anchors 常量而非硬编码', () => {
+        // 存在性判定已下沉 CLI（--ready 的 anchors 判定，锚点定义单一源 anchors.ts），
+        // 主文件只声明消费关系；锚点文本仍以常量形态出现在细则引用中
         const instructions = getSpecVerifyProposalSkillTemplate().instructions;
-        // 影响面存在性判定仍描述三锚点，但 MUST 通过常量渲染（三级标题形态一致）
-        expect(instructions).toContain(VERIFY_ANCHORS.impactAnalysis);
-        expect(instructions).toContain(VERIFY_ANCHORS.architectureImpact);
-        expect(instructions).toContain(VERIFY_ANCHORS.callerUpdates);
+        expect(instructions).toContain('确定性判定（下沉 CLI，强制）');
+        expect(instructions).toContain('锚点');
+        const template = getSpecVerifyProposalSkillTemplate();
+        const ref = template.references?.find((r) => r.path === 'references/impact-consistency.md');
+        expect(ref?.content).toContain('anchors.ts');
+        expect(ref?.content).toContain(VERIFY_ANCHORS.callerUpdates);
     });
 });
 

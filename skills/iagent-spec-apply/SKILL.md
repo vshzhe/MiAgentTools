@@ -1,14 +1,14 @@
 ---
 name: iagent-spec-apply
 description: "实现变更。当 openspec/changes/ 下已有变更制品（proposal/specs/design/tasks），需要基于规格驱动实现任务清单时使用；触发词\"实现变更 / apply / 执行任务 / 按规格实现\"；NOT for 无变更制品时直接描述需求（改用 iagent-workflow 引导生成制品后再实现）。"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(iagent:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(node:*), Bash(git:*), Bash(tsc:*), Bash(mvn:*), Bash(ant:*), Bash(gradle:*), Bash(go:*), Bash(cargo:*), Skill(iagent-test)
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(iagent:*), Bash(npm:*), Bash(pnpm:*), Bash(yarn:*), Bash(node:*), Bash(git:*), Bash(tsc:*), Bash(mvn:*), Bash(ant:*), Bash(gradle:*), Bash(go:*), Bash(cargo:*), Skill(iagent-test), Agent, Task
 license: MIT
 compatibility: 依赖 iagent CLI（spec 命令组）。
 metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:0a951288f233e6a719557b206019ccbea529ed7292d4d3bd662001ca83cb622f"
+  generatedFingerprint: "sha256:6f96f4495e3af647cff7c212935addfb1561ddd4967e004c0d4ab28a0900c4cf"
 ---
 
 **实现前按三层读取规则与技能（MUST NOT 全量读取）：① `iagent rules --json --type impl` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`coding-rules.md`）MUST 读、`onDemand` 层与本次实现相关时读；② `iagent skills --json --phase implement` → 读取筛选结果（design-only 不要求；可加 `--scope`/`--dimension`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；`validation.status=incomplete` 记 WARN 并列入回执 `skillsIncomplete`；回执携带 `rulesRead` / `rulesSkipped` / `skillsRead` / `skillsReadDimensions` / `skillsSkipped`。细则见 `references/rule-loading.md`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
@@ -139,11 +139,11 @@ metadata:
 
    **门账本只表达门承载语义**：条目取值域收敛到 `GATE_SKIP_IDS`（当前仅 `design-confirmation`），MUST NOT 写入父级阶段门 id（`implementation-bridge` 不在域内，写入即触发 `invalid-receipt`）；解析跳过表头行与分隔行、剥离首尾 `|`，未知门 id 忽略 + WARN；账本段缺失**不产生 WARN**（无账本属合法 fail-safe 状态）。本技能只读账本，MUST NOT 改写父级已写入的条目，只允许向 `## 阶段结论` 追加行。
 
-   **先构建统一并发批计划：**
-   - iagent CLI 不返回 `batchPlan` —— 需从 design.md 推断所有任务的依赖（架构分层、模块依赖）；无依赖标注的任务视为同组内相互独立
-   - 把同组任务（`## N` 标题，取自各任务的 `group` 字段）聚合为执行单元 —— 每个单元由主 agent 顺序执行（批内只读调用可并行；MUST NOT 派发子代理）
-   - 若 design.md 显示部分任务存在循环依赖：加入循环依赖告警行，并把这些任务降级为串行执行
-   - 若 design.md 缺少依赖信息：按串行执行规划，并在蓝图中注明 "(串行执行 - 无依赖信息)"
+   **先构建批计划（消费确定性 batchPlan）：**
+   - 从 `iagent spec instructions apply --json` 读取 `batchPlan`：单元 / 批次 / 串行约束均为 CLI 确定性派生（按 group 聚合、按 `依赖:` 与文件集合冲突划批），MUST NOT 由 AI 从 design 文本另行推断
+   - `batchPlan` 缺失时回退按 `group` 串行，并在蓝图中注明 "(batchPlan 缺失 - 按 group 串行)"
+   - 批内串行约束（`serial: true`）来自 batchPlan 的文件交集判定；主 agent 按批次与串行约束执行
+   - 条件派发判定（三条件同 `delegate` / 单元 ≥3 / 文件不交叉）在批调度步骤执行，蓝图只展示批计划不展示派发决策
 
    ```
    📋 **设计方案确认**
@@ -164,14 +164,12 @@ metadata:
 
    ### 任务数: N (0/N 完成)
 
-   ### 并发执行计划
-   <"(串行执行 - 无依赖信息)" when no dependency info, otherwise:>
-   | 批号 | 任务 | 依赖来源 | 并发/串行 |
-   |-----|------|---------|----------|
-   | 1 | <task descriptions or ids> | <AI 推断 / 无依赖> | 并发 |
-   | 2 | <task descriptions or ids> | <依赖批 1 / AI 推断> | 并发/串行 |
-   <if circular deps detected: "⚠️ 循环依赖: <task ids> — 已降级为串行执行">
-   <AI-inferred rows MUST be labeled "AI 推断" in the 依赖来源 column>
+   ### 批计划（来自 batchPlan）
+   <batchPlan 缺失时写 "(batchPlan 缺失 - 按 group 串行)">，否则：
+   | 批号 | 单元 / 任务 | 派生依据 | 串行约束 |
+   |-----|------------|---------|----------|
+   | 1 | <unit id / task ids> | <group / dependencies / fileConflict> | <是 / 否> |
+   <派生依据 MUST 照抄 batchPlan 的 reason 字段，MUST NOT 标注为 AI 推断>
 
    ### 补充文档
    <list supplement tasks with their type labels and output paths, or "(无)">

@@ -10,7 +10,7 @@ import {
     renderLessonLoadingPointer,
     renderLessonProtocolPointer,
 } from '../lessons-protocol.js';
-import { VERIFY_ANCHORS, renderAnchorHeading } from '../../spec/validation/anchors.js';
+import { VERIFY_THRESHOLD, renderVerifyThreshold } from '../verify-checklist.js';
 
 const CONDITIONAL_DIMENSIONS_FULL = `### Dimension 6: 交互细节完整性 [由前端关键词自动触发]
 
@@ -154,7 +154,7 @@ D10 Score = (被 design/tasks 覆盖的节点数 / 流程图总节点数) * 100%
 2. **语义等价判定（补充）**：节点未被显式标注时，MAY 以 AI **语义等价判定**补充 —— 同一操作的**不同措辞**算命中（如节点"扣减库存"与任务"库存预占"视为同一操作）；
    语义判定 MUST 能指出具体对应之处，MUST NOT 笼统放行
 
-**PASS 条件**：覆盖度 ≥ 90%（与统一阈值一致）。
+**PASS 条件**：覆盖度 ≥ ${renderVerifyThreshold('统一阈值')}（与统一阈值一致）。
 
 **纳入既有总分（triggered 集合）**：本维度纳入既有总分公式的 \`triggered\` 集合，与 D1-D5 核心维度、D6-D10 条件维度**同权重**参与平均分：
 \`Overall Score = (D1 + … + D5 + sum(triggered)) / (5 + triggered_count)\`。既有核心+条件维度累加的算法核心与公式本身 MUST NOT 被本维度改动。
@@ -182,13 +182,9 @@ const IMPACT_CONSISTENCY_FULL = `# 影响范围一致性检查细则（提案验
 
 > 本文件是「影响面制品存在性判定」（流程节点 N3）与「影响范围一致性检查」（流程节点 N5，并入 D2/D3）的细则展开。主 SKILL 正文是唯一执行顺序；冲突时以主文件为准。
 
-## 1. 存在性判定矩阵（N3）
+## 1. 存在性判定（N3，已下沉 CLI）
 
-| 制品 | 判定锚点（由 \`anchors.ts\` 单一源渲染） | 缺失处置 |
-| :--- | :--- | :--- |
-| \`proposal.md\` 影响面 | \`## Impact\` 下的 \`${renderAnchorHeading(VERIFY_ANCHORS.impactAnalysis)}\` 小节 | 检查点 SKIP 排除分母 |
-| \`design.md\` 影响面 | \`## Context\` 下的 \`${renderAnchorHeading(VERIFY_ANCHORS.architectureImpact)}\` 小节 | 同上 |
-| \`tasks.md\` 影响面 | \`${renderAnchorHeading(VERIFY_ANCHORS.callerUpdates)}\` 小节 | 同上 |
+**正确性**：三制品存在性判定由 \`iagent spec validate --ready\` 的 \`anchors\` 判定承担（锚点定义单一源 \`anchors.ts\`），本技能 MUST NOT 重写锚点匹配。
 
 - 判定以**小节标题锚点**为准；语义等价标题（不同措辞指向同一内容）MAY 计为存在，MUST 能指出对应之处，拿不准标「待验证」且 MUST NOT 据此判 FAIL
 - 生成侧来源：三制品由 workflow / auto-workflow 影响分析产出；独立 \`iagent-spec-propose\` 路径可能无影响面小节 —— 属「影响分析未触发」，合法 SKIP
@@ -221,7 +217,7 @@ const IMPACT_CONSISTENCY_FULL = `# 影响范围一致性检查细则（提案验
 export function getSpecVerifyProposalSkillTemplate(): SkillTemplate {
     return {
         name: 'iagent_spec_verify_proposal',
-        description: '提案验证门。在变更提案生成后、实现开始前，对制品做量化评分（D1-D5 核心维度 + D6-D10 条件维度，统一 90% 阈值），检测技术栈并按需执行技术特定检查，通过后可做内联只读深度复查。用于确保提案质量后再进入实现。触发词"提案验证 / verify proposal / 评分门 / D1-D10"；NOT for 实现完成后的实现验证（改用 iagent_spec_verify）。',
+        description: `提案验证门。在变更提案生成后、实现开始前，对制品做量化评分（D1-D5 核心维度 + D6-D10 条件维度，统一 ${VERIFY_THRESHOLD}% 阈值），检测技术栈并按需执行技术特定检查，通过后可做内联只读深度复查。用于确保提案质量后再进入实现。触发词"提案验证 / verify proposal / 评分门 / D1-D10"；NOT for 实现完成后的实现验证（改用 iagent_spec_verify）。`,
         allowedTools: 'Read, Glob, Grep, Bash(iagent:*)',
         type: 'spec',
         instructions: `**验证前先阅读 .iagent/rules/coding-rules.md 中的验证标准。**
@@ -336,27 +332,25 @@ Enabled Dimensions: D6 [✓/✗], D7 [✓/✗], D8 [✓/✗], D9 [✓/✗], D10 
 
 ---
 
-## 影响面制品存在性判定（条件检查点，流程节点 N3）
+## 确定性判定（下沉 CLI，强制）
 
-执行 D1-D10 评分前，先对**影响面三制品**做存在性判定（决定「影响范围一致性检查点」是否激活）：
+**确定性可判项 MUST 由 CLI 承担，本技能 MUST NOT 重新实现**：
 
-| 制品 | 存在判定锚点（MUST 来自 \`anchors.ts\`，MUST NOT 手写） |
-| :--- | :--- |
-| \`proposal.md\` 影响面 | \`## Impact\` 下的 \`${renderAnchorHeading(VERIFY_ANCHORS.impactAnalysis)}\` 小节 |
-| \`design.md\` 影响面 | \`## Context\` 下的 \`${renderAnchorHeading(VERIFY_ANCHORS.architectureImpact)}\` 小节 |
-| \`tasks.md\` 影响面 | \`${renderAnchorHeading(VERIFY_ANCHORS.callerUpdates)}\` 小节 |
+| 项 | CLI 命令 | 本技能动作 |
+| :--- | :--- | :--- |
+| 结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 影响承接 | \`iagent spec validate --ready --json\` | 只读消费结论 |
+| Requirement → 任务、Scenario → \`[测试]\` 任务的三层一致性 | \`iagent spec conformance --change <name> --json\` | 只读消费矩阵与 findings |
+| 影响面三锚点存在性 | 同上 \`--ready\` 的 \`anchors\` 判定 | 只读消费，MUST NOT 自写锚点匹配 |
 
-**判定结果与处置**：
+处置：
 
-- 三制品**均存在**（影响分析已触发）→ 执行「影响范围一致性检查」，结论并入 D2/D3 评分
-- **任一缺失**（影响分析未触发，含独立 spec-propose 路径未产影响面小节）→ 影响范围一致性检查标 **SKIP** 并从总分分母排除（不计入 triggered_count），MUST NOT 按 0 分拉低总分、MUST NOT 据此判 FAIL（对齐 D10 缺失处理先例）
-- **存量 JSON-only 降级**（Markdown 缺失且仅有历史 JSON）→ **SKIP + WARN**（注明降级原因），MUST NOT 阻断评分，验证报告注明该处置
+- CLI 不可用（旧版 / 环境缺失）→ 降级为内联判定并记 WARN，MUST NOT 静默跳过。
+- CLI 结论与本技能语义判定冲突 → **以 CLI 确定性结论为准**，并在报告记 WARN 列出冲突项与证据。
+- 本技能只保留**语义评分**职责（D1-D5 语义、D6-D10 条件维度、总分与 PASS/FAIL 处置）。
 
----
+## 影响范围一致性检查（语义层，并入 D2/D3，流程节点 N5）
 
-## 影响范围一致性检查（条件检查点，并入 D2/D3，流程节点 N5）
-
-三制品均存在时，对以下对齐关系核查（细则见 \`references/impact-consistency.md\`，评分前 MUST 先 \`Read\` 该文件）：
+三制品均存在时，对以下对齐关系做**语义层**核查（结构层的存在性判定已由 CLI \`--ready\` 承担，此处不重复；细则见 \`references/impact-consistency.md\`，评分前 MUST 先 \`Read\` 该文件）：
 
 1. **proposal Impact ↔ design 架构影响**：Impact 声明的影响模块在架构影响小节有对应描述；模块缺失或描述矛盾 → 不一致
 2. **proposal Impact ↔ tasks 承接**：Impact 声明的每个影响模块在 tasks.md 有对应任务（Caller Updates 条目或直接改动该模块的任务）；无任何承接 → 不一致
@@ -493,9 +487,9 @@ Non-triggered dimensions excluded from calculation
 
 Overall Score = (D1 + D2 + D3 + D4 + D5 + sum(triggered D6-D10)) / (5 + triggered_count)
 
-Threshold interpretation (unified 90% — the previous 70%/90% dual-band is removed):
-- ≥90%: High quality, ready for implementation (PASS — auto-trigger inline deep review per "Pass Handling")
-- <90%: Needs revision before implementation (FAIL — auto-fix and re-run; no skip-to-apply path)
+Threshold interpretation (unified ${VERIFY_THRESHOLD}% — the previous 70%/90% dual-band is removed):
+- ≥${VERIFY_THRESHOLD}%: High quality, ready for implementation (PASS — auto-trigger inline deep review per "Pass Handling")
+- <${VERIFY_THRESHOLD}%: Needs revision before implementation (FAIL — auto-fix and re-run; no skip-to-apply path)
 \`\`\`
 
 **WARNING 与 FAIL 的区别**：
@@ -567,7 +561,7 @@ Threshold interpretation (unified 90% — the previous 70%/90% dual-band is remo
 
 ## PASS 处理：内联只读深度复查
 
-当所有维度 PASS（≥90%）时：
+当所有维度 PASS（≥${renderVerifyThreshold('统一阈值')}）时：
 
 > "验证通过！总分：XX%"
 > "自动运行内联只读深度复查……"
@@ -646,9 +640,9 @@ AI 自动生成具体修复建议、应用，然后重新运行验证：
 
 **Overall Score**: XX%
 
-### Threshold (unified 90%)
-- ≥90%: High quality ✓ (PASS — auto-run inline deep review)
-- <90%: Needs revision ✗ (FAIL — auto-fix and re-run)
+### Threshold (unified ${VERIFY_THRESHOLD}%)
+- ≥${VERIFY_THRESHOLD}%: High quality ✓ (PASS — auto-run inline deep review)
+- <${VERIFY_THRESHOLD}%: Needs revision ✗ (FAIL — auto-fix and re-run)
 
 ---
 

@@ -43,6 +43,8 @@ export interface ConformanceMatrixRow {
     implementationEvidence: string[];
     testEvidence: string[];
     status: 'covered' | 'missing-task' | 'missing-test' | 'missing-evidence';
+    /** 覆盖来源：`test`（有 [测试] 任务）/ `untested-list`（不测清单豁免） */
+    coverageSource?: 'test' | 'untested-list';
 }
 
 export interface ConformanceResult {
@@ -76,6 +78,12 @@ export interface ConformanceOptions extends ConformanceEvidence {
     skipSpecs?: boolean;
     /** 历史 JSON-only 变更：只读降级并记 notice */
     legacyJson?: boolean;
+    /**
+     * 变更级「不测清单」的归一化全路径集合（`capability / Requirement / Scenario`）。
+     * 命中的 Scenario 视为合法覆盖证据，不再报 `scenario-without-test`；
+     * 缺省时不改变既有判定行为。
+     */
+    untestedScenarios?: ReadonlySet<string>;
 }
 
 interface RequirementEntry {
@@ -132,7 +140,9 @@ export function buildConformance(
                 ),
             );
             const testTasks = coveringTasks.filter((task) => task.kind === '测试');
-            if (testTasks.length === 0) {
+            const untestedKey = normalizeRef(`${entry.spec.capability} / ${entry.requirement.name} / ${scenario.name}`);
+            const coveredByUntestedList = options.untestedScenarios?.has(untestedKey) === true;
+            if (testTasks.length === 0 && !coveredByUntestedList) {
                 findings.push({
                     code: 'scenario-without-test',
                     message: `Scenario 缺少 [测试] 任务覆盖：${entry.spec.capability} / ${entry.requirement.name} / ${scenario.name}`,
@@ -163,12 +173,15 @@ export function buildConformance(
                 implementationEvidence,
                 testEvidence: testTasks.map((task) => task.id),
                 status: testTasks.length === 0
-                    ? 'missing-test'
+                    ? coveredByUntestedList
+                        ? 'covered'
+                        : 'missing-test'
                     : missingEvidenceTask !== undefined
                         ? 'missing-evidence'
                         : coveringTasks.length === 0
                             ? 'missing-task'
                             : 'covered',
+                coverageSource: testTasks.length > 0 ? 'test' : coveredByUntestedList ? 'untested-list' : undefined,
             });
         }
     }
@@ -267,9 +280,14 @@ export function renderConformanceReport(
     changeName: string,
     result: ConformanceResult,
 ): string {
-    const rows = result.matrix.map((row) =>
-        `| ${changeName} | ${row.requirement} | ${row.scenario} | ${row.coveringTasks.join(',') || '-'} | ${row.taskStatus} | ${row.implementationEvidence.join(',') || '-'} | ${row.testEvidence.join(',') || '-'} | ${row.status} | ${row.status === 'covered' ? '-' : row.status} |`,
-    );
+    const rows = result.matrix.map((row) => {
+        const reason = row.status === 'covered'
+            ? row.coverageSource === 'untested-list'
+                ? '不测清单豁免'
+                : '-'
+            : row.status;
+        return `| ${changeName} | ${row.requirement} | ${row.scenario} | ${row.coveringTasks.join(',') || '-'} | ${row.taskStatus} | ${row.implementationEvidence.join(',') || '-'} | ${row.testEvidence.join(',') || '-'} | ${row.status} | ${reason} |`;
+    });
     return [
         '| change | requirement | scenario | coveringTasks | taskStatus | implementationEvidence | testEvidence | status | reason |',
         '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',

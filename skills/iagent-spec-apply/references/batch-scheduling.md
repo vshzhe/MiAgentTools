@@ -20,15 +20,12 @@
      - `## 阶段结论`（可选，**只追加不改写**）— 每阶段一条，五列：`phase` / `status` / `artifact` / `nextAllowed` / `tokens`（可用时填 `tokens=<数值>`，不可得填 `—`）
    - 产出后编排器 MUST NOT 重产整包 —— 只允许向 `## 已产出（跨单元可见）`、`## 已确认门`（仅追加新条目，MUST NOT 改写父级既有条目）与 `## 阶段结论` **追加**内容（见批后步骤）
 
-   **批前加载批次大小：**
-   - 从 `openspec/config.yaml` 读取 `apply.concurrency`（正整数）作为**每批单元数**软上限
-   - 未配置时：使用默认 3；取值非法（非正数或非整数）时告警并回退 3
-   - 该上限只约束每批处理的单元数；本协议**不派发子代理**，该值 MUST NOT 被解释为子代理并发
-
-   **加载相邻合并配置：**
-   - 从 `openspec/config.yaml` 读取 `apply.mergeAdjacent`（布尔）
-   - 未配置时：默认 true（相邻的简单任务合并为一个派发单元）
-   - 为 false 时：在模板层面跳过合并行为
+   **批前加载批调度配置（权威载体：`.iagent/config.yaml` 的 `apply:` 段）：**
+   - `apply.concurrency`（正整数）：**每批单元数**软上限，缺省 3，非法值回退 3 并告警
+   - `apply.mergeAdjacent`（布尔）：相邻简单任务是否合并为一个派发单元，缺省 true
+   - `apply.maxParallelSubagents`（非负整数）：单批允许派发的子代理上限，缺省 1（= 不派发、纯内联；0 = 显式关闭）
+   - **旧位置弃用**：`openspec/config.yaml` 的同名字段不再生效（只读一次 WARN 指向迁移目标，MUST NOT 采用其取值）；段或字段缺失时运行 `iagent config show` 取生效值
+   - **确定性批计划优先**：`iagent spec instructions apply --change "<name>" --json` 返回的 `batchPlan`（单元 / 批次 / 串行约束）为本步批计划的**唯一权威来源**；缺失时回退按 `group` 串行并记 WARN，MUST NOT 由 AI 从 design 文本推断依赖
 
    **加载批后编译检查配置：**
    - 从 `.iagent/config.yaml` 读取 `compileCheck.incremental`（段或字段缺失时运行 `iagent config show` 取生效值）
@@ -37,7 +34,7 @@
    - 旧位置 `openspec/config.yaml` 的 `apply.incrementalCheck` 不再生效（仅一次 WARN，见 Step 8 的配置弃用段）
    - 命令判定 / monorepo 归组去重 / 证据口径见 `references/compile-check.md`（执行前 MUST 先 Read）
 
-   **批调度循环**（主 agent 单 agent 分批实现，按 Step 5.5 确认的统一批计划逐批执行）：
+   **批调度循环**（按 `batchPlan` 的批次与串行约束逐批执行；默认主 agent 内联，条件满足时按单元派发子代理）：
 
    **批形态判定（每批开始时 强制）：**
    - 批含 **≥2** 个单元 → 产出或复用 handoff 包（若尚未存在则按同一六节协议产出一次），由主 agent 按单元顺序实现
@@ -47,7 +44,7 @@
    2. **多单元批 —— 批状态提示**：输出批位置（Batch N/M）、本批单元数与任务组；说明「批内独立只读可并行、写同一文件串行」
    3. **批前重叠检查**：跨单元检查本批任务的目标文件；不同单元中会修改同一文件的任务 MUST 串行执行
    4. **批内并行只读**：同一批内独立 Read / Grep / CodeGraph 查询 MAY 在同一回合并行发起；MUST NOT 声称这是独立上下文的并行实现
-   5. **写入规则**：写不同文件的任务 MAY 在同一回合发起；写同一文件的任务 MUST 串行；按任务顺序推进
+   5. **写入规则与条件派发（强制判定顺序）**：写不同文件的任务 MAY 在同一回合发起；写同一文件的任务 MUST 串行。**仅当同时满足三条件**才 MAY 按单元派发子代理：① 宿主协商声明 `delegate`；② 本批单元数 ≥ 3；③ 各单元目标文件集合两两不相交。任一不满足 / 任一子代理失败 / 宿主能力降级 → **立即回退内联**（MUST NOT 重试派发）；`apply.maxParallelSubagents` 缺省 1 时完全不派发。派发使用 Stage Envelope（路径 + 结构化字段）与四列回执 `<task id> | <status> | <output file> | <public signature>`，主 agent 串行合并回执并集中勾选。MUST NOT 把内联执行表述为委派完成，MUST NOT 把委派执行表述为独立上下文的并行代码生成
    6. **批后收束**：对照任务需求核验结果 → 由你集中更新 tasks.md（`- [ ]` → `- [x]`，仅限已确认完成的任务）→ 向 handoff 包 `## 已产出（跨单元可见）` 与 `apply-progress.md` 追加本批产出文件与公开签名
    6.5 **批后编译检查**（`compileCheck.incremental=true` 时）：复用收尾全量的同一条命令对**本批改动模块**执行检查 → 失败进入自动修复循环（与收尾全量同一重试预算）→ 耗尽即写 `fail` 证据并**暂停**（MUST NOT 继续后续批次、MUST NOT 进入 Step 9）；`incremental=false` 时跳过并说明「仅做收尾全量检查」→ 通过后进入下一批
    6.6 **批后增量审查（强制，顺序在 6.5 编译检查之后）**：按 R1-R9 审查**本批改动文件**（增量，MUST NOT 全量重扫、MUST NOT 重跑已通过批次）；维度单一源 `src/core/templates/review-dimensions.ts`，细则 `references/review-dimensions.md`。**P0 阻断本批**：同一主上下文按 fixDiff 修复 ≤3 次，耗尽 → 暂停并报告 `文件:行`，该批任务 MUST NOT 勾选为 `[x]`、MUST NOT 进入后续批次；P1/P2 记录不阻断。结论追加到 `.openspec-tmp/pipeline-<change-name>/review-report.md`（`stage=implement` 列）。编译失败时审查延后到编译通过后，MUST NOT 叠加双重阻断、MUST NOT 因编译失败跳过审查
@@ -68,11 +65,12 @@
    - `gate-skip=design-confirmation`（门承载参数；`auto-mode=true` 为兼容等价写法）只跳过 Step 5.5 设计确认门 —— 共享资源协议 MUST NOT 因该参数而豁免
 
    **执行方式（强制）：**
-   - apply 阶段由**主 agent 内联**执行（`executionMode=inline`），MUST NOT 派发 `Agent` / `Task` 子代理；`apply.concurrency` 只表示每批单元数
+   - apply 阶段**默认由主 agent 内联**执行（`executionMode=inline`）；仅在上述三条件同时满足时 MAY 按单元派发子代理（`executionMode` 回执记实际形态）
+   - `apply.concurrency` 只表示每批单元数；子代理并发上限由 `apply.maxParallelSubagents` 控制
    - 兼容窗内旧 `subagent` 回执记 deprecation WARN 并允许推进（下个 major 收紧）
 
-   **串行降级（无依赖信息）：**
-   - 若 Step 5.5 无法从 design.md 推断批计划（无可用依赖标注）：保持串行行为：对每个待办任务 —— 展示当前正在处理的任务、完成代码改动、把 tasks.md 中该任务勾选框置为 `- [x]`，继续下一个任务
+   **串行降级（无 batchPlan）：**
+   - 若 `instructions apply --json` 未返回 `batchPlan`：回退按 `group` 串行 —— 对每个待办任务展示当前任务、完成代码改动、把 tasks.md 勾选框置为 `- [x]`，继续下一个任务；记 WARN「batchPlan 缺失，已回退 group 串行」
 
    **任务产出处理规则：**
 

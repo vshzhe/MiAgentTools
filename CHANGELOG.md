@@ -7,6 +7,32 @@
 
 ## [Unreleased]
 
+## [5.12.0] - 2026-12-13
+
+### Added
+
+- **`apply` 批调度配置契约**（`src/core/project-config.ts`）：`.iagent/config.yaml` 新增 `apply:` 段（`concurrency` / `mergeAdjacent` / `maxParallelSubagents`），与 `compileCheck` 同模式解析 —— 缺段取默认值、非法值回退并告警。修复此前模板读取本工具从不生成的 `openspec/config.yaml`、配置永远取默认值的确定性缺陷；旧位置字段只读一次 WARN 且不采用其取值。
+- **`iagent spec instructions apply --json` 结构化任务上下文**（`src/commands/spec.ts`）：`taskList` 在 `text`/`checked`/`indent` 之外增补 `id` / `kind` / `testLevel` / `priority` / `specRefs` / `scenarioRefs` / `dependencies` / `files` / `outputs` / `group` / `nodeRefs`（全部可选，缺省不报错）。
+- **确定性 `batchPlan`**（`deriveBatchPlan`）：按 `group` 聚合、按 `依赖:` 与文件集合冲突划批，快照式不动点迭代传播依赖（依赖方先声明也正确分批，循环依赖批次有界）；派生失败字段缺省。
+- **变更级「不测清单」**（`src/core/spec/parser/untested-list-parser.ts` + `conformance.ts`）：不可测 Scenario 汇总到 `tasks.md` 末尾段落，命中者作为 `scenario-without-test` 的合法覆盖证据；矩阵行新增 `coverageSource`，报告注明「不测清单豁免」；无清单时行为完全不变。
+- **条件多 agent 派发**（`spec-apply`）：仅当宿主声明 `delegate`、本批单元数 ≥3、各单元目标文件两两不相交时按单元派发子代理（Stage Envelope + 四列回执）；任一条件不满足 / 派发失败 / 能力降级立即回退内联，`maxParallelSubagents` 缺省 1 时完全不派发。
+- **`renderVerifyThreshold()`**（`verify-checklist.ts`）：90% 阈值经单一源插值渲染。
+
+### Changed
+
+- **内审职责收敛**：`iagent_spec_verify_proposal` 收敛为纯语义评分层 —— 结构 / 覆盖 / 锚点 / 能力 / 影响承接 / 三层一致性全部下沉 `--ready` 与 `--conformance`，冲突以 CLI 确定性结论为准；`iagent_proposal_review` 删除 Phase 8 量化评分，改为只读消费 `reportPath`，报告缺失时降级全量语义复查 + WARN。
+- **阈值去字面量**：workflow / auto-workflow / debug / verify-proposal / proposal-review 的 `90%` 手写副本改为 `VERIFY_THRESHOLD` 插值；守护测试扫描 `[≥<]\d+%` 形态并断言等于常量。
+- **design 触发收紧 + 职责去重**（`artifact-generation-protocol`）：仅跨模块契约 / 数据迁移 / 性能并发 / 依赖变化才产 design，判据不可得 fail-safe 产；proposal 的 `### Impact Analysis` 为唯一符号级影响表，design 的 `### 架构影响` 只写模块职责 / 影响 / 断裂风险并引用 proposal。
+- **`spec-propose` 测试规划**：不可测场景改为汇总不测清单，不再逐条产出 `[测试]` 占位任务。
+- **`spec-apply` 批计划**：改为消费 CLI `batchPlan`，MUST NOT 从 design 文本推断依赖；配置改读 `.iagent/config.yaml` 的 `apply:` 段。
+
+### Fixed
+
+- **批调度配置不可配**：`apply.concurrency` / `apply.mergeAdjacent` 读一个不存在的文件，用户无任何可配置面。
+- **批计划非确定性**：`taskList` 丢弃 parser 已解析的结构化字段，apply 只能靠 AI 从 design 推断依赖。
+- **内审自相矛盾**：`proposal-review` 自称「不重复量化评分」却定义完整 Phase 8 评分。
+- **批调度依赖传播漏判**：`deriveBatchPlan` 单趟传播在依赖方先声明时批次相等，改为快照式不动点迭代（新增 3 条回归测试）。
+
 ## [5.11.0] - 2026-12-13
 
 ### Added
@@ -2467,7 +2493,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.11.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.0...HEAD
+[5.12.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.11.0...v5.12.0
 [5.11.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.10.0...v5.11.0
 [5.10.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.1...v5.10.0
 [5.9.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.0...v5.9.1
