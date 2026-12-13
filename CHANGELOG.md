@@ -7,6 +7,25 @@
 
 ## [Unreleased]
 
+## [5.11.0] - 2026-12-13
+
+### Added
+
+- **`iagent doctor` 新增 `docs` 检查面**（新模块 `src/core/docs-drift.ts`）：对 `docs/project/README.md`、`docs/project/architecture/技术框架.md`、`docs/project/modules/模块与功能点.md` 与 `AGENTS.md` 中的机械事实声明做**只读**比对，不一致时输出 `docs-fact-drift` warning（含声明值、实测值与原文片段）。
+  - 只核**可确定性复算**的三项：CLI 命令数、`test/**/*.test.ts` 文件数、内置技能模板数
+  - **不核测试用例数** —— 需运行 vitest，且 `it.each` 使静态计数不准（实测静态 2382 vs 运行 2428）；体检不为一项数字启动测试进程
+  - 命令数由命令层注入（`src/core/` 不得依赖 `src/cli/` / `src/commands/`），与 `IAGENT_COMMANDS` 同源，并由测试断言 `listIagentCommandNames()` ≡ `buildProgram().commands`
+  - 未注入命令数 → `docs-check-skipped`（info）；文档缺失 → `no-docs-claims`（info）；读取失败 → `docs-unreadable`（info）；均为非阻断降级
+- **`listIagentCommandNames()`**（`src/commands/completion.ts`）：导出与 `IAGENT_COMMANDS` 同源的命令名清单，供 doctor 的 docs 检查取命令数。
+
+### Changed
+
+- **`docs-fact-drift` 与归档 docs 对账的关系**：doctor 是**体检口径**（只报不改），归档 Step 4.9/10.7 是**主动对齐口径**（可写）；两者共用同一组机械项定义，定位互补。
+
+### Fixed
+
+- **文档漂移在日常开发中不可见**：此前 `doctor` 七个检查面不含 docs，测试文件数声明（109）与实测（113）脱节只能靠人工发现；现由 `docs-fact-drift` 覆盖，本次上线即检出并修正 4 处漂移。
+
 ## [5.10.0] - 2026-12-13
 
 ### Added
@@ -2448,7 +2467,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.10.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.11.0...HEAD
+[5.11.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.10.0...v5.11.0
 [5.10.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.1...v5.10.0
 [5.9.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.0...v5.9.1
 [5.9.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.8.0...v5.9.0

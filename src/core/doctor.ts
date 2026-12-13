@@ -13,6 +13,7 @@
  *   orphans     已装但不在生效 workflow 集的产物（reconcile 单一源）
  *   git         Git 可用性与仓库状态（git-capability 单一源，无则判但我）。
  *   lessons     教训库健康度（无证据 / 待合并 / 悬空取代 / 超大 topic，见 lessons.ts）
+ *   docs        项目知识文档的机械事实漂移（docs-drift 单一源）
  *   deps        外部 CLI 依赖（codegraph）
  */
 
@@ -25,6 +26,7 @@ import { collectProjectSkills } from './project-skills.js';
 import { scanReconcileOrphans } from './reconcile.js';
 import { detectGit } from './git-capability.js';
 import { verifyLessons } from './lessons.js';
+import { collectDocsFacts, extractDocsClaims, findDocsDrift } from './docs-drift.js';
 import {
     CODEGRAPH_DIR_NAME,
     evaluateCodegraphLock,
@@ -69,6 +71,14 @@ export interface DoctorOptions {
     codegraphSnapshot?: CodegraphSnapshot;
     /** CodeGraph 存活探测（默认 `process.kill(pid, 0)` 语义；测试注入固定结论） */
     codegraphIsProcessAlive?: (pid: number) => boolean;
+    /**
+     * CLI 顶层命令数（docs 漂移检查用）。
+     *
+     * **必填于 docs 检查生效时**：`src/core/` 不得依赖 `src/cli/` / `src/commands/`，
+     * 而命令清单的权威来源在命令层，故由调用方（`buildDoctorCommand`）注入。
+     * 缺省时 docs 检查跳过并记 info —— MUST NOT 猜测命令数。
+     */
+    commandCount?: number;
 }
 
 function toPosix(target: string): string {
@@ -405,9 +415,54 @@ export function runDoctor(projectRoot: string, options: DoctorOptions = {}): Doc
         });
     }
 
+    // —— docs（项目知识文档的机械事实漂移，只报不修）——
+    // 与归档的 docs 对账（spec-archive Step 4.9）共用同一组机械项定义，
+    // 但本处**只读**：MUST NOT 修改任何文档。
+    // 命令数须由调用方注入（core 不得依赖 cli / commands 层）；缺失则跳过。
+    if (options.commandCount === undefined) {
+        add({
+            area: 'docs',
+            severity: 'info',
+            code: 'docs-check-skipped',
+            message: '未提供命令数，跳过 docs 机械事实检查（命令清单权威来源在命令层）',
+        });
+    } else {
+        try {
+            const facts = collectDocsFacts(projectRoot, { commandCount: options.commandCount });
+            const claims = extractDocsClaims(projectRoot);
+            if (claims.length === 0) {
+                add({
+                    area: 'docs',
+                    severity: 'info',
+                    code: 'no-docs-claims',
+                    message: '未在 docs/project 与 AGENTS.md 中找到可核对的机械事实声明（项目可能未运行过 project-init）',
+                });
+            }
+            for (const item of findDocsDrift(claims, facts)) {
+                add({
+                    area: 'docs',
+                    severity: 'warning',
+                    code: 'docs-fact-drift',
+                    message:
+                        `文档声明的${item.label}为 ${item.value}，实测为 ${item.actual}` +
+                        `（原文：${item.snippet}）`,
+                    fix: 'iagent spec archive（归档收尾会做 docs 对账）',
+                    path: item.path,
+                });
+            }
+        } catch (error) {
+            // docs 检查是旁路能力：失败不阻断体检
+            add({
+                area: 'docs',
+                severity: 'info',
+                code: 'docs-unreadable',
+                message: `docs 机械事实检查失败（已跳过）：${error instanceof Error ? error.message : String(error)}`,
+            });
+        }
+    }
+
     // —— deps ——
-    const checkCli = options.checkCli;
-    if (checkCli !== undefined && !checkCli('codegraph')) {
+    const checkCli = options.checkCli;    if (checkCli !== undefined && !checkCli('codegraph')) {
         add({
             area: 'deps',
             severity: 'warning',
