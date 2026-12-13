@@ -7,7 +7,7 @@
 
 ## [Unreleased]
 
-## [6.0.0] - 2026-12-13
+## [5.12.0] - 2026-12-13
 
 ### Changed
 
@@ -2476,7 +2476,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v6.0.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.0...HEAD
+[5.12.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.11.0...v5.12.0
 [5.11.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.10.0...v5.11.0
 [5.10.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.1...v5.10.0
 [5.9.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.9.0...v5.9.1
