@@ -117,7 +117,7 @@ src/
 │   └── legacy-migration.ts          旧装机一次性迁移（旧标识常量 + 映射表的唯一落点）
 └── utils/file-system.ts             文件系统工具
 
-test/                                vitest（118 个测试文件 + setup）
+test/                                vitest（119 个测试文件 + setup）
 test/setup-home-sandbox.ts           vitest setupFiles：把主目录沙箱到临时目录
 skills/                              静态快照（勿手编，pnpm generate:skills 生成）
 scripts/generate-skills.mjs          快照生成脚本
@@ -286,7 +286,7 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
      故递增版本号无需同步刷新它；本机需要刷新时也没有操作顺序要求（旧实现只用
      `generatedBy` 推断手改，导致"模板正文变更但版本号未递增"时产物被误判手改、
      只能 `--force`；改用内容指纹后，未被改动的产物无论版本号是否递增都能安全升级）
-12. **教训库与规则三层分离（已落地）**：`.iagent/lessons/<topic>.md` 承载**运行期实然反馈**，
+12. **教训库与规则三层分离（已落地）**：`docs/lessons/<topic>.md` 承载**运行期实然反馈**，
    MUST NOT 并入 `iagent rules` 的 `always` / `phase` / `onDemand` 任一层 —— `classifyRuleSources`
    与 `rules --json` 的形状不变（`test/lessons-protocol.test.ts` 守护）。加载经独立入口
    `iagent lessons list --json --type <id> [--scope <glob>]`，时机固定为**规则基线之后**；
@@ -294,7 +294,9 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
    收尾指针 `renderLessonProtocolPointer`），MUST NOT 在多模板手写副本。代入技能时**两个指针都要接**：
    只在收尾段放指针会让「后续技能自动加载」失效（`test/lessons-protocol.test.ts` 的「加载动作落在
    实质工作之前」用例守护）。写侧状态严格（非三态 → `invalid-lesson-status` 不落盘）、读侧宽容
-   （回落 `active` + 告警），MUST NOT 把一侧的规则套到另一侧
+   （回落 `active` + 告警），MUST NOT 把一侧的规则套到另一侧。**落点在 `docs/lessons/`（入库、可随仓库分发）
+   而非 `.iagent/lessons/`（该目录被 `.gitignore` 整体忽略）**；旧落点由 `migrateLessonsToDocs` 在
+   `iagent init` / `iagent update` 中一次性迁移（冲突不覆盖 + WARN），读取侧保留过渡期回退
 13. **审查维度单一源（已落地）**：审查维度 R1-R9、分级 P0/P1/P2、三阶段阻断阈值与适用性判定只在
    `src/core/templates/review-dimensions.ts` 维护；技能 MUST 插值引用，MUST NOT 各自手写维度清单或
    分级语义副本。三阶段接入位置由 `renderReviewSection(stage)` 单点渲染，设计 / 实现阶段新增审查

@@ -29,6 +29,9 @@
 | 2026-12-13 | improve-proposal-apply-pipeline | pipeline | propose/apply 管线优化：`.iagent` 的 apply 配置段、`instructions apply` 结构化 taskList + 确定性 batchPlan、变更级不测清单、内审职责收敛与阈值插值、design 触发收紧、条件多 agent 派发 [含测试/使用说明] |
 
 ---
+| 2026-12-13 | lessons-out-of-iagent | lessons | 教训库落点由 `.iagent/lessons/`（被 gitignore）迁至 `docs/lessons/`（入库可分发）+ 一次性迁移 + 过渡期读取回退 [含测试/使用说明] |
+
+---
 
 ## 模块统计
 
@@ -40,6 +43,7 @@
 | skills | 4 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12), project-init-skill-consistency (2026-12-13) |
 | templates | 3 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13) |
 | codegraph | 1 | harden-codegraph-lock-recovery (2026-12-12) |
+| lessons | 1 | lessons-out-of-iagent (2026-12-13) |
 | pipeline | 1 | improve-proposal-apply-pipeline (2026-12-13) |
 
 ---

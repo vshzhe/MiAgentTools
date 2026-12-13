@@ -42,6 +42,7 @@ import { ensureDir, writeFile, pathExists, writeSkillReferences } from '../utils
 import { runLegacyMigration, type LegacyMigrationReport } from '../core/legacy-migration.js';
 import { cleanupMisplacedCommands, type MisplacedCleanupResult } from '../core/command-artifacts.js';
 import { runSkillIdMigration, type SkillIdMigrationReport } from '../core/skill-id-migration.js';
+import { migrateLessonsToDocs } from '../core/lessons.js';
 import {
     ORCHESTRATOR_AGENT_ID,
     writeOpenCodeProjectArtifacts,
@@ -232,6 +233,17 @@ export function runInit(projectRoot: string, options: InitOptions = {}): InitRes
 
     // 0.2 legacy 下划线技能目录 → canonical kebab-case 迁移（须先于产物生成）
     const skillIdMigration = runSkillIdMigration(projectRoot);
+
+    // 0.25 教训库落点迁移（`.iagent/lessons/` → `docs/lessons/`，幂等、失败非阻断）
+    //      与 0 同一前置纪律：迁移须早于任何读取，否则旧落点条目会被当作「已过期」处理。
+    //      冲突不覆盖（保留两侧 + WARN），MUST NOT 阻断 init。
+    const lessonMigration = migrateLessonsToDocs(projectRoot);
+    for (const warning of lessonMigration.warnings) {
+        console.warn(`  ! ${warning}`);
+    }
+    if (lessonMigration.migrated.length > 0) {
+        console.log(`  教训库已迁移到 docs/lessons/：${lessonMigration.migrated.length} 个 topic`);
+    }
 
     // 读项目配置，解析生效 workflow 集（未配置用默认集 + 依赖注入补全）
     const projectConfig = readProjectConfig(projectRoot);

@@ -65,7 +65,7 @@ describe('CLI 命令组与 JSON 契约', () => {
         const output = JSON.parse(chunks.join('\n'));
         expect(output.lessonId).toBe('L-1');
         expect(output.topic).toBe('t');
-        expect(output.path).toBe('.iagent/lessons/t.md');
+        expect(output.path).toBe('docs/lessons/t.md');
         expect(output.fingerprint).toHaveLength(12);
         expect(output.outcome).toBe('added');
         fs.rmSync(projectRoot, { recursive: true, force: true });
@@ -257,6 +257,7 @@ describe('教训库与既有载体的边界', () => {
         const { collectProjectSkills } = await import('../src/core/project-skills.js');
         const output = collectProjectSkills(projectRoot);
         const serialized = JSON.stringify(output);
+        expect(serialized).not.toContain('docs/lessons');
         expect(serialized).not.toContain('.iagent/lessons');
     });
 });
