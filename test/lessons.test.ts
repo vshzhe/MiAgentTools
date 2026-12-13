@@ -60,7 +60,7 @@ describe('教训条目模型与写回', () => {
         });
         expect(result.outcome).toBe('added');
         expect(result.lessonId).toBe('L-1');
-        expect(result.path).toBe('.iagent/lessons/template-generation.md');
+        expect(result.path).toBe('docs/lessons/template-generation.md');
 
         const text = readTopic(projectRoot, 'template-generation');
         expect(text).toContain('## L-1 改模板后必须重生成快照');
@@ -272,7 +272,9 @@ describe('教训状态机与取代关系', () => {
     });
 
     function writeTopic(topic: string, entries: string[]): void {
-        fs.writeFileSync(lessonFilePath(projectRoot, topic), `${entries.join('\n\n')}\n`, 'utf8');
+        const target = lessonFilePath(projectRoot, topic);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, `${entries.join('\n\n')}\n`, 'utf8');
     }
 
     function lessonBody(id: string, status: string): string {
@@ -421,9 +423,9 @@ describe('教训写入的失败处置与目录边界', () => {
     });
 
     it('Scenario: 写入失败不阻断调用方（返回 warning 而非抛错）', () => {
-        // 用「同名文件占住 lessons 目录路径」制造 mkdir 失败
-        fs.mkdirSync(path.join(projectRoot, '.iagent'), { recursive: true });
-        fs.writeFileSync(path.join(projectRoot, '.iagent', 'lessons'), 'blocker', 'utf8');
+        // 用「同名文件占住 docs/lessons 目录路径」制造 mkdir 失败
+        fs.mkdirSync(path.join(projectRoot, 'docs'), { recursive: true });
+        fs.writeFileSync(path.join(projectRoot, 'docs', 'lessons'), 'blocker', 'utf8');
 
         const result = appendLesson(projectRoot, { topic: 't', title: 'T', rootCause: 'R' });
         expect(result.warnings.join(' ')).toMatch(/创建失败|写入失败/);
@@ -447,7 +449,7 @@ describe('教训写入的失败处置与目录边界', () => {
 
     it('Scenario: 不创建锁文件', () => {
         appendLesson(projectRoot, { topic: 't', title: 'T', rootCause: 'R' });
-        const files = fs.readdirSync(path.join(projectRoot, '.iagent', 'lessons'));
+        const files = fs.readdirSync(path.join(projectRoot, 'docs', 'lessons'));
         expect(files).toEqual(['t.md']);
     });
 

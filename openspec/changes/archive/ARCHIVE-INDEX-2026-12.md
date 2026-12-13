@@ -28,6 +28,9 @@
 | 2026-12-13 | doctor-docs-drift | doctor | `iagent doctor` 新增 docs 检查面：只读比对文档机械事实（命令数/测试文件数/模板数），检出漂移报 docs-fact-drift [含测试/使用说明] |
 
 ---
+| 2026-12-13 | lessons-out-of-iagent | lessons | 教训库落点由 `.iagent/lessons/`（被 gitignore）迁至 `docs/lessons/`（入库可分发）+ 一次性迁移 + 过渡期读取回退 [含测试/使用说明] |
+
+---
 
 ## 模块统计
 
@@ -39,6 +42,7 @@
 | skills | 4 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12), project-init-skill-consistency (2026-12-13) |
 | templates | 3 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13) |
 | codegraph | 1 | harden-codegraph-lock-recovery (2026-12-12) |
+| lessons | 1 | lessons-out-of-iagent (2026-12-13) |
 
 ---
 

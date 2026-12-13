@@ -34,6 +34,7 @@
 | project-init | 2 | refactor-project-init-skill-split (2026-11-12), add-git-integration (2026-11-22) |
 | doctor | 2 | doctor-orphans-and-docs-alignment (2026-12-07), doctor-docs-drift (2026-12-13) |
 | codegraph | 1 | harden-codegraph-lock-recovery (2026-12-12) |
+| lessons | 1 | lessons-out-of-iagent (2026-12-13) |
 
 ---
 
