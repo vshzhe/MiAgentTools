@@ -256,45 +256,61 @@ export function runDoctor(projectRoot: string, options: DoctorOptions = {}): Doc
     }
 
     // —— skills（项目技能声明与实际文件）——
-    if (config?.skills !== undefined && config.skills.length > 0) {
-        const skills = collectProjectSkills(projectRoot);
-        for (const group of skills.groups) {
-            for (const entry of group.entries) {
-                if (!entry.exists) {
-                    add({
-                        area: 'skills',
-                        severity: 'warning',
-                        code: 'missing-project-skill',
-                        message: `config.yaml 声明的项目技能 ${entry.name} 文件缺失（该技能不会被加载）`,
-                        fix: 'iagent skills --json',
-                        path: entry.path === null ? undefined : toPosix(entry.path),
-                    });
-                    continue;
-                }
-                const issues: string[] = [];
-                for (const issue of entry.validation?.missingSections ?? []) {
-                    issues.push(`缺少章节 ${issue}`);
-                }
-                for (const issue of entry.validation?.emptySections ?? []) {
-                    issues.push(`空章节 ${issue}`);
-                }
-                for (const issue of entry.validation?.placeholders ?? []) {
-                    issues.push(`占位符 ${issue}`);
-                }
-                if (entry.validation?.nameMismatch === true) {
-                    issues.push('frontmatter name 与文件名主干不一致');
-                }
-                for (const issue of issues) {
-                    add({
-                        area: 'skills',
-                        severity: 'warning',
-                        code: 'skill-incomplete',
-                        message: `项目技能 ${entry.name} 不完整：${issue}`,
-                        fix: 'iagent skills --json',
-                        path: entry.path === null ? undefined : toPosix(entry.path),
-                    });
-                }
+    // 无论 config 是否声明技能都枚举一次：反向漂移（有文件但无声明）同样需要报告，
+    // 因此不能把整段置于 `config.skills.length > 0` 的守卫内。
+    const skills = collectProjectSkills(projectRoot);
+    for (const group of skills.groups) {
+        for (const entry of group.entries) {
+            if (!entry.exists) {
+                add({
+                    area: 'skills',
+                    severity: 'warning',
+                    code: 'missing-project-skill',
+                    message: `config.yaml 声明的项目技能 ${entry.name} 文件缺失（该技能不会被加载）`,
+                    fix: 'iagent skills --json',
+                    path: entry.path === null ? undefined : toPosix(entry.path),
+                });
+                continue;
             }
+            const issues: string[] = [];
+            for (const issue of entry.validation?.missingSections ?? []) {
+                issues.push(`缺少章节 ${issue}`);
+            }
+            for (const issue of entry.validation?.emptySections ?? []) {
+                issues.push(`空章节 ${issue}`);
+            }
+            for (const issue of entry.validation?.placeholders ?? []) {
+                issues.push(`占位符 ${issue}`);
+            }
+            if (entry.validation?.nameMismatch === true) {
+                issues.push('frontmatter name 与文件名主干不一致');
+            }
+            for (const issue of issues) {
+                add({
+                    area: 'skills',
+                    severity: 'warning',
+                    code: 'skill-incomplete',
+                    message: `项目技能 ${entry.name} 不完整：${issue}`,
+                    fix: 'iagent skills --json',
+                    path: entry.path === null ? undefined : toPosix(entry.path),
+                });
+            }
+        }
+    }
+    // —— 反向漂移（有文件但未声明）——
+    // 与「声明→文件」方向分属两个处置动作（前者可 prune，后者只报告），
+    // 故不合并为同一条 finding。判定复用 declarationAudit 单一实现。
+    const audit = skills.declarationAudit;
+    if (audit !== undefined) {
+        for (const item of audit.undeclared) {
+            add({
+                area: 'skills',
+                severity: 'warning',
+                code: 'skill-declaration-drift',
+                message: `技能文件 ${item.path} 未被 skills: 段声明（仅报告，不自动登记）`,
+                fix: 'iagent skills --json',
+                path: item.path,
+            });
         }
     }
 

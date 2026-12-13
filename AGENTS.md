@@ -50,6 +50,8 @@ src/
 │   │   ├── branch-isolation.ts     分支隔离协议单一源（分支状态段 / 准入 / 实现期提交 / 归档合并 / 自动合并 / 非目标）
 │   │   ├── divergence.ts           影响面推理镜头单一源（五维定义 / 结论落点 / 承接锚点）
 │   │   ├── rule-loading-protocol.ts 规则三层加载细则单一源（always/phase/on-demand 共用正文）
+│   │   ├── review-dimensions.ts    审查维度单一源（R1-R9 + P0/P1/P2 分级 + 三阶段阈值 + 适用性判定）
+│   │   ├── lessons-protocol.ts     教训协议单一源（写侧捕获 / 加载指针 / 收尾指针）
 │   │   └── workflows/              技能模板（中文正文）：功能名命名的 *.ts + spec-*.ts 共 23 个模板
 │   │                               （project-init 第 11 步为编排：委派 frontend/backend-skill-gen 两侧生成）
 │   ├── permissions.ts               会话级权限载体（settings.json 的 permissions.allow 非破坏合并）
@@ -59,6 +61,8 @@ src/
 │   ├── project-skills.ts            项目技能载体（路径解析 / frontmatter / 完整性校验单一源）
 │   ├── project-type.ts              项目类型确定性判定（纯函数：基线 → 类型 / 置信度 / 证据）
 │   ├── skill-coverage.ts            8 维度定义 + 覆盖矩阵 + 覆盖清单读写与复核
+│   ├── skill-score.ts               维度技能生成后确定性自校验（计数声明 / 锚点内容 / 覆盖矩阵 / 负向断言，评分单一源）
+│   ├── codegraph-state.ts           CodeGraph 锁判定（四类锁产物 + daemon.log 时间戳三元一致性，纯函数）
 │   ├── command-generation/
 │   │   ├── types.ts                 ToolCommandAdapter 接口（多工具扩展点）
 │   │   ├── generator.ts             generateSkillContent / generateCommand
@@ -100,7 +104,7 @@ src/
 │   ├── profiles.ts                  框架档案
 │   ├── dependencies.ts              依赖检测（codegraph / openspec）
 │   ├── child-process.ts             子进程执行（Windows shell 兼容 + Node DEP0190 规避）
-│   ├── project-scan.ts              项目预扫描（scan-baseline.json v2：无上限 + 忽略规则 + 软超时）
+│   ├── project-scan.ts              项目预扫描（scan-baseline.json v3：无上限 + 忽略规则 + 软超时 + 语言分布 + 项目类型）
 │   ├── doctor.ts                    项目只读体检内核（config/changes/skills/orphans/git/lessons/deps，只报不修）
 │   ├── lessons.ts                   教训库内核（条目模型 / 指纹去重 / 三态机 / 按类型与 glob 筛选 / 健康度校验）
 │   ├── scan-ignore.ts               忽略规则解析（固定清单 + .gitignore/自定义 ignore，fail-open）
@@ -113,7 +117,7 @@ src/
 │   └── legacy-migration.ts          旧装机一次性迁移（旧标识常量 + 映射表的唯一落点）
 └── utils/file-system.ts             文件系统工具
 
-test/                                vitest（105 个测试文件 + setup）
+test/                                vitest（109 个测试文件 + setup）
 test/setup-home-sandbox.ts           vitest setupFiles：把主目录沙箱到临时目录
 skills/                              静态快照（勿手编，pnpm generate:skills 生成）
 scripts/generate-skills.mjs          快照生成脚本
@@ -129,7 +133,8 @@ pnpm test               # 全量测试
 pnpm lint               # eslint（src/ + test/）
 pnpm generate:skills    # 重新生成 skills/ 快照（改模板后必须运行）
 node bin/iagent.js <cmd> # 直接运行 CLI
-node bin/iagent.js skills        # 枚举项目技能并校验完整性（--json 供程序处理）
+node bin/iagent.js skills        # 枚举项目技能并校验完整性（--json 供程序处理；--score 输出维度自校验评分）
+node bin/iagent.js skills --sync-coverage   # 由扫描基线与技能枚举对账并落盘 .iagent/skill-coverage.json
 node bin/iagent.js rules         # 枚举项目规则源（config.yaml / rules/*.md / CLAUDE.md / AGENTS.md）
 node bin/iagent.js lessons list --json --type <id>   # 按技能类型加载教训（规则基线之后执行）
 node bin/iagent.js lessons verify                     # 教训库健康度（无证据 / 待合并 / 悬空取代 / 超大 topic）
@@ -282,6 +287,19 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
    只在收尾段放指针会让「后续技能自动加载」失效（`test/lessons-protocol.test.ts` 的「加载动作落在
    实质工作之前」用例守护）。写侧状态严格（非三态 → `invalid-lesson-status` 不落盘）、读侧宽容
    （回落 `active` + 告警），MUST NOT 把一侧的规则套到另一侧
+13. **审查维度单一源（已落地）**：审查维度 R1-R9、分级 P0/P1/P2、三阶段阻断阈值与适用性判定只在
+   `src/core/templates/review-dimensions.ts` 维护；技能 MUST 插值引用，MUST NOT 各自手写维度清单或
+   分级语义副本。三阶段接入位置由 `renderReviewSection(stage)` 单点渲染，设计 / 实现阶段新增审查
+   **MUST NOT 引入新的用户停点**。
+14. **维度技能评分单一源（已落地）**：`iagent skills --score`（`src/core/skill-score.ts`，`scoreSkill`）
+   是生成后确定性自校验的唯一实现 —— 计数声明核对 / 锚点内容核对 / 覆盖矩阵一致性 / 负向断言反向核实；
+   阈值 `SCORE_THRESHOLD = VERIFY_THRESHOLD = 90`，MUST NOT 另立第二个及格线；`skipped` 不进分母，
+   全部项 skipped 时评分记「无法评估」而非 100。自校验只读产物与源码，MUST NOT 修改产物，
+   修复亦 MUST NOT 通过放宽检查项、删除锚点或缩小结论范围来「凑分」。
+15. **CodeGraph 锁判定单一源（已落地）**：锁状态判定只在 `src/core/codegraph-state.ts`
+   （`readCodegraphSnapshot` + `evaluateCodegraphLock`，纯函数）实现，`doctor` 与技能参考文献复用同一判定，
+   MUST NOT 另立第二份。`unlock` 只在 `stale-recoverable` 执行恰一次；`sync` 只在 `no-lock` 按需恰一次；
+   `healthy-writer` / `stale-suspect` / `rebuild-in-progress` MUST NOT unlock，也 MUST NOT 删除任何锁产物。
 
 ## 项目约定
 
@@ -305,7 +323,7 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   布局改写（Pi 为 `/iagent-<id>`）；未注册 id 由 `test/command-reference-refs.test.ts` 拦截
 - `iagent generate` 组合规则为 `<技能前缀><name 参数>`，类型仅写入 `metadata.type`
 - `.iagent/` 在本工具中有两处独立含义，改动时勿混为一谈：① 项目配置目录（`config.yaml`、`rules/`、
-  `scan-baseline.json`）；② 变更目录下的遗留 sidecar 目录（`SIDECAR_DIR`，@deprecated 布局）。
+  `scan-baseline.json`、`skill-coverage.json`、`lessons/`）；② 变更目录下的遗留 sidecar 目录（`SIDECAR_DIR`，@deprecated 布局）。
   历史上的「跨变更索引目录（`INDEX_DB_PATH`）」已随索引能力退役（DEC-2），不再存在
 - 品牌标识 vs 产品领域名：`venus`（小写品牌 token：`venus_` / `.venus` / `/venus:` / `commands/venus` /
   `VenusAgentTools`）属本工具品牌；`Venus4A` / `Venustech` / SVN 仓库路径 `/svn/venus/` /
@@ -362,10 +380,11 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   仅 `--tools opencode` 或 `config.yaml` 的 `tools` 显式列出时生成；其 `sessionPermissions: false`
   （权限走项目级 `.opencode/opencode.jsonc` 的 V2 `permissions` 段，不写 `.opencode/settings.json`）
 - 工具选择持久化：`iagent init` 回写 `config.yaml` 的 `tools` 字段，`iagent update` 仅显式 `--tools` 时回写
-- **项目预扫描（scan-baseline v2）**：`iagent init` 的确定性预扫描 MUST NOT 设目录深度或文件数上限；
+- **项目预扫描（scan-baseline v3）**：`iagent init` 的确定性预扫描 MUST NOT 设目录深度或文件数上限；
   有界性只由「内置固定忽略清单 + `.gitignore`/自定义 ignore（`src/core/scan-ignore.ts`，fail-open）
-  + 30s 软超时」承担。基线 `limits` 为 v2（`hit` / `detail` / `reasons` / `softTimeout` / `skipped`
-  三分类计数），`iagent init` 写入恒为 v2，读取侧按 `version` 兼容 v1（只读 `hit`/`detail`）。
+  + 30s 软超时」承担。基线 `limits` 为 v2 形状（`hit` / `detail` / `reasons` / `softTimeout` / `skipped`
+  三分类计数），v3 追加 `signals.languages` 与 `projectType`；`iagent init` 写入恒为 v3，读取侧按
+  `version` 兼容 v1（只读 `hit`/`detail`）与 v2（缺 `projectType` 时降级 `unknown` 回退通用维度集）。
   跳过三个计数与 `failures` MUST 由消费侧（`project-init`）呈现；`IAGENT_SCAN_SOFT_TIMEOUT_MS`
   与 `--no-scan-ignore` 是注入 / 逃生路径，`config.yaml` MUST NOT 新增 `scan` 段
 - **变更制品纳管策略**：`.gitignore` 采用规则链 `openspec/*` → `!openspec/changes/` →

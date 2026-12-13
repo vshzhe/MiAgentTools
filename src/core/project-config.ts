@@ -1397,6 +1397,77 @@ export function registerSkillInConfig(
 }
 
 /**
+ * 从 `skills:` 段逐条移除声明（与 `registerSkillInConfig` 对称）。
+ *
+ * 语义边界（ADR-0006）：
+ *   - 只删除**条目行**，角色组头即使变空也保留（不删组）
+ *   - 写回走逐行段替换，`skills:` 段外的注释、空行与未知段逐字保留
+ *   - 未声明的名称不报错、不写入（幂等）
+ *
+ * **调用方**须自行完成「仅允许移除缺失声明」的守护（见 `iagent skills --prune`）；
+ * 本函数只做机械删除，不判定技能文件是否存在。
+ *
+ * @param projectRoot - 项目根目录
+ * @param names - 要移除的声明名（可含路径形态，经 `normalizeSkillEntry` 归一）
+ * @returns 实际移除的名称（归一后的裸名，按入参顺序去重）
+ */
+export function removeSkillFromConfig(
+    projectRoot: string,
+    names: readonly string[]
+): { removed: string[] } {
+    const raw = readConfigRaw(projectRoot);
+    if (raw === null) {
+        return { removed: [] };
+    }
+    const targets = new Set<string>();
+    for (const name of names) {
+        const bare = normalizeSkillEntry(name);
+        if (bare.length > 0) targets.add(bare);
+    }
+    if (targets.size === 0) {
+        return { removed: [] };
+    }
+    const before = readSkillsSection(raw);
+    const removed: string[] = [];
+    const seen = new Set<string>();
+    for (const name of names) {
+        const bare = normalizeSkillEntry(name);
+        if (bare.length === 0 || seen.has(bare)) continue;
+        seen.add(bare);
+        for (const group of before) {
+            if (group.entries.includes(bare)) {
+                removed.push(bare);
+                break;
+            }
+        }
+    }
+    if (removed.length === 0) {
+        return { removed: [] };
+    }
+    const replaced = replaceConfigSectionInRaw(
+        raw,
+        /^skills:\s*(#.*)?$/,
+        findIndentedSectionEnd,
+        (out) => {
+            out.push('skills:');
+            for (const group of before) {
+                out.push(`  ${group.role}:`);
+                for (const entry of group.entries) {
+                    if (targets.has(entry)) continue;
+                    out.push(`    - ${entry}`);
+                }
+            }
+        }
+    );
+    const configDir = path.join(projectRoot, IAGENT_DIR_NAME);
+    if (!fs.existsSync(configDir)) {
+        fs.mkdirSync(configDir, { recursive: true });
+    }
+    fs.writeFileSync(path.join(projectRoot, CONFIG_FILE_NAME), replaced.content, 'utf8');
+    return { removed };
+}
+
+/**
  * 回写 config.yaml 的 context 段（`context: |` + 缩进块），其余行逐字保留。
  * 若 config.yaml 不存在则先创建 .iagent/ 目录与默认配置，再写入指定 context。
  *
