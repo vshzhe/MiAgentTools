@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:9e89d59a137d33f4a87b5f5af9689a289ed93ef351feb96dd80f4764180f4d55"
+  generatedFingerprint: "sha256:6dc256a3f5aee84ba6015a43e41309b6154af6af25958516cb27d9b92f6812a7"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -355,6 +355,19 @@ metadata:
       - 为失败/跳过的变更单独展示摘要
 
    **跨平台说明**：Windows 上用 `path.join()` 构建路径。检查文件是否存在时注意大小写敏感性差异。
+
+10.7 **批后单点 docs 对账（轻微、幂等；强制检查点）**
+
+   **⚠️ 顺序**：在 Step 10（索引更新）之后、Step 11（CodeGraph 同步）之前执行；**由主代理单点执行**，MUST NOT 委派给归档子代理 —— 多单元并发写同一份文档会互相覆盖。
+
+   口径与 `iagent-spec-archive` 的 Step 4.9 **完全一致**（同一份可机械验证项定义、同一份写入面、同一套幂等与失败语义）：
+
+   - **对账范围（四份，逐条列举，MUST NOT 通配）**：`docs/project/README.md`、`docs/project/architecture/技术框架.md`、`docs/project/modules/模块与功能点.md`、`AGENTS.md`
+   - **实测机械项**：`iagent --help` 顶层命令数；`test/*.test.ts` 文件数与 vitest 用例数；模块 / 命令清单条目名集合；**本批**变更新增的公共能力条目
+   - **比对与改写**：只改实测值与文档不符处与本批新增未记录条目；新增条目带 `文件:行` 锚点；人工域标记区间逐字保留；`AGENTS.md` 只补不改既有守则措辞
+   - **幂等**：无差异时 MUST NOT 改写任何文件（含时间戳与格式）
+   - **跳过与失败（非阻断）**：`docs/project/` 不存在 → WARN 跳过、MUST NOT 创建；文档不可读 / 实测失败 → 该份 WARN 跳过；无法实测的数字标「未确认」跳过；对账失败 MUST NOT 阻断整批，MUST NOT 回滚已归档的变更
+   - 并行归档单元 MUST NOT 写入 `docs/project/**` 或 `AGENTS.md`
 
 11. **批量 CodeGraph 同步 + 验证（条件执行，daemon 感知）**
 

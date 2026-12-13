@@ -160,16 +160,24 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
     });
 
     it('无技能因本次放宽而增加字符数（放宽不得填充）', () => {
-        // 冻结基线 = 本次变更（2026-12-13）实测值。若某技能字符数上涨，
-        // 说明以「放宽」为由新增了内容 —— 正是规格「放宽不得填充」要拦的。
+        // 冻结基线 = 各技能当前实测值。若某技能字符数**无正当变更理由**上涨，
+        // 说明以「预算还有空间」为由新增了内容 —— 正是规格「放宽不得填充」要拦的。
+        //
+        // 更新基线的前提：上涨必须来自**有规格依据的功能新增**，且在该变更的
+        // tasks 中登记。纯措辞膨胀、格式调整、示例扩充 MUST NOT 更新基线。
+        //
+        // 基线变更记录：
+        //   - 2026-12-13 skill-size-budget-relax：初版基线（放宽前实测值）
+        //   - 2026-12-13 archive-docs-sync：spec_archive +1956 / spec_bulk_archive +800，
+        //     来源为归档 4.9「docs 对账」与批量归档 10.7「批后单点 docs 对账」两个新步骤
         const FROZEN: Record<string, number> = {
             iagent_debug: 19999,
             iagent_spec_apply: 19993,
             iagent_project_init: 19978,
             iagent_spec_propose: 19669,
+            iagent_spec_archive: 20284,
+            iagent_spec_bulk_archive: 19506,
             iagent_workflow: 19169,
-            iagent_spec_bulk_archive: 18706,
-            iagent_spec_archive: 18328,
             iagent_auto_workflow: 17124,
             iagent_spec_verify_proposal: 14363,
             iagent_feature_doc: 12564,

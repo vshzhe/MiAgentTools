@@ -238,6 +238,45 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
 
    需求文档桥与只读报告已随 \`skill-bridge-optimize\` 整体移除；归档不再读取、报告、生成或迁出需求文档。变更目录内若存在 \`需求文档.md\`，它随目录一起移动，本技能不读取、不处理。
 
+4.9 **归档前 docs 对账（轻微、幂等；强制检查点）**
+
+   **⚠️ 强制：归档前 MUST 对项目知识文档做一次可机械验证项的对账**
+
+   在探索记忆同步（4.7）之后、把变更目录移入归档（5）**之前**执行。本步骤只核**可机械验证项**，MUST NOT 做全量语义重扫，MUST NOT 重跑 \`iagent_project_init\` 的语义扫描，MUST NOT 调用 \`iagent-feature-doc\`。
+
+   **1. 对账范围（四份，逐条列举，MUST NOT 使用通配）**：
+   - \`docs/project/README.md\`（索引）
+   - \`docs/project/architecture/技术框架.md\`
+   - \`docs/project/modules/模块与功能点.md\`
+   - \`AGENTS.md\`
+
+   其余 \`docs/project/**\`（\`database/\` / \`api/\` / \`security/\`）MUST NOT 进入对账范围。
+
+   **2. 实测机械项**（逐项取当前事实）：
+   - **命令数**：\`iagent --help\` 的顶层命令数（不含 \`help\` 自身）
+   - **测试规模**：\`test/*.test.ts\` 文件数 + vitest 实测用例数
+   - **清单条目**：模块清单 / 命令清单的条目名集合
+   - **新增能力条目**：本次变更新增的公共能力面（命令 / 模块 / 技能模板）
+
+   **3. 比对与改写**：
+   - 只改实测值与文档不符的数字 / 清单条目，以及本次新增但文档未记录的能力条目
+   - 新增条目 MUST 带 \`文件:行\` 证据锚点
+   - 人工域标记区间（\`<!-- 人工域:开始 -->\` 与 \`<!-- 人工域:结束 -->\`）内 MUST 逐字保留；无该标记时按普通文本处理，MUST NOT 因此报错
+   - \`AGENTS.md\` **只补不改**：仅补仓库地图的模块清单与守则覆盖面条目，MUST NOT 改写既有守则句子的措辞
+
+   **4. 幂等（强制）**：实测值与文档全部一致、且本次变更未引入文档未记录的新条目时，MUST NOT 改写任何文件 —— 包括 MUST NOT 仅因「核对过」而更新时间戳或调整格式。
+
+   **5. 跳过与失败（非阻断）**：
+   - \`docs/project/\` 不存在（项目从未运行过 \`iagent_project_init\`）→ 记 WARN 并跳过，MUST NOT 创建该目录
+   - 文档不可读 / 实测命令失败 → 该份记 WARN 并跳过，其余照常
+   - 文档中的数字无法实测（如 CI 相关）→ 标「未确认」跳过，MUST NOT 臆测
+   - 对账任一步失败 MUST NOT 阻断归档 —— 记录日志并继续
+
+   **强制检查点**：
+   - 系统 MUST 在移动变更目录前完成 docs 对账
+   - 写入 MUST 限于本步骤第 1 条列出的四份文件（其余路径不在归档写入面白名单内）
+   - 不得因对账失败而阻塞归档
+
 5. **执行归档**
 
    运行 iagent CLI 归档命令 —— 它一步完成状态检查、目标名唯一化与目录移动：
@@ -293,7 +332,21 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
 
    **失败与跳过不入索引（强制）**：失败或跳过的变更 MUST NOT 写入任何月度索引，也不得参与统计重算。
 
-   **归档写入面（强制）**：归档时本技能只允许写入 \`openspec/specs/**\`、\`openspec/CONTEXT.md\`、根入口（仅月份链接与全局统计更新）与当月月度索引（纯追加）。\`openspec/changes/**\` 只允许整目录移动，MUST NOT 改写其中任何文件的既有内容。
+   **归档写入面（强制）**：归档时本技能只允许写入下列**逐条列举**的路径（MUST NOT 使用目录通配）：
+
+   | 路径 | 允许的写入 |
+   | :--- | :--- |
+   | \`openspec/specs/**\` | delta → 主规格合并（Step 4） |
+   | \`openspec/CONTEXT.md\` | 术语同步（Step 4.5） |
+   | \`openspec/specs/<capability>/explorations.md\` | 探索记忆同步（Step 4.7） |
+   | \`openspec/changes/archive/ARCHIVE-INDEX.md\` | 仅月份链接与全局统计更新 |
+   | \`openspec/changes/archive/ARCHIVE-INDEX-YYYY-MM.md\` | 纯追加 |
+   | \`docs/project/README.md\` | docs 对账（Step 4.9） |
+   | \`docs/project/architecture/技术框架.md\` | docs 对账（Step 4.9） |
+   | \`docs/project/modules/模块与功能点.md\` | docs 对账（Step 4.9） |
+   | \`AGENTS.md\` | docs 对账（Step 4.9，只补不改） |
+
+   其余 \`docs/project/**\`（\`database/\` / \`api/\` / \`security/\`）仍**排除**在写入面之外；\`openspec/changes/**\` 只允许整目录移动，MUST NOT 改写其中任何文件的既有内容。
 
    **条目提取与文件模板（技能版细则）**：
 <!-- CMD:SKIP -->

@@ -250,6 +250,14 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
     - **MODIFIED 不新建块**、**场景比较是多重集**（防静默丢场景）、**ADDED 同内容为 early-sync no-op**；
     - **全量构建 → 校验 → 指纹复核 → 才写**；任一 capability 有 error 则一个字节不写（exit 1）；
     - 合并门仍归 `destructive-change`（rule 10.5 ② 不变），sync 本身不弹门、不提交。
+10.8 **归档收尾的 docs 对账**：`iagent_spec_archive` 的 Step 4.9 与 `iagent_spec_bulk_archive` 的
+    Step 10.7 会在归档收尾对 `docs/project/README.md`、`docs/project/architecture/技术框架.md`、
+    `docs/project/modules/模块与功能点.md` 与 `AGENTS.md` 做**轻量、幂等**的对账 —— 只核可机械验证项
+    （`iagent --help` 命令数 / `test/*.test.ts` 文件数与 vitest 用例数 / 模块与命令清单条目 / 本次新增
+    能力条目），MUST NOT 重跑 `project-init` 的语义扫描。归档写入面为**九条逐条列举**（含上述四份），
+    MUST NOT 使用 `docs/project/**` 通配；`database/` / `api/` / `security/` 仍排除。无差异时 MUST NOT
+    改写任何文件；失败记 WARN 不阻断归档；`AGENTS.md` **只补不改**既有守则措辞。批量归档由主代理
+    在批后**单点**执行一次，并行单元 MUST NOT 写 docs。
 11. **版本号更新**：完成功能变更时同步更新版本号与变更日志，二者**随本次功能提交一并提交**
    （不再单独提交 `chore: 版本号`）。以 `package.json` 当前 `version` 为基线，用
    `node bin/iagent.js version` 只读判定、`node bin/iagent.js version bump` 写回；
