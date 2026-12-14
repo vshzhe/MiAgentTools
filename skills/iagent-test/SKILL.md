@@ -1,14 +1,14 @@
 ---
 name: iagent-test
-description: "生成测试。当用户要为新功能或已有代码编写测试用例、补充测试覆盖时使用；触发词\"写测试 / 生成测试 / 测试用例 / test / 覆盖率\"；NOT for 验证实现与制品一致性（改用 iagent-spec-verify）。多 schema 模式：自动检测 Java（Maven/Gradle）或 Node（Vitest/Jest/Mocha）项目，加载对应框架模板。Java 覆盖 JUnit4/5+Mockito/EasyMock/AssertJ，Node 覆盖 Vitest/Jest/Mocha。"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(iagent:*), Bash(pnpm:*), Bash(npm:*), Bash(node:*), Bash(mvn:*), Bash(gradle:*), Bash(mkdir:*), Bash(ls:*), Bash(find:*), Bash(cat:*), Bash(cp:*), Bash(grep:*), Bash(echo:*)
+description: "生成测试。当用户要为新功能或已有代码编写测试用例、补充测试覆盖，或要对 web 前端做真实浏览器页面操作验证时使用；触发词\"写测试 / 生成测试 / 测试用例 / test / 覆盖率 / UI 验证 / 浏览器操作验证\"；NOT for 验证实现与制品一致性（改用 iagent-spec-verify）。多 schema 模式：自动检测 Java（Maven/Gradle）或 Node（Vitest/Jest/Mocha）项目，加载对应框架模板；测试层级含单元 / 功能级 / UI 自动操作层（后者经 ego lite 的 ego-browser，缺省关闭）。"
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(iagent:*), Bash(pnpm:*), Bash(npm:*), Bash(node:*), Bash(mvn:*), Bash(gradle:*), Bash(mkdir:*), Bash(ls:*), Bash(find:*), Bash(cat:*), Bash(cp:*), Bash(grep:*), Bash(echo:*), Bash(ego-browser:*)
 license: MIT
 compatibility: 无特殊依赖，通用环境可用。多 schema 自动适配：Java（Maven/Gradle + JUnit4/5/Mockito/EasyMock/AssertJ）与 Node（Vitest/Jest/Mocha/Jasmine）。
 metadata:
   author: mi-agent-tools
   type: test
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:dd11c6bd61f7972529dbaa03f5d09de0c0cf4381b17528114ef78ba50907c635"
+  generatedFingerprint: "sha256:83921320144a5ec38b44e0d7bf87b1412aaf3db38a2ad565b67521d090bc8a0b"
 ---
 
 生成测试 —— 多 schema 模式：检测语言/框架 → 加载对应 schema → BCDE 场景矩阵 → 分层编写 → 运行验证。
@@ -61,16 +61,55 @@ fi
 |---|---|---|---|
 | **单元测试（Unit）** | 单个类或函数（Service、工具类、独立业务方法） | 返回值与依赖交互 | Mock 全部外部依赖 |
 | **功能级测试（Functional）** | 跨组件的完整功能链路（接口端到端、多服务协作的业务流程） | 功能入口到可观测结果 | 仅 Mock 真正的外部系统（第三方、消息中间件），不 Mock 内部协作组件 |
+| **UI 自动操作层（UI）** | 页面级用户操作（填表、点击后的可见结果、路由跳转） | 真实浏览器中的可见结果（元素 / 文本 / URL / 可见状态） | 不 Mock；经 ego lite 的 `ego-browser` 驱动真实浏览器 |
 
 **层级判定依据**（按顺序判定，命中即采用）：
 
-1. 被测目标为**功能入口**（请求处理入口、对外接口端点）→ 功能级测试
-2. 被测流程**跨 ≥2 个组件**且需验证协作结果 → 功能级测试
-3. 其余情形（单个类/函数/方法）→ 单元测试
+1. 被测目标为**页面级用户操作**且 UI 层条件齐备 → UI 自动操作层
+2. 被测目标为**功能入口**（请求处理入口、对外接口端点）→ 功能级测试
+3. 被测流程**跨 ≥2 个组件**且需验证协作结果 → 功能级测试
+4. 其余情形（单个类/函数/方法）→ 单元测试
 
 **降级规则（MUST）**：项目依赖中不存在功能级测试所需框架时（Java 无 `spring-boot-starter-test`、Node 无 `supertest`），MUST **降级为单元测试层级**并输出明确提示，MUST NOT 生成无法运行的测试代码。
 
 > 各语言的功能级测试写法（Java 的 `@SpringBootTest`/`@WebMvcTest`、Node 的 supertest）见已加载的 `references/schema-*.md`。
+
+### 1.4 UI 自动操作层（条件触发）
+
+**触发条件（四条同时满足才执行；任一不满足 MUST 记录不执行结论与依据，MUST NOT 静默跳过）**：
+
+1. 项目形态为 web 前端（`frontend-app` / `web-fullstack` / `legacy-web`，取自 `.iagent/scan-baseline.json` 的 `projectType`）；
+2. `.iagent/config.yaml` 的 `testGate.uiVerification` 为 `true`，或 `tasks.md` 含 `[UI测试]` 任务；
+3. `ego-browser` 运行时可用（探测见 1.4.1）；
+4. 被测应用可访问（dev server 已启动或项目声明了启动方式）。
+
+**1.4.1 运行时探测与降级**：
+
+- 运行 `ego-browser --version`：退出码 0 视为可用；不可用 → UI 层记 `blocked`，原因「ego-browser 未安装」并指向 `iagent-project-init` 的 Step 0.5 安装引导。
+- 可用后 MUST 先运行 `ego-browser skill` 读取**与安装版本匹配**的使用指南，按其输出执行；MUST NOT 在本技能内内联工具签名或参数形态（版本相关细节的唯一真源是官方输出）。
+- `ego-browser skill` 报未知命令（安装版本过旧）→ 记 WARN 并询问用户是否按官方指引升级；升级失败记 `blocked`。
+
+**1.4.2 执行与断言**：
+
+- 按指南执行导航、元素定位、输入、点击与等待；
+- 断言 MUST 基于页面可见结果（目标元素存在、文本内容、URL、可见状态），MUST NOT 以「命令无错误」替代断言；
+- 每个步骤记录「操作 / 预期 / 实际 / 证据（快照或截图引用）」。
+
+**1.4.3 失败二分（与测试执行门同构）**：
+
+- **环境不可用**（未安装 / 无 GUI / Linux / dev server 未启动 / 用户拒绝安装）→ `not-applicable` 或 `blocked` + WARN，**不阻断**实现与归档；
+- **环境就绪但页面操作或断言失败** → 与既有测试门一致，**范围内失败阻断**（自动修复重跑 ≤3 次）。
+
+**1.4.4 边界（MUST NOT）**：
+
+- MUST NOT 与单元 / 功能级测试混在同一目录或同一运行命令（FIRST 原则：单元用例毫秒级、不依赖网络与浏览器）；
+- MUST NOT 自动清除浏览器 Cookie / 缓存 / 站点存储（部分清除会波及整个浏览器 profile）；
+- MUST NOT 把凭据、Token、用户数据写入制品或证据文件；需要登录态时只使用用户已在 ego lite 中建立的会话；需人工登录时记 `blocked` 交用户处理；
+- MUST NOT 生成独立可复跑测试脚本（本层形态为 agent 驱动 + 逐条证据）。
+
+**1.4.5 证据**：向 `test-report.md` 追加独立小节「UI 自动操作层」，逐行给出「步骤 / 操作 / 预期 / 实际 / 证据」；汇总行 `**summary**:` 的字段与取值域 MUST NOT 改变，UI 结果 MUST NOT 计入单元测试的 `totalPass` / `totalFail`。
+
+> 完整协议见 `references/ui-automation.md`（触发判定表、探测命令、证据模板、blocked 原因清单）。
 
 ---
 

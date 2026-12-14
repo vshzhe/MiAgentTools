@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 5.12.1
+iagent --version    # 输出 5.13.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@5.12.1 --version
+npx mi-agent-tools@5.13.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@5.12.1
+npm install --save-dev mi-agent-tools@5.13.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -264,7 +264,7 @@ your-project/
 
 | 命令 | 说明 | 主要参数 |
 | :--- | :--- | :--- |
-| `iagent init` | 生成全部技能 + 指令到当前项目，并检测安装依赖（codegraph / openspec） | `--tools <ids>`、`--force`、`--no-deps`、`--no-scan`、`--no-migrate`、`--onboarding` |
+| `iagent init` | 生成全部技能 + 指令到当前项目，并检测依赖（codegraph 自动安装 / ego lite 只检测） | `--tools <ids>`、`--force`、`--no-deps`、`--no-scan`、`--no-migrate`、`--onboarding` |
 | `iagent list` | 列出已安装技能（按类型分组，多工具间去重） | `--json` |
 | `iagent show <query>` | 查看技能详情（frontmatter / 类型 / 白名单 / 正文预览） | `--json` |
 | `iagent validate` | 校验已安装技能规范符合性（frontmatter / 类型 / 命名，多工具间去重） | `--json` |
@@ -308,16 +308,20 @@ your-project/
 内容指纹自洽）→ 自动升级；检测到用户手改 → 跳过并列出（`--force` 才覆盖）。
 无指纹字段的存量产物回退到 `generatedBy` 版本号判定。
 
-## 依赖自检（codegraph / openspec）
+## 依赖自检（codegraph / ego lite）
 
-`iagent init` 会在生成技能后自动检测并安装后续功能集成所需的两个外部依赖（已存在则跳过，绝不升级覆盖）：
+`iagent init` 会在生成技能后检测后续功能集成所需的外部依赖（已存在则跳过，绝不升级覆盖）：
 
-| 依赖 | 检测项 | 缺失时自动执行 |
+| 依赖 | 检测项 | 缺失时的行为 |
 | :--- | :--- | :--- |
-| [codegraph](https://github.com/colbymchenry/codegraph)（代码知识图谱） | CLI 命令可用性；用户级 MCP 注册（`~/.claude.json`） | `npm install -g @colbymchenry/codegraph`；`claude mcp add codegraph -s user -- codegraph serve --mcp` |
-| [openspec](https://github.com/Fission-AI/OpenSpec)（规格驱动开发） | CLI 命令可用性；项目根 `openspec/` 目录 | `npm install -g @fission-ai/openspec`；`openspec init --tools claude`（项目内非交互初始化） |
+| [codegraph](https://github.com/colbymchenry/codegraph)（代码知识图谱） | CLI 命令可用性；用户级 MCP 注册（`~/.claude.json`） | **自动安装**：`npm install -g @colbymchenry/codegraph`；`claude mcp add codegraph -s user -- codegraph serve --mcp` |
+| [ego lite](https://lite.ego.app/)（面向 AI Agent 的浏览器，web 前端 UI 自动操作验证用） | `ego-browser` 运行时可用性 | **只检测不安装**：报告「未安装（由 project-init 引导）」；安装引导在 `iagent_project_init` 的 Step 0.5，需用户确认（仅 macOS / Windows，官方 GUI 安装器 + onboarding） |
 
 安装失败仅输出警告与手动执行命令，不阻断技能生成主流程；`--no-deps` 可跳过整个依赖步骤。
+
+`iagent_test` 的 **UI 自动操作层**通过 ego lite 的 `ego-browser` 在真实浏览器中执行页面操作；
+该层缺省关闭（`.iagent/config.yaml` 的 `testGate.uiVerification: false`），仅在显式开启或
+`tasks.md` 含 `[UI测试]` 任务时执行，且环境不可用时不阻断实现与归档。
 
 ## Shell 补全
 

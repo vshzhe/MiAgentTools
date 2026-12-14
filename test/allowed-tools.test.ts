@@ -15,8 +15,9 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { getSkillTemplates, getCommandTemplates } from '../src/core/templates/index.js';
-import { GIT_CLI } from '../src/core/templates/tool-whitelist.js';
+import { EGO_BROWSER_CLI, GIT_CLI } from '../src/core/templates/tool-whitelist.js';
 import { getProjectInitSkillTemplate } from '../src/core/templates/workflows/project-init.js';
 import { getSpecArchiveChangeSkillTemplate } from '../src/core/templates/workflows/spec-archive.js';
 import { getSpecBulkArchiveSkillTemplate } from '../src/core/templates/workflows/spec-bulk-archive.js';
@@ -724,5 +725,47 @@ describe('GIT_CLI 共享常量与三技能白名单（Git 能力集成）', () =
         for (const template of templates) {
             expect(template.allowedTools, `${template.name} 缺 Bash(git:*)`).toContain('Bash(git:*)');
         }
+    });
+});
+
+describe('EGO_BROWSER_CLI 共享常量与两技能白名单（ego lite UI 验证集成）', () => {
+    const templates = getSkillTemplates().map((entry) => entry.template);
+    const testTemplate = templates.find((t) => t.name === 'iagent_test');
+    const initTemplate = templates.find((t) => t.name === 'iagent_project_init');
+
+    it('EGO_BROWSER_CLI 常量值为 Bash(ego-browser:*)', () => {
+        // Given / When / Then：取值唯一源在 tool-whitelist.ts，模板只插值
+        expect(EGO_BROWSER_CLI).toBe('Bash(ego-browser:*)');
+    });
+
+    it('iagent_test 与 iagent_project_init 均含 Bash(ego-browser:*)', () => {
+        for (const template of [testTemplate, initTemplate]) {
+            expect(template, '技能模板缺失').toBeDefined();
+            const entries = template!.allowedTools.split(',').map((e) => e.trim());
+            expect(entries, `${template!.name} 缺少 EGO_BROWSER_CLI`).toContain(EGO_BROWSER_CLI);
+        }
+    });
+
+    it('模板源码经常量插值而非手写字面量', () => {
+        // 模板运行时值来自常量；源码层面确认 import 了共享常量
+        const source = readFileSync(
+            new URL('../src/core/templates/workflows/test.ts', import.meta.url),
+            'utf8',
+        );
+        expect(source).toContain('EGO_BROWSER_CLI');
+        // 白名单构造处 MUST NOT 出现裸字面量（注释与正文提及不算：只检查 allowedTools 构造块）
+        const allowedBlock = /allowedTools:[\s\S]{0,600}?type: 'test'/.exec(source)?.[0] ?? '';
+        expect(allowedBlock).not.toContain("'Bash(ego-browser:*)'");
+    });
+
+    it('授权面未扩大为 Bash(*)', () => {
+        for (const template of [testTemplate, initTemplate]) {
+            expect(template!.allowedTools).not.toContain('Bash(*)');
+        }
+    });
+
+    it('两技能正文均提及 ego-browser（条目不自相矛盾）', () => {
+        expect(testTemplate!.instructions).toContain('ego-browser');
+        expect(initTemplate!.instructions).toContain('ego-browser');
     });
 });

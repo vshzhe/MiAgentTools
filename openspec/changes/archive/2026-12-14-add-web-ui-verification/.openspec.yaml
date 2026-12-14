@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-14
+goal: "iagent_test 新增 UI 自动操作层并经 ego lite 执行；project-init Step 0.5 检测并引导安装 ego lite（用户确认）"

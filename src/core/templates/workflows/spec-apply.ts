@@ -509,6 +509,7 @@ ${renderDelegationModeContract()}
    - **范围**：本变更 \`[测试]\` 任务产出的测试 + 覆盖被改文件的既有测试；变更范围外的存量失败仅 WARN，MUST NOT 计为本变更的失败。
    - **范围内失败处理**：范围内失败自动修复并重跑，至多 3 次；仍失败 → 暂停并报告，MUST NOT 把对应任务标为 \`[x]\`、MUST NOT 进入归档。
    - **证据**：写 \`.openspec-tmp/pipeline-<change-name>/test-report.md\`（九列 + \`**summary**: status=<pass|fail|not-applicable|disabled>, commands=<n>, totalPass=<n>, totalFail=<n>\`），向 handoff 包追加 \`test\` 行。
+   - **UI 自动操作层（条件，见 \`iagent_test\` 1.4）**：\`testGate.uiVerification=true\` 或 tasks.md 含 \`[UI测试]\` 任务时，\`test-report.md\` 追加「UI 自动操作层」小节；其结论按同一二分处置——**环境不可用**（未安装 / 无 GUI / 平台不支持 / 应用不可访问）记 \`blocked\` 或 \`not-applicable\` + WARN 放行，MUST NOT 阻断；**环境就绪但页面操作或断言失败**视为范围内失败，修复重跑预算与本门一致（≤3），耗尽即暂停。UI 结果 MUST NOT 计入 \`**summary**:\` 的 \`totalPass\` / \`totalFail\`，MUST NOT 改变汇总行字段与取值域。
    - **实现一致性门**：运行 \`iagent spec conformance --change "<name>" --strict --rules-read "<...>" --json\` 并写 \`conformance-report.md\`；三层覆盖 + \`rulesRead\` / \`skillsRead\` 完整性（\`skills-not-read\` fail / \`skills-incomplete\` WARN）；\`fail\` / 证据缺失 → 暂停，MUST NOT 进入 Step 10。
 
 9.9 **收尾自评（非阻断）** ${renderLessonProtocolPointer('§8 或 §9 曾失败并经修复通过')}

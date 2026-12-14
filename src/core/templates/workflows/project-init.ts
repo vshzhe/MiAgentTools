@@ -13,7 +13,7 @@
  * 由 test/template-consistency.test.ts『指令正文派生覆盖度可观测』锁定）。
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
-import { GIT_CLI, CODEGRAPH_CLI, CODEGRAPH_MCP, skillDelegation, SUBAGENT_DISPATCH } from '../tool-whitelist.js';
+import { GIT_CLI, CODEGRAPH_CLI, CODEGRAPH_MCP, EGO_BROWSER_CLI, skillDelegation, SUBAGENT_DISPATCH } from '../tool-whitelist.js';
 import {
     SKILL_DISTILL_EVIDENCE_RULE,
     SKILL_DISTILL_EVIDENCE_DEPTH,
@@ -187,6 +187,8 @@ export function getProjectInitSkillTemplate(): SkillTemplate {
             'Bash(ls:*), Bash(pwd:*), Read, Write, Glob, Grep, ' +
             GIT_CLI +
             ', ' +
+            EGO_BROWSER_CLI +
+            ', ' +
             CODEGRAPH_CLI +
             ', ' +
             CODEGRAPH_MCP +
@@ -227,6 +229,33 @@ export function getProjectInitSkillTemplate(): SkillTemplate {
 - 已有仓库 MUST NOT 覆盖或重置（幂等）
 - 检测到上级仓库时 MUST NOT 创建嵌套仓库
 - Git 不可用 MUST NOT 影响后续扫描与文档落盘
+
+### 0.5 前置环境检查（ego lite，非阻断）
+
+**⚠️ 强制：本节在 Step 0 之后、Step 1 之前执行；全程非阻断** —— 任一步失败 MUST 记 WARN 并继续初始化，MUST NOT 中断主流程。
+
+ego lite 是 web 前端项目 UI 自动操作验证（\`iagent_test\` 的 UI 层）的运行时。本步骤只负责**检测 + 经用户确认的安装引导**，MUST NOT 静默安装。
+
+1. **检测**：运行 \`ego-browser --version\`（退出码 0 视为可用）
+2. **已安装** → 运行运行时探针 \`ego-browser nodejs\` 执行一行 \`console.log\` 并检查输出：
+   - 输出符合预期 → 记录「ego lite 已就绪」
+   - 探针失败 → 记 WARN（含排查建议）并跳过 ego 能力
+3. **未安装** → 判定平台：
+   - **macOS / Windows** → 呈现 **⛔ 安装确认门**（门白名单第 5 类 \`destructive-change\`，不可豁免）：
+     逐条列出**官方**下载地址与**将执行的确切步骤**，等待用户确认或拒绝
+     - **确认** → 引导用户完成官方安装：
+       - Windows：从 \`https://lite.ego.app/\` 下载 \`egoliteSetup-*.exe\` 并运行，在 GUI 完成 onboarding（onboarding 才把 \`ego-browser\` 注册到 PATH）；在**新终端**中复检
+       - macOS：从 \`https://lite.ego.app/\` 下载 dmg 并安装，在 GUI 完成 onboarding；在**新终端**中复检
+       - 复检：\`ego-browser --version\` + 运行时探针；通过记「ego lite 已就绪」，仍不可用记 WARN 并跳过
+     - **拒绝** → 跳过 ego 能力，记 WARN（含官方手动安装指引 \`https://lite.ego.app/\`），继续第 1 步
+   - **其他平台（含 Linux）** → 记 WARN「ego lite 无该平台官方构建（仅 macOS / Windows）」，跳过，MUST NOT 呈现安装确认门
+4. **报告口径**：在第 12 步摘要中呈现 ego lite 检查结果（已就绪 / 未安装已引导 / 用户拒绝 / 平台不支持 / 探针失败）
+
+**边界**：
+- 未获确认时 MUST NOT 执行任何安装动作（运行安装器、修改 PATH、写入配置）
+- 安装引导 MUST NOT 引用 \`lite.ego.app\` / \`cdn.ego.app\` 以外的下载来源
+- ego lite 不可用 MUST NOT 影响后续扫描、文档落盘与维度蒸馏
+- 本步骤 MUST NOT 写入 \`.iagent\` 配置；可用性由运行时探测得出，MUST NOT 缓存为配置项
 
 ### 1. 读取扫描基线
 

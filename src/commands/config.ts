@@ -112,7 +112,10 @@ export function runConfigShow(projectRoot: string): string {
     }
     lines.push(...renderCompileCheckLines(projectConfig));
     lines.push(...renderApplyLines(projectConfig));
-    lines.push(`  testGate: autoGenerate=${projectConfig?.testGate?.autoGenerate ?? DEFAULT_TEST_GATE.autoGenerate}（自动补齐未覆盖单测）`);
+    lines.push(
+        `  testGate: autoGenerate=${projectConfig?.testGate?.autoGenerate ?? DEFAULT_TEST_GATE.autoGenerate}（自动补齐未覆盖单测）, ` +
+            `uiVerification=${projectConfig?.testGate?.uiVerification ?? DEFAULT_TEST_GATE.uiVerification}（UI 自动操作层，经 ego lite）`
+    );
     lines.push(`  生效 workflow（来源：${source}）：${resolved.workflows.length} 项`);
     for (const wf of resolved.workflows) {
         const isInjected = resolved.injected.includes(wf);

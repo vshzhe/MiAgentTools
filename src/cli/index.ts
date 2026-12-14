@@ -135,12 +135,12 @@ export function buildProgram(): Command {
 
     program
         .command('init')
-        .description('生成全部技能（SKILL.md）与斜杠指令到当前项目，并检测安装依赖（codegraph）')
+        .description('生成全部技能（SKILL.md）与斜杠指令到当前项目，并检测依赖（codegraph / ego lite）')
         .addOption(
             new Option('--tools <ids>', `目标工具，逗号分隔（默认：${DEFAULT_TOOL_IDS}；可选：${OPT_IN_TOOL_IDS}，需显式指定才生成；init 持久化所选，update 仅指定时持久化）`)
         )
         .option('--force', '覆盖已存在的文件')
-        .option('--no-deps', '跳过依赖检测与安装（codegraph）')
+        .option('--no-deps', '跳过依赖检测与安装（codegraph / ego lite）')
         .option('--no-scan', '跳过项目预扫描（不写 .iagent/scan-baseline.json）')
         .option('--no-scan-ignore', '预扫描不解析 .gitignore / 自定义 ignore 文件（只用内置固定忽略清单）')
         .option('--no-migrate', '跳过旧装机迁移（不搬运旧配置目录、不删除旧技能与指令）')
@@ -236,7 +236,7 @@ export function buildProgram(): Command {
             if (permissionReport !== '') {
                 console.log(permissionReport);
             }
-            // 依赖检测与安装（codegraph，--no-deps 跳过）
+            // 依赖检测与安装（codegraph；ego lite 只检测不安装，--no-deps 跳过全部）
             const deps = ensureDependencies(process.cwd(), { skip: options.deps === false });
             console.log(renderDependencyReport(deps));
             // 项目预扫描报告（与依赖报告并列；--no-scan 时无扫描输出）

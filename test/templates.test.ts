@@ -1684,3 +1684,96 @@ describe('制品生成协议：design 触发与不测清单（artifact-generatio
         expect(instructions).toContain('纯配置、纯文档、单模块内部改动');
     });
 });
+
+describe('UI 自动操作层与 ego lite 集成（add-web-ui-verification）', () => {
+    const testSkill = allSkills.find((s) => s.template.name === 'iagent_test')!.template;
+    const initSkill = allSkills.find((s) => s.template.name === 'iagent_project_init')!.template;
+    const applySkill = allSkills.find((s) => s.template.name === 'iagent_spec_apply')!.template;
+
+    it('测试层级路由含第三个层级 UI 自动操作层', () => {
+        // Given / When / Then：层级表三行并存，判定链按序给出
+        expect(testSkill.instructions).toContain('UI 自动操作层（UI）');
+        expect(testSkill.instructions).toContain('单元测试（Unit）');
+        expect(testSkill.instructions).toContain('功能级测试（Functional）');
+        expect(testSkill.instructions).toContain('被测目标为**页面级用户操作**且 UI 层条件齐备 → UI 自动操作层');
+    });
+
+    it('UI 层四条触发条件齐备且逐条给出探测方式', () => {
+        const text = testSkill.instructions;
+        expect(text).toContain('frontend-app');
+        expect(text).toContain('web-fullstack');
+        expect(text).toContain('legacy-web');
+        expect(text).toContain('testGate.uiVerification');
+        expect(text).toContain('[UI测试]');
+        expect(text).toContain('ego-browser --version');
+        expect(text).toContain('MUST NOT 静默跳过');
+    });
+
+    it('UI 层执行协议只读 ego-browser skill 输出，不内联工具签名', () => {
+        const text = testSkill.instructions;
+        expect(text).toContain('ego-browser skill');
+        expect(text).toContain('MUST NOT 在本技能内内联工具签名或参数形态');
+        // 版本过旧与可见结果断言两条分支在正文有落点
+        expect(text).toContain('未知命令');
+        expect(text).toContain('MUST NOT 以「命令无错误」替代断言');
+    });
+
+    it('UI 层边界四禁齐备（隔离 / 不清状态 / 不写凭据 / 不生成脚本）', () => {
+        const text = testSkill.instructions;
+        expect(text).toContain('MUST NOT 与单元 / 功能级测试混在同一目录或同一运行命令');
+        expect(text).toContain('MUST NOT 自动清除浏览器 Cookie / 缓存 / 站点存储');
+        expect(text).toContain('MUST NOT 把凭据、Token、用户数据写入制品或证据文件');
+        expect(text).toContain('MUST NOT 生成独立可复跑测试脚本');
+    });
+
+    it('UI 层失败二分与既有测试门同构', () => {
+        const text = testSkill.instructions;
+        expect(text).toContain('**环境不可用**');
+        expect(text).toContain('**不阻断**实现与归档');
+        expect(text).toContain('**环境就绪但页面操作或断言失败**');
+        expect(text).toContain('**范围内失败阻断**');
+    });
+
+    it('UI 层细则下沉 references/ui-automation.md 且该参考存在', () => {
+        const refs = (testSkill.references ?? []).map((r) => r.path);
+        expect(refs).toContain('references/ui-automation.md');
+        expect(testSkill.instructions).toContain('references/ui-automation.md');
+    });
+
+    it('project-init 新增 Step 0.5 ego lite 环境检查（非阻断 + destructive-change 门）', () => {
+        const text = initSkill.instructions;
+        expect(text).toContain('### 0.5 前置环境检查（ego lite，非阻断）');
+        expect(text).toContain('ego-browser --version');
+        // 门 ID 与既有多口径一致
+        expect(text).toContain('`destructive-change`');
+        // 平台判定：仅 macOS / Windows 受支持
+        expect(text).toContain('macOS / Windows');
+        expect(text).toContain('lite.ego.app');
+        // 非阻断与前序步骤顺序
+        expect(text).toContain('MUST NOT 中断主流程');
+        expect(text.indexOf('### 0. 前置环境检查')).toBeLessThan(
+            text.indexOf('### 0.5 前置环境检查（ego lite，非阻断）')
+        );
+        expect(text.indexOf('### 0.5 前置环境检查（ego lite，非阻断）')).toBeLessThan(
+            text.indexOf('### 1. 读取扫描基线')
+        );
+    });
+
+    it('project-init 的 ego lite 步骤禁止静默安装与第三方来源', () => {
+        const text = initSkill.instructions;
+        expect(text).toContain('MUST NOT 静默安装');
+        expect(text).toContain('MUST NOT 引用 `lite.ego.app` / `cdn.ego.app` 以外的下载来源');
+    });
+
+    it('spec-apply 测试门含 UI 层二分口径且不改变汇总行', () => {
+        const text = applySkill.instructions;
+        expect(text).toContain('UI 自动操作层（条件，见 `iagent_test` 1.4）');
+        expect(text).toContain('MUST NOT 计入');
+        expect(text).toContain('`totalPass` / `totalFail`');
+    });
+
+    it('tasks 模板标签说明含 [UI测试] 且声明解析器不识别', () => {
+        expect(TASKS_TEMPLATE).toContain('[UI测试]');
+        expect(TASKS_TEMPLATE).toContain('解析器不将其识别为任务类型');
+    });
+});

@@ -15,6 +15,7 @@
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
+import { EGO_BROWSER_CLI } from '../tool-whitelist.js';
 
 const SCHEMA_JAVA = `## Java Schema —— 项目检测、框架分析、模板与运行
 
@@ -716,13 +717,103 @@ pnpm test -- <功能级测试文件路径>
 - \`vi.mock()\` / \`jest.mock()\` 的工厂函数必须提升到文件顶部（hoisting），不可放在条件分支内
 - 推荐使用精确断言：\`expect(result.name).toBe('Alice')\` 而非 \`expect(result).toBeDefined()\``;
 
+/**
+ * `references/ui-automation.md`：UI 自动操作层协议细则。
+ *
+ * 主 SKILL 只留触发判定与边界骨架；探测命令、证据模板与 blocked 原因清单下沉本文件，
+ * 以控制主文件字符预算。ego-browser 的**工具签名与参数形态 MUST NOT 内联**——
+ * 版本相关内容由 `ego-browser skill` 的输出承担（避免与上游版本漂移）。
+ */
+const SCHEMA_UI_AUTOMATION = `## UI 自动操作层协议
+
+> 主 SKILL 1.4 已给出触发条件与边界；本文件是判定表、探测命令、证据模板与 blocked 原因清单的全文。
+
+### U1. 触发判定表
+
+按顺序判定，任一不满足即记录不执行结论并停止（MUST NOT 静默跳过）：
+
+| # | 条件 | 探测方式 | 不满足时的记录 |
+|---|---|---|---|
+| 1 | 项目为 web 前端形态 | 读 \`.iagent/scan-baseline.json\` 的 \`projectType\`，取值 \`frontend-app\` / \`web-fullstack\` / \`legacy-web\` | \`not-applicable\` + 形态依据 |
+| 2 | 显式启用 | \`.iagent/config.yaml\` 的 \`testGate.uiVerification\` 为 true，或 tasks.md 含 \`[UI测试]\` 任务 | 「UI 层未启用（可配置 testGate.uiVerification 开启）」 |
+| 3 | 运行时可用 | \`ego-browser --version\` 退出码 0 | \`blocked\` +「ego-browser 未安装」+ 指向 project-init Step 0.5 |
+| 4 | 应用可访问 | dev server 已在配置声明的地址可访问，或项目给出了启动命令 | \`blocked\` +「应用不可访问」+ 已尝试的地址/命令 |
+
+### U2. 运行时准备（三步，顺序固定）
+
+1. **探测**：\`ego-browser --version\`。失败 → 转 U5 的 blocked 记录。
+2. **取指南**：\`ego-browser skill\`。输出以 \`[ego-browser:skill] end of guide\` 结尾才算完整；缺失说明被截断，落盘到临时文件分次读取。
+3. **按指南执行**：指南给出当前安装版本对应的工具集与调用形态。**MUST 以指南为准**，MUST NOT 依赖本文件或主 SKILL 的记忆。
+
+\`ego-browser skill\` 报未知命令 → 安装版本过旧：记 WARN，询问用户后按官方 \`references/install.md\` 指引升级（\`ego-browser upgrade\`）；升级失败保持 \`blocked\`。
+
+### U3. 场景设计（沿用小节口径）
+
+UI 层不新增场景设计方法，仍用 BCDE 四象限，但**断言对象换为页面可见结果**：
+
+| 场景类型 | UI 层示例 |
+|---|---|
+| Basic | 填全合法字段并提交 → 出现成功提示且列表新增一行 |
+| Boundary | 必填项留空提交 → 出现字段级错误提示且不产生新行 |
+| Design | 重复提交同一表单 → 只生成一条记录（幂等可见结果） |
+| Exception | 后端返回 5xx（mock 或不可达） → 页面出现错误态（非白屏、非静默成功） |
+
+UI 四状态口径（Loading → Empty → Error → Data）在页面级同样适用：断言 MUST 覆盖被测页面实际具备的状态。
+
+### U4. 证据模板
+
+写入 \`test-report.md\` 的「UI 自动操作层」小节，逐行一条：
+
+\`\`\`markdown
+### UI 自动操作层
+
+- 触发条件：形态=web-fullstack、开关=config、运行时=ego-browser 2.x、应用=http://localhost:5173
+- 结论：pass | fail | blocked
+
+| 步骤 | 操作 | 预期 | 实际 | 证据 |
+| :--- | :--- | :--- | :--- | :--- |
+| U1 | 打开 /login | 出现登录表单 | 出现用户名与密码输入框 | snapshot: u1-login.txt |
+| U2 | 填入合法账号并提交 | 跳转 /dashboard 且出现欢迎文案 | URL=/dashboard，欢迎文案存在 | snapshot: u2-dashboard.txt |
+| U3 | 提交空表单 | 出现「用户名必填」 | 出现该提示 | snapshot: u3-empty.txt |
+\`\`\`
+
+证据列填快照 / 截图引用；MUST NOT 粘贴含凭据的页面内容。
+
+### U5. blocked 原因清单（固定取值）
+
+环境类原因 MUST 取下列固定表述之一（便于汇总与排查），并附一条具体排查指向：
+
+| 原因 | 固定表述 | 排查指向 |
+|---|---|---|
+| 运行时缺失 | \`blocked: ego-browser 未安装\` | 运行 iagent 的 project-init 技能 Step 0.5，或按 lite.ego.app 官方步骤安装 |
+| 平台不支持 | \`blocked: 平台不支持（ego lite 仅 macOS / Windows）\` | 换用支持的平台，或将 UI 验证留在本地执行 |
+| 应用不可访问 | \`blocked: 应用不可访问\` | 启动 dev server 并确认地址与端口 |
+| 需人工登录 | \`blocked: 需人工登录\` | 在 ego lite 中手动完成登录后重跑 |
+| 版本过旧 | \`blocked: ego-browser 版本过旧\` | 按官方指引运行 ego-browser upgrade |
+
+断言失败 **不是** blocked：环境就绪但页面结果不符时记 \`fail\`，计入测试门范围内失败。
+
+### U6. 运行命令与隔离
+
+- UI 层 MUST 使用**独立命令与独立产物目录**（如 \`tests/ui/\` 与 \`pnpm test:ui\`），MUST NOT 并入单元测试命令；
+- 单元测试套件 MUST NOT 因 UI 层缺失而失败；反之 UI 层失败不影响单元测试结论的统计；
+- UI 证据与单元测试证据在测试报告中分节呈现，\`**summary**:\` 行只反映单元 / 功能级用例。
+
+### U7. 边界（重申）
+
+- MUST NOT 自动清除 Cookie / 缓存 / 站点存储：部分清除会波及整个浏览器 profile，残留状态导致的断言失败应记 \`fail\` 并交用户决定；
+- MUST NOT 写凭据 / Token / 用户数据到制品或证据；需要登录态时只用用户已在 ego lite 中建立的会话；
+- MUST NOT 生成独立可复跑测试脚本：本层形态是 agent 驱动 + 逐条证据。
+`;
+
 export function getTestSkillTemplate(): SkillTemplate {
     return {
         name: 'iagent_test',
         description:
-            '生成测试。当用户要为新功能或已有代码编写测试用例、补充测试覆盖时使用；触发词"写测试 / 生成测试 / 测试用例 / test / 覆盖率"；NOT for 验证实现与制品一致性（改用 iagent_spec_verify）。多 schema 模式：自动检测 Java（Maven/Gradle）或 Node（Vitest/Jest/Mocha）项目，加载对应框架模板。Java 覆盖 JUnit4/5+Mockito/EasyMock/AssertJ，Node 覆盖 Vitest/Jest/Mocha。',
+            '生成测试。当用户要为新功能或已有代码编写测试用例、补充测试覆盖，或要对 web 前端做真实浏览器页面操作验证时使用；触发词"写测试 / 生成测试 / 测试用例 / test / 覆盖率 / UI 验证 / 浏览器操作验证"；NOT for 验证实现与制品一致性（改用 iagent_spec_verify）。多 schema 模式：自动检测 Java（Maven/Gradle）或 Node（Vitest/Jest/Mocha）项目，加载对应框架模板；测试层级含单元 / 功能级 / UI 自动操作层（后者经 ego lite 的 ego-browser，缺省关闭）。',
         allowedTools:
-            'Read, Write, Edit, Glob, Grep, Bash(iagent:*), Bash(pnpm:*), Bash(npm:*), Bash(node:*), Bash(mvn:*), Bash(gradle:*), Bash(mkdir:*), Bash(ls:*), Bash(find:*), Bash(cat:*), Bash(cp:*), Bash(grep:*), Bash(echo:*)',
+            'Read, Write, Edit, Glob, Grep, Bash(iagent:*), Bash(pnpm:*), Bash(npm:*), Bash(node:*), Bash(mvn:*), Bash(gradle:*), Bash(mkdir:*), Bash(ls:*), Bash(find:*), Bash(cat:*), Bash(cp:*), Bash(grep:*), Bash(echo:*), ' +
+            EGO_BROWSER_CLI,
         type: 'test',
         instructions: `生成测试 —— 多 schema 模式：检测语言/框架 → 加载对应 schema → BCDE 场景矩阵 → 分层编写 → 运行验证。
 
@@ -774,16 +865,55 @@ fi
 |---|---|---|---|
 | **单元测试（Unit）** | 单个类或函数（Service、工具类、独立业务方法） | 返回值与依赖交互 | Mock 全部外部依赖 |
 | **功能级测试（Functional）** | 跨组件的完整功能链路（接口端到端、多服务协作的业务流程） | 功能入口到可观测结果 | 仅 Mock 真正的外部系统（第三方、消息中间件），不 Mock 内部协作组件 |
+| **UI 自动操作层（UI）** | 页面级用户操作（填表、点击后的可见结果、路由跳转） | 真实浏览器中的可见结果（元素 / 文本 / URL / 可见状态） | 不 Mock；经 ego lite 的 \`ego-browser\` 驱动真实浏览器 |
 
 **层级判定依据**（按顺序判定，命中即采用）：
 
-1. 被测目标为**功能入口**（请求处理入口、对外接口端点）→ 功能级测试
-2. 被测流程**跨 ≥2 个组件**且需验证协作结果 → 功能级测试
-3. 其余情形（单个类/函数/方法）→ 单元测试
+1. 被测目标为**页面级用户操作**且 UI 层条件齐备 → UI 自动操作层
+2. 被测目标为**功能入口**（请求处理入口、对外接口端点）→ 功能级测试
+3. 被测流程**跨 ≥2 个组件**且需验证协作结果 → 功能级测试
+4. 其余情形（单个类/函数/方法）→ 单元测试
 
 **降级规则（MUST）**：项目依赖中不存在功能级测试所需框架时（Java 无 \`spring-boot-starter-test\`、Node 无 \`supertest\`），MUST **降级为单元测试层级**并输出明确提示，MUST NOT 生成无法运行的测试代码。
 
 > 各语言的功能级测试写法（Java 的 \`@SpringBootTest\`/\`@WebMvcTest\`、Node 的 supertest）见已加载的 \`references/schema-*.md\`。
+
+### 1.4 UI 自动操作层（条件触发）
+
+**触发条件（四条同时满足才执行；任一不满足 MUST 记录不执行结论与依据，MUST NOT 静默跳过）**：
+
+1. 项目形态为 web 前端（\`frontend-app\` / \`web-fullstack\` / \`legacy-web\`，取自 \`.iagent/scan-baseline.json\` 的 \`projectType\`）；
+2. \`.iagent/config.yaml\` 的 \`testGate.uiVerification\` 为 \`true\`，或 \`tasks.md\` 含 \`[UI测试]\` 任务；
+3. \`ego-browser\` 运行时可用（探测见 1.4.1）；
+4. 被测应用可访问（dev server 已启动或项目声明了启动方式）。
+
+**1.4.1 运行时探测与降级**：
+
+- 运行 \`ego-browser --version\`：退出码 0 视为可用；不可用 → UI 层记 \`blocked\`，原因「ego-browser 未安装」并指向 \`iagent_project_init\` 的 Step 0.5 安装引导。
+- 可用后 MUST 先运行 \`ego-browser skill\` 读取**与安装版本匹配**的使用指南，按其输出执行；MUST NOT 在本技能内内联工具签名或参数形态（版本相关细节的唯一真源是官方输出）。
+- \`ego-browser skill\` 报未知命令（安装版本过旧）→ 记 WARN 并询问用户是否按官方指引升级；升级失败记 \`blocked\`。
+
+**1.4.2 执行与断言**：
+
+- 按指南执行导航、元素定位、输入、点击与等待；
+- 断言 MUST 基于页面可见结果（目标元素存在、文本内容、URL、可见状态），MUST NOT 以「命令无错误」替代断言；
+- 每个步骤记录「操作 / 预期 / 实际 / 证据（快照或截图引用）」。
+
+**1.4.3 失败二分（与测试执行门同构）**：
+
+- **环境不可用**（未安装 / 无 GUI / Linux / dev server 未启动 / 用户拒绝安装）→ \`not-applicable\` 或 \`blocked\` + WARN，**不阻断**实现与归档；
+- **环境就绪但页面操作或断言失败** → 与既有测试门一致，**范围内失败阻断**（自动修复重跑 ≤3 次）。
+
+**1.4.4 边界（MUST NOT）**：
+
+- MUST NOT 与单元 / 功能级测试混在同一目录或同一运行命令（FIRST 原则：单元用例毫秒级、不依赖网络与浏览器）；
+- MUST NOT 自动清除浏览器 Cookie / 缓存 / 站点存储（部分清除会波及整个浏览器 profile）；
+- MUST NOT 把凭据、Token、用户数据写入制品或证据文件；需要登录态时只使用用户已在 ego lite 中建立的会话；需人工登录时记 \`blocked\` 交用户处理；
+- MUST NOT 生成独立可复跑测试脚本（本层形态为 agent 驱动 + 逐条证据）。
+
+**1.4.5 证据**：向 \`test-report.md\` 追加独立小节「UI 自动操作层」，逐行给出「步骤 / 操作 / 预期 / 实际 / 证据」；汇总行 \`**summary**:\` 的字段与取值域 MUST NOT 改变，UI 结果 MUST NOT 计入单元测试的 \`totalPass\` / \`totalFail\`。
+
+> 完整协议见 \`references/ui-automation.md\`（触发判定表、探测命令、证据模板、blocked 原因清单）。
 
 ---
 
@@ -990,6 +1120,7 @@ fi
         references: [
             { path: 'references/schema-java.md', content: SCHEMA_JAVA },
             { path: 'references/schema-node.md', content: SCHEMA_NODE },
+            { path: 'references/ui-automation.md', content: SCHEMA_UI_AUTOMATION },
         ],
     };
 }
@@ -998,9 +1129,9 @@ export function getTestCommandTemplate(): CommandTemplate {
     return {
         name: 'iAgent: 生成测试',
         description:
-            '生成测试 —— 多 schema 模式：检测 Java/Node 框架、测试层级路由（单元/功能级）、不测闸门、用例分级、BCDE 场景矩阵、覆盖度度量',
+            '生成测试 —— 多 schema 模式：检测 Java/Node 框架、测试层级路由（单元/功能级/UI 自动操作层）、不测闸门、用例分级、BCDE 场景矩阵、覆盖度度量',
         category: 'iAgent / 测试',
-        tags: ['iagent', 'test', 'test', 'tdd', 'java', 'node', 'unit', 'functional'],
+        tags: ['iagent', 'test', 'test', 'tdd', 'java', 'node', 'unit', 'functional', 'ui', 'e2e'],
         content: deriveCommandContent(getTestSkillTemplate().instructions),
     };
 }
