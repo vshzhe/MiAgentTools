@@ -7,6 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
+    EGO_BROWSER_COMMAND,
     ensureDependencies,
     renderDependencyReport,
     type CommandRunner,
@@ -63,11 +64,13 @@ describe('ensureDependencies', () => {
 
         expect(report.codegraph.cli).toBe('ok');
         expect(report.codegraph.mcp).toBe('ok');
-        // 仅 1 次可用性检测（codegraph），MCP 已注册时不检测 claude，无安装调用
-        expect(runner.calls.length).toBe(1);
+        expect(report.egoBrowser).toBe('missing');
+        // 2 次可用性检测（codegraph + ego-browser），MCP 已注册时不检测 claude，无安装调用
+        expect(runner.calls.length).toBe(2);
         for (const call of runner.calls) {
             expect(call.args[0]).toBe('--version');
         }
+        expect(runner.calls.map((c) => c.cmd)).toContain(EGO_BROWSER_COMMAND);
     });
 
     it('全部缺失时执行完整安装序列', () => {
@@ -137,24 +140,63 @@ describe('ensureDependencies', () => {
     });
 
     it('skip 为 true 时全部 skipped 且零命令执行', () => {
-        const runner = createMockRunner({ available: ['codegraph', 'claude'] });
+        const runner = createMockRunner({ available: ['codegraph', 'claude', EGO_BROWSER_COMMAND] });
 
         const report = ensureDependencies('/tmp/any-project', { skip: true, runner, claudeConfigDir: tempHome });
 
         expect(report.codegraph.cli).toBe('skipped');
         expect(report.codegraph.mcp).toBe('skipped');
+        expect(report.egoBrowser).toBe('skipped');
         expect(runner.calls.length).toBe(0);
+    });
+
+    it('ego-browser 可用时报告中记为 ok', () => {
+        writeClaudeConfig(tempHome, true);
+        const runner = createMockRunner({ available: ['codegraph', 'claude', EGO_BROWSER_COMMAND] });
+
+        const report = ensureDependencies('/tmp/any-project', { runner, claudeConfigDir: tempHome });
+
+        expect(report.egoBrowser).toBe('ok');
+    });
+
+    it('ego-browser 缺失时记为 missing 且不触发任何安装', () => {
+        writeClaudeConfig(tempHome, true);
+        const runner = createMockRunner({ available: ['codegraph', 'claude'] });
+
+        const report = ensureDependencies('/tmp/any-project', { runner, claudeConfigDir: tempHome });
+
+        expect(report.egoBrowser).toBe('missing');
+        // 只检测不安装：不存在针对 ego-browser 的非 --version 调用
+        const egoCalls = runner.calls.filter((c) => c.cmd === EGO_BROWSER_COMMAND);
+        expect(egoCalls.every((c) => c.args[0] === '--version')).toBe(true);
+        expect(runner.calls.some((c) => c.cmd === 'npm' && c.args.includes('ego'))).toBe(false);
     });
 });
 
 describe('renderDependencyReport', () => {
-    it('渲染各子项状态与失败警告（仅 codegraph，无 openspec 项）', () => {
+    it('渲染各子项状态与失败警告（codegraph + ego lite，无 openspec 项）', () => {
         const output = renderDependencyReport({
             codegraph: { cli: 'ok', mcp: 'failed', warnings: ['claude CLI 不可用，可手动执行：claude mcp add codegraph -s user -- codegraph serve --mcp'] },
+            egoBrowser: 'missing',
         });
         expect(output).toContain('codegraph CLI');
         expect(output).toContain('codegraph MCP');
+        expect(output).toContain('ego lite（未安装（由 project-init 引导））');
         expect(output).toContain('! claude CLI 不可用');
         expect(output).not.toContain('openspec');
+    });
+
+    it('ego lite 各状态渲染对应文案', () => {
+        const ok = renderDependencyReport({
+            codegraph: { cli: 'ok', mcp: 'ok', warnings: [] },
+            egoBrowser: 'ok',
+        });
+        expect(ok).toContain('ego lite（已就绪）');
+
+        const skipped = renderDependencyReport({
+            codegraph: { cli: 'skipped', mcp: 'skipped', warnings: [] },
+            egoBrowser: 'skipped',
+        });
+        expect(skipped).toContain('ego lite（跳过）');
     });
 });

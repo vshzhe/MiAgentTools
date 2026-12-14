@@ -30,6 +30,7 @@
 
 ---
 | 2026-12-13 | lessons-out-of-iagent | lessons | 教训库落点由 `.iagent/lessons/`（被 gitignore）迁至 `docs/lessons/`（入库可分发）+ 一次性迁移 + 过渡期读取回退 [含测试/使用说明] |
+| 2026-12-14 | add-web-ui-verification | test | `iagent_test` 新增第三个测试层级「UI 自动操作层」（经 ego lite 的 `ego-browser` 执行页面操作并产出逐条证据，`testGate.uiVerification` 缺省关闭）+ `iagent_project_init` Step 0.5 ego lite 环境检查与安装确认门 + 依赖报告 ego lite 检测行 [含测试/使用说明] |
 
 ---
 
@@ -42,10 +43,11 @@
 | spec | 3 | simplify-spec-update (2026-12-09), divergence-spec-fix (2026-12-12), archive-docs-sync (2026-12-13) |
 | skills | 4 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12), project-init-skill-consistency (2026-12-13) |
 | templates | 3 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13) |
+| test | 1 | add-web-ui-verification (2026-12-14) |
 | codegraph | 1 | harden-codegraph-lock-recovery (2026-12-12) |
 | lessons | 1 | lessons-out-of-iagent (2026-12-13) |
 | pipeline | 1 | improve-proposal-apply-pipeline (2026-12-13) |
 
 ---
 
-*更新时间: 2026-12-13*
+*更新时间: 2026-12-14*

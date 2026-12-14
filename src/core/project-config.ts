@@ -302,11 +302,19 @@ export function resolveCompileCheck(parsed?: ParsedCompileCheck): ResolvedCompil
 export interface TestGateConfig {
     /** 实现收尾时是否对未被 `[测试]` 任务覆盖的有行为改动文件自动补齐单测 */
     autoGenerate: boolean;
+    /**
+     * 是否启用 UI 自动操作层（真实浏览器页面操作验证，经 ego lite 的 `ego-browser`）。
+     *
+     * 缺省 `false`：UI 层依赖真实浏览器、登录态与 dev server，无条件执行会破坏可重复性。
+     * `tasks.md` 含 `[UI测试]` 任务时亦视为启用（见 web-ui-verification 规格）。
+     */
+    uiVerification: boolean;
 }
 
 /** 测试门默认值（单一源） */
 export const DEFAULT_TEST_GATE: Readonly<TestGateConfig> = {
     autoGenerate: true,
+    uiVerification: false,
 };
 
 /** `testGate` 段原始解析结果 */
@@ -316,7 +324,15 @@ export interface ParsedTestGate {
     warnings: string[];
 }
 
-/** 解析 `testGate` 段（只识别 `autoGenerate`，未知字段忽略并 WARN） */
+/** `testGate` 段可识别的字段名（未知字段忽略；与 `TestGateConfig` 的键集合一致） */
+const TEST_GATE_KEYS = ['autoGenerate', 'uiVerification'] as const;
+
+/**
+ * 解析 `testGate` 段（识别 `autoGenerate` / `uiVerification`，未知字段忽略并 WARN）。
+ *
+ * 布尔字段一律按「`true` / `false` 采用，其余取值回退默认值 + WARN」处理，
+ * MUST NOT 令整段解析失败、MUST NOT 静默接受非法取值。
+ */
 export function parseTestGate(raw: string): ParsedTestGate {
     const lines = raw.split(/\r?\n/);
     const warnings: string[] = [];
@@ -336,16 +352,21 @@ export function parseTestGate(raw: string): ParsedTestGate {
             inSection = false;
             continue;
         }
-        const match = /^\s+autoGenerate:\s*(.+)$/.exec(line);
-        if (match !== null) {
-            const value = stripInlineComment(stripQuotes(match[1]));
-            if (value === 'true') {
-                values.autoGenerate = true;
-            } else if (value === 'false') {
-                values.autoGenerate = false;
-            } else {
-                warnings.push(`testGate: autoGenerate 非法，已回退默认值 ${DEFAULT_TEST_GATE.autoGenerate}（原值：${match[1].trim()}）`);
-            }
+        const match = /^\s+([A-Za-z][A-Za-z0-9]*):\s*(.*)$/.exec(line);
+        if (match === null) continue;
+        const field = match[1];
+        if (!(TEST_GATE_KEYS as readonly string[]).includes(field)) {
+            warnings.push(`testGate: 未知字段 ${field} 已忽略`);
+            continue;
+        }
+        const key = field as keyof TestGateConfig;
+        const value = stripInlineComment(stripQuotes(match[2]));
+        if (value === 'true') {
+            values[key] = true;
+        } else if (value === 'false') {
+            values[key] = false;
+        } else {
+            warnings.push(`testGate: ${field} 非法，已回退默认值 ${DEFAULT_TEST_GATE[key]}（原值：${match[2].trim()}）`);
         }
     }
     return { present, values, warnings };

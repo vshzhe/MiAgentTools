@@ -7,6 +7,23 @@
 
 ## [Unreleased]
 
+## [5.13.0] - 2026-12-14
+
+### Added
+
+- **`iagent_test` 新增第三个测试层级「UI 自动操作层」**（`src/core/templates/workflows/test.ts`）：与单元 / 功能级并列，经 ego lite 的 `ego-browser` 在真实浏览器中执行导航、填表、点击与可见结果断言，产出逐条「步骤 / 操作 / 预期 / 实际 / 证据」，写入 `test-report.md` 的独立小节（`**summary**:` 口径不变）。技能只读 `ego-browser skill` 输出的版本匹配指南，不内联其工具正文。细则下沉 `references/ui-automation.md`。
+- **`testGate.uiVerification` 配置项**（`src/core/project-config.ts`）：缺省 `false`；`tasks.md` 含 `[UI测试]` 任务或项目显式开启时才执行。非法值回退默认并告警，`iagent config show` 同步展示生效值。
+- **`iagent_project_init` Step 0.5「ego lite 环境检查」**（`src/core/templates/workflows/project-init.ts`）：检测 → 运行时探针 → 缺失且平台受支持（macOS / Windows）时呈现 `destructive-change` 安装确认门 → 引导官方安装并复检 → 拒绝 / 不支持 / 失败记 WARN 并继续；全程非阻断。
+- **`iagent init` 依赖报告新增 ego lite 行**（`src/core/dependencies.ts`）：只检测不安装，报告「已就绪 / 未安装（由 project-init 引导）/ 跳过」。
+- **`EGO_BROWSER_CLI` 白名单共享常量**（`src/core/templates/tool-whitelist.ts`）：`Bash(ego-browser:*)`，由 `iagent_test` 与 `iagent_project_init` 插值引用。
+
+### Changed
+
+- **`iagent_test` 测试层级路由**由两层扩为三层，层级判定链新增「页面级用户操作且 UI 层条件齐备 → UI 自动操作层」。
+- **`iagent_spec_apply` Step 9 测试执行门**补充 UI 层失败二分口径：环境不可用记 `blocked` / `not-applicable` 放行，环境就绪但断言失败视为范围内失败阻断（重试预算 ≤3）。
+- **`parseTestGate`** 改为按 `TEST_GATE_KEYS` 表解析字段，未知字段忽略并告警；空值按非法取值回退。
+- **`README.md` / `AGENTS.md`** 依赖自检表述更新为 codegraph（自动安装）/ ego lite（只检测）。
+
 ## [5.12.1] - 2026-12-13
 
 ### Added
@@ -2502,7 +2519,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.1...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.13.0...HEAD
+[5.13.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.1...v5.13.0
 [5.12.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.0...v5.12.1
 [5.12.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.11.0...v5.12.0
 [5.11.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.10.0...v5.11.0

@@ -172,10 +172,13 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //     来源为归档 4.9「docs 对账」与批量归档 10.7「批后单点 docs 对账」两个新步骤
         //   - 2026-12-13 improve-proposal-apply-pipeline：propose +389（design 触发判定）、
         //     proposal_review +78（Phase 8 改为评分结论消费）；均为规格依据的功能新增
+        //   - 2026-12-14 add-web-ui-verification：test +1779（1.3 层级扩为三层 + 1.4 UI 自动操作层）、
+        //     project_init +1347（Step 0.5 ego lite 环境检查与安装确认门）、
+        //     spec_apply +363（Step 9 测试门的 UI 层失败二分口径）；均为规格依据的功能新增
         const FROZEN: Record<string, number> = {
             iagent_debug: 19999,
-            iagent_spec_apply: 19993,
-            iagent_project_init: 19978,
+            iagent_spec_apply: 20356,
+            iagent_project_init: 21325,
             iagent_spec_propose: 20058,
             iagent_spec_archive: 20284,
             iagent_spec_bulk_archive: 19506,
@@ -190,7 +193,7 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_requirement_doc: 10302,
             iagent_svn_commit: 9401,
             iagent_spec_explore: 9142,
-            iagent_test: 8938,
+            iagent_test: 10717,
             iagent_review: 8027,
             iagent_frontend_skill_gen: 7277,
             iagent_backend_skill_gen: 6779,

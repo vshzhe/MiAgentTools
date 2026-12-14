@@ -102,7 +102,7 @@ src/
 │   │   ├── sidecar-writer.ts       历史 JSON 读写 / tasks.md 渲染（@deprecated，仅兼容）
 │   │   └── templates/index.ts      规格模板
 │   ├── profiles.ts                  框架档案
-│   ├── dependencies.ts              依赖检测（codegraph / openspec）
+│   ├── dependencies.ts              依赖检测（codegraph 自动安装 / ego lite 只检测）
 │   ├── child-process.ts             子进程执行（Windows shell 兼容 + Node DEP0190 规避）
 │   ├── project-scan.ts              项目预扫描（scan-baseline.json v3：无上限 + 忽略规则 + 软超时 + 语言分布 + 项目类型）
 │   ├── doctor.ts                    项目只读体检内核（config/changes/skills/orphans/git/lessons/deps，只报不修）

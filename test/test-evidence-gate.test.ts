@@ -116,6 +116,38 @@ describe('testGate 配置', () => {
         expect(resolveTestGate().autoGenerate).toBe(true);
     });
 
+    it('默认 uiVerification=false（UI 自动操作层缺省关闭）', () => {
+        expect(DEFAULT_TEST_GATE.uiVerification).toBe(false);
+        expect(resolveTestGate().uiVerification).toBe(false);
+        expect(parseTestGate('testGate:\n  autoGenerate: true\n').values.uiVerification).toBeUndefined();
+    });
+
+    it('uiVerification 显式 true 生效', () => {
+        const parsed = parseTestGate('testGate:\n  uiVerification: true\n');
+        expect(parsed.present).toBe(true);
+        expect(resolveTestGate(parsed).uiVerification).toBe(true);
+    });
+
+    it('uiVerification 非法取值回退 false 并 WARN，且不影响同段其它字段', () => {
+        const parsed = parseTestGate('testGate:\n  autoGenerate: false\n  uiVerification: yes\n');
+        expect(parsed.warnings.some((w) => w.includes('uiVerification'))).toBe(true);
+        const resolved = resolveTestGate(parsed);
+        expect(resolved.uiVerification).toBe(false);
+        // 同段其它合法字段不受影响
+        expect(resolved.autoGenerate).toBe(false);
+    });
+
+    it('空值按非法取值回退并 WARN', () => {
+        const parsed = parseTestGate('testGate:\n  uiVerification:\n');
+        expect(parsed.warnings.some((w) => w.includes('uiVerification'))).toBe(true);
+        expect(resolveTestGate(parsed).uiVerification).toBe(false);
+    });
+
+    it('未知字段忽略并 WARN', () => {
+        const parsed = parseTestGate('testGate:\n  unknownField: true\n');
+        expect(parsed.warnings.some((w) => w.includes('unknownField'))).toBe(true);
+    });
+
     it('显式 false 生效', () => {
         const parsed = parseTestGate('testGate:\n  autoGenerate: false\n');
         expect(parsed.present).toBe(true);
@@ -137,5 +169,7 @@ describe('testGate 配置', () => {
         );
         expect(readProjectConfig(projectRoot)?.testGate.autoGenerate).toBe(false);
         expect(runConfigShow(projectRoot)).toContain('testGate: autoGenerate=false');
+        // config show 同时展示 uiVerification 生效值
+        expect(runConfigShow(projectRoot)).toContain('uiVerification=');
     });
 });

@@ -55,6 +55,19 @@ export const CODEGRAPH_CLI: string = 'Bash(codegraph:*)';
 export const GIT_CLI: string = 'Bash(git:*)';
 
 /**
+ * ego lite 运行时放行条目（单一源）：`Bash(ego-browser:*)`。
+ *
+ * `ego-browser` 是 ego lite 浏览器提供的 CLI / 运行时（由 GUI onboarding 注册到 PATH）。
+ * 需要驱动真实浏览器执行页面操作的技能（`iagent_test` 的 UI 自动操作层、
+ * `iagent_project_init` 的 ego lite 环境检查）MUST 引用本常量，
+ * MUST NOT 逐模板手写 `Bash(ego-browser:*)` 字面量。
+ *
+ * 授权面仅限 `ego-browser` 子命令（`skill` / `nodejs` / `upgrade` 等），
+ * MUST NOT 扩展为 `Bash(*)`。
+ */
+export const EGO_BROWSER_CLI: string = 'Bash(ego-browser:*)';
+
+/**
  * 子代理派发条目：`Agent, Task`。
  *
  * 为何双写：派发工具在旧版 Claude Code 中名为 `Task`，新版更名为 `Agent`；二者是两套

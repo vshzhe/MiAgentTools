@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:6f96f4495e3af647cff7c212935addfb1561ddd4967e004c0d4ab28a0900c4cf"
+  generatedFingerprint: "sha256:7df5aaae3e6940a16eccf81eebe77cc4e1b1823084b134f88f87fd162b84c131"
 ---
 
 **实现前按三层读取规则与技能（MUST NOT 全量读取）：① `iagent rules --json --type impl` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`coding-rules.md`）MUST 读、`onDemand` 层与本次实现相关时读；② `iagent skills --json --phase implement` → 读取筛选结果（design-only 不要求；可加 `--scope`/`--dimension`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；`validation.status=incomplete` 记 WARN 并列入回执 `skillsIncomplete`；回执携带 `rulesRead` / `rulesSkipped` / `skillsRead` / `skillsReadDimensions` / `skillsSkipped`。细则见 `references/rule-loading.md`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
@@ -269,6 +269,7 @@ metadata:
    - **范围**：本变更 `[测试]` 任务产出的测试 + 覆盖被改文件的既有测试；变更范围外的存量失败仅 WARN，MUST NOT 计为本变更的失败。
    - **范围内失败处理**：范围内失败自动修复并重跑，至多 3 次；仍失败 → 暂停并报告，MUST NOT 把对应任务标为 `[x]`、MUST NOT 进入归档。
    - **证据**：写 `.openspec-tmp/pipeline-<change-name>/test-report.md`（九列 + `**summary**: status=<pass|fail|not-applicable|disabled>, commands=<n>, totalPass=<n>, totalFail=<n>`），向 handoff 包追加 `test` 行。
+   - **UI 自动操作层（条件，见 `iagent-test` 1.4）**：`testGate.uiVerification=true` 或 tasks.md 含 `[UI测试]` 任务时，`test-report.md` 追加「UI 自动操作层」小节；其结论按同一二分处置——**环境不可用**（未安装 / 无 GUI / 平台不支持 / 应用不可访问）记 `blocked` 或 `not-applicable` + WARN 放行，MUST NOT 阻断；**环境就绪但页面操作或断言失败**视为范围内失败，修复重跑预算与本门一致（≤3），耗尽即暂停。UI 结果 MUST NOT 计入 `**summary**:` 的 `totalPass` / `totalFail`，MUST NOT 改变汇总行字段与取值域。
    - **实现一致性门**：运行 `iagent spec conformance --change "<name>" --strict --rules-read "<...>" --json` 并写 `conformance-report.md`；三层覆盖 + `rulesRead` / `skillsRead` 完整性（`skills-not-read` fail / `skills-incomplete` WARN）；`fail` / 证据缺失 → 暂停，MUST NOT 进入 Step 10。
 
 9.9 **收尾自评（非阻断）** **教训**（细则 `Read references/lessons-protocol.md`）：触发信号 §8 或 §9 曾失败并经修复通过；有教训则一次 `iagent lessons add`，无则直通。失败只 WARN，不阻断。

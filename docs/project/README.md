@@ -42,5 +42,5 @@
   - `skipped.ignored = 12`、`skipped.timeout = 0`、`skipped.unreadable = 0`
   - `limits.softTimeout.exceeded = false`（30s 软超时未触发）
   - ⚠️ **跳过所致 ≠ 项目无该内容**：12 项按内置忽略清单与 `.gitignore` / 自定义 ignore 跳过，不代表这些位置不存在相关内容
-- 测试规模：119 个测试文件 / 2523 个用例（`pnpm test` 实测全部通过）
+- 测试规模：119 个测试文件 / 2546 个用例（`pnpm test` 实测全部通过）
 - 降级路径：`iagent-feature-doc` 未重跑全量委派（沿用 2026-11 信息基础），模块 / API 信息按 Git 增量（`086990d..HEAD`，24 个提交）+ CodeGraph 主通道定点校准 —— 记 WARN，不阻断
