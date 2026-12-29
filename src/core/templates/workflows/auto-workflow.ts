@@ -6,6 +6,7 @@ import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 import { CODEGRAPH_MCP, skillDelegation } from '../tool-whitelist.js';
+import { renderCodegraphReleaseProtocol } from '../codegraph-protocol.js';
 import { VERIFY_THRESHOLD, renderVerifyChecklist, renderVerifyThreshold } from '../verify-checklist.js';
 import {
     GATE_SKIP_IDS,
@@ -61,7 +62,7 @@ Phase 1 SHALL 由主 agent 内联委派阶段 \`iagent_spec_explore\`（传 \`${
 
 **结果写入位置**：\`proposal.md\` 的 \`### Impact Analysis\` 符号级表 + \`### 直接影响的文件\`（就绪门第 5 判定与 D2/D3 的证据源）；\`design.md\` 的 Architecture Impact 段。
 
-**来源优先**：探索产物已含经用户确认的影响面结论（分布在 \`## Decisions\` / \`## 边界场景\` / \`## Pending\`）时，MUST 以其为基线做增补，MUST NOT 重新发散或改写既有条目。
+**来源优先**：探索产物已含经用户确认的影响面结论（分布在 \`## Decisions\` / \`## 边界场景\` / \`## Pending\`）时，MUST 以其为基线做增补，MUST NOT 重新发散或改写既有条目。**CodeGraph 任务后状态归还**：任务操作完成后执行一次 \`iagent codegraph cleanup --json\` 并记录结果（完整协议见 \`references/codegraph-release.md\`）。
 
 ### 2.1 提案生成（委派 iagent_spec_propose，自动阶段）
 
@@ -245,6 +246,9 @@ P0/P1 未修复 → strict 阻断并报告并回 Phase 4；P2 问题记录不阻
         license: 'MIT',
         compatibility: '依赖 iagent CLI（spec 命令组）与 spec 系列技能（iagent_spec_apply / iagent_spec_archive）；CLI 缺失时降级为 AI 内联生成。',
         metadata: { author: 'mi-agent-tools' },
+        references: [
+            { path: 'references/codegraph-release.md', content: renderCodegraphReleaseProtocol({ withCli: true }) },
+        ],
     };
 }
 

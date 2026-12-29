@@ -11,6 +11,7 @@ import {
     CODEGRAPH_SKIP_POLICY,
     renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
+    renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 import { BRANCH_MERGE_FULL, renderArchiveMergeSection } from '../branch-isolation.js';
@@ -30,6 +31,8 @@ const CODEGRAPH_LOCK_REFERENCE: string = [
     CODEGRAPH_CLI_BOUNDARY,
     '',
     CODEGRAPH_SKIP_POLICY,
+    '',
+    renderCodegraphReleaseProtocol({ withCli: true }),
 ].join('\n');
 
 /** sync 诊断逐码修复指引 + capability 退休细节（归档时按需加载的排障手册） */
@@ -194,6 +197,7 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
 
    - \`healthy-writer\` / \`stale-suspect\` → 只读复用既有索引（后者查询失败降级 Glob/Grep + WARN）；MUST NOT \`unlock\`、MUST NOT 删文件
    - \`stale-recoverable\` → \`codegraph unlock\` 恰一次 + 重试读取一次
+   - \`stale-cleanable\` → \`iagent codegraph cleanup --json\` 恰一次 + 重试判定一次
    - \`rebuild-in-progress\` → 等待后重试一次
    - \`no-lock\` → 可按需 \`codegraph sync\` 恰一次
 
@@ -303,6 +307,7 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
       | \`healthy-writer\` | MUST NOT 执行 \`codegraph sync\`、MUST NOT 执行 \`codegraph unlock\`；直接只读复用既有索引，进入第 2 步验证 |
       | \`stale-suspect\` | 同上只读复用；查询失败降级 Glob/Grep + WARN；MUST NOT \`unlock\`、MUST NOT 删除任何锁产物 |
       | \`stale-recoverable\` | 经 Bash 执行 \`codegraph unlock\` **恰一次** + 重试读取一次；仍失败记 \`skipped-lock\` 并继续第 2 步 |
+      | \`stale-cleanable\` | 经 Bash 执行 \`iagent codegraph cleanup --json\` **恰一次** + 重试判定一次；仍失败记 \`skipped-lock\` 并继续第 2 步 |
       | \`rebuild-in-progress\` | 等待后重试一次；仍失败记 \`skipped-lock\`；MUST NOT \`unlock\` |
       | \`no-lock\` | 经 Bash 执行 \`codegraph sync\` **恰一次**，增量索引刚归档变更已实现的代码；运行前展示 "CodeGraph：正在同步已实现的代码..." |
 
@@ -317,6 +322,10 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
       - 锁冲突（\`CodeGraph database is locked by another process\` / \`CodeGraph index rebuild is in progress\`）按 Step 4.6 的锁阶梯重新判定：\`healthy-writer\` 只读复用；\`stale-recoverable\` \`unlock\` 一次 + 重试读取一次；\`stale-suspect\` / \`rebuild-in-progress\` 只读复用或等待重试；仍失败降级 Glob / Grep 并记 WARN
       - 验证查询失败或返回空：记录告警，不阻塞归档
       - CodeGraph 同步独立于 \`--skip-specs\` / \`--no-validate\` / 跳过校验的选择执行
+
+   4. **任务后状态归还**（6.5 结束后执行一次）：
+
+      ${renderCodegraphReleaseProtocol({ withCli: true })}
 
 7. **更新分片归档索引（月度纯追加 + 根入口维护）**
 

@@ -11,7 +11,7 @@
 | 2026-09 | [ARCHIVE-INDEX-2026-09.md](ARCHIVE-INDEX-2026-09.md) | 17 |
 | 2026-10 | [ARCHIVE-INDEX-2026-10.md](ARCHIVE-INDEX-2026-10.md) | 18 |
 | 2026-11 | [ARCHIVE-INDEX-2026-11.md](ARCHIVE-INDEX-2026-11.md) | 29 |
-| 2026-12 | [ARCHIVE-INDEX-2026-12.md](ARCHIVE-INDEX-2026-12.md) | 18 |
+| 2026-12 | [ARCHIVE-INDEX-2026-12.md](ARCHIVE-INDEX-2026-12.md) | 19 |
 
 ---
 
@@ -29,7 +29,7 @@
 | doctor | 2 | doctor-orphans-and-docs-alignment (2026-12-07), doctor-docs-drift (2026-12-13) |
 | archive | 1 | improve-archive-name-collision (2026-11-11) |
 | artifacts | 1 | markdown-first-artifacts (2026-10-16) |
-| codegraph | 1 | harden-codegraph-lock-recovery (2026-12-12) |
+| codegraph | 2 | harden-codegraph-lock-recovery (2026-12-12), codegraph-state-cleanup (2026-12-29) |
 | continuation | 1 | improve-continuation-and-codegraph-resilience (2026-11-11) |
 | debug | 1 | feat-debug-dual-track-entry (2026-11-03) |
 | init | 1 | add-git-integration (2026-11-22) |

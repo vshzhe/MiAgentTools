@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:c3864537905d2ad8ee52010bcc69343b168d523762d0ee7f516741b6aa3109ef"
+  generatedFingerprint: "sha256:b9791874f28e48e1e82f7b1d38183f6dbe3b4190e0f6807061aa5665ba5a7cee"
 ---
 
 
@@ -155,6 +155,8 @@ Pending 段含符号时，影响分析始终运行，不询问用户。
 五维（镜头定义单一源见 `src/core/templates/divergence.ts`）：**直接影响** / **间接影响**（共享工具 / 数据模型 / 配置 / 公共组件 / 既有调用方）/ **契约影响**（API / CLI / 事件 / DB schema / 文件格式，含向后兼容）/ **同类场景**（同一模式的其它调用点）/ **非功能影响**（性能 / 并发 / 权限 / 可观测性 / 多语言与多平台）。
 
 **来源优先**：探索产物已含经用户确认的影响面结论（分布在 `## Decisions` / `## 边界场景` / `## Pending`）时，MUST 以其为基线做增补，MUST NOT 重新发散或改写既有条目。
+
+**CodeGraph 任务后状态归还**：任务操作完成后执行一次 `iagent codegraph cleanup --json` 并记录结果（完整协议见 `references/codegraph-release.md`）。
 
 **影响面结果结构**：
 ```

@@ -109,11 +109,12 @@ export const CODEGRAPH_SKIP_POLICY: string = [
  */
 export const CODEGRAPH_CLI_BOUNDARY: string = [
     '**CodeGraph CLI 边界（子命令白名单）**：',
-    '1. CLI 仅允许 `codegraph status --json` / `codegraph unlock` / `codegraph sync`（后两者受锁阶梯约束）；',
+    '1. CLI 仅允许 `codegraph status --json` / `codegraph unlock` / `codegraph sync`（后两者受锁阶梯约束）；锁状态查询与陈旧锁产物清理 MAY 经 `iagent codegraph status --json` / `iagent codegraph cleanup --json` 执行（需 `Bash(iagent:*)` 权限，无权限技能 MUST NOT 调用）；',
     '2. MUST NOT 把 MCP 工具名当 CLI 子命令：`codegraph search` / `codegraph files` / `codegraph context` / `codegraph impact` 均**不存在**；',
     '3. 遇 `unknown command` → 立即改用 MCP 主通道完成该次检索，MUST NOT 重试同类 CLI 子命令。',
     '4. **`unlock` 触发条件与效果**：仅当 `codegraph.lock` 的裸 PID 已死且无任何存活写者（`lockState=stale-recoverable`）时执行**恰一次**；它删除 `codegraph.lock` 并清理陈旧 daemon 产物，**不删除 `writer.pid`**（死 PID 由 CodeGraph 下次 acquire 自愈）。MUST NOT 把「`writer.pid` 不存活」当作 unlock 的触发条件。',
     '5. **`sync` 触发条件**：仅当 `lockState=no-lock`（确认无 daemon 且无写锁）时按需执行**恰一次**；`healthy-writer` / `stale-suspect` / `rebuild-in-progress` 时 MUST NOT 显式 sync。',
+    '6. **`cleanup` 触发条件与效果**：`lockState=stale-cleanable` 或任务操作收尾时执行 `iagent codegraph cleanup --json` **恰一次**；仅删除可证明已死 PID 的锁产物，存活与不可解析产物一律保留；不发送终止信号、不停止存活 daemon。',
 ].join('\n');
 
 /**
@@ -148,9 +149,10 @@ const LOCK_STATE_TABLE_READONLY = [
     '| `rebuild-in-progress` | `rebuild.pid` 的 PID 存活（`codegraph index` 重建中） | 等待后重试**一次**；仍失败记 `skipped-lock` + 降级；禁止 unlock |',
 ];
 
-/** 五态分流的 CLI 部分 */
+/** 六态分流的 CLI 部分 */
 const LOCK_STATE_TABLE_CLI = [
     '| `stale-recoverable` | `codegraph.lock` 的 PID 已死且无任何存活写者 | 执行 `codegraph unlock` **恰一次** + 重试读取一次；仍失败记 `skipped-lock` + 降级 |',
+    '| `stale-cleanable` | 存在已死 PID 的锁产物且无任何存活写者 / 索引锁 / daemon / 重建意图 | 执行 `iagent codegraph cleanup --json` **恰一次** + 重试判定一次；仍失败记 `skipped-lock` + 降级 |',
     '| `no-lock` | 四类锁产物全部缺失（纯 CLI 首次使用） | 可按需执行 `codegraph sync` **恰一次**；失败只记 WARN |',
 ];
 
@@ -177,20 +179,53 @@ export function renderCodegraphLockLadder(options: CodegraphLockLadderOptions): 
         return [
             LOCK_LADDER_PROTOCOL,
             '',
-            '**五态分流（本技能不执行 CLI：仅只读形态）**：',
+            '**六态分流（本技能不执行 CLI：仅只读形态）**：',
             ...LOCK_STATE_TABLE_READONLY,
-            '- 本技能不执行 CLI：`stale-recoverable` / `no-lock` 的 CLI 动作不适用 —— `stale-recoverable` 视同 `stale-suspect` 只读复用并记 WARN，`no-lock` 直接只读查询。MUST NOT 执行 `codegraph unlock` / `codegraph sync`。',
+            '- 本技能不执行 CLI：`stale-cleanable` 视同 `stale-suspect` 只读复用并记 WARN（MUST NOT 执行清理命令）；`stale-recoverable` / `no-lock` 的 CLI 动作不适用 —— `stale-recoverable` 视同 `stale-suspect` 只读复用并记 WARN，`no-lock` 直接只读查询。MUST NOT 执行 `codegraph unlock` / `codegraph sync`。',
             '- 存活探测不可得时按**存活**处理（fail-safe）：只读复用 + 查询失败降级，MUST NOT 删除任何锁产物。',
         ].join('\n');
     }
     return [
         LOCK_LADDER_PROTOCOL,
         '',
-        '**五态分流（完整形态）**：',
+        '- 判定入口：可经 `iagent codegraph status --json` 获取与 `evaluateCodegraphLock` 一致的确定性结论（需 `Bash(iagent:*)` 权限）。',
+        '',
+        '**六态分流（完整形态）**：',
         ...LOCK_STATE_TABLE_READONLY,
         ...LOCK_STATE_TABLE_CLI,
     ].join('\n');
 }
+
+/** 任务后状态归还渲染选项 */
+export interface CodegraphReleaseProtocolOptions {
+    /** 是否持有 `Bash(iagent:*)` 权限（可执行 `iagent codegraph cleanup`） */
+    withCli: boolean;
+}
+
+/**
+ * 任务后状态归还协议（唯一源）：所有消费 CodeGraph 的技能在任务操作完成后执行。
+ *
+ * - `withCli: true`：渲染可执行的 `iagent codegraph cleanup --json` 动作与结果记录要求；
+ * - `withCli: false`：只读降级声明（不扩白名单、不出现清理命令）。
+ */
+export function renderCodegraphReleaseProtocol(options: CodegraphReleaseProtocolOptions): string {
+    if (!options.withCli) {
+        return [
+            '**CodeGraph 任务后状态归还（本技能不执行清理命令：只读降级）**：',
+            '- 本技能无 `Bash(iagent:*)` 权限：任务收尾不调用清理命令，按只读判定继续；MUST NOT 为清理扩大白名单。',
+            '- 若任务中观察到锁状态异常，记录 WARN 并降级 Glob / Grep；MUST NOT 将未执行清理表述为「状态已归还」。',
+        ].join('\n');
+    }
+    return [
+        '**CodeGraph 任务后状态归还（强制；任务操作完成后执行）**：',
+        '- 读取 / 更新 / 同步 / 状态更新等 CodeGraph 任务操作结束后，执行一次 `iagent codegraph cleanup --json` 并记录结果（`removed` / `preserved` / `skipped`）；',
+        '- 仅清理可证明已死 PID 的陈旧锁产物（`writer.pid` / `daemon.pid` / `rebuild.pid` / `codegraph.lock`）；存活写者与不可解析产物一律保留，不发送终止信号、不主动停止存活 daemon；',
+        '- 清理失败 / 竞态 / 不可判定只记 WARN，MUST NOT 阻断主流程，也 MUST NOT 表述为「状态已归还」；无陈旧产物时为 no-op（`removed: []`）。',
+    ].join('\n');
+}
+
+/** 兼容常量：可执行形态的任务后状态归还协议 */
+export const CODEGRAPH_RELEASE_PROTOCOL: string = renderCodegraphReleaseProtocol({ withCli: true });
 
 /**
  * 兼容常量：完整形态锁阶梯。

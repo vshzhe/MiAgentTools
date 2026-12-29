@@ -3,6 +3,7 @@
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { CODEGRAPH_MCP } from '../tool-whitelist.js';
+import { renderCodegraphReleaseProtocol } from '../codegraph-protocol.js';
 import { deriveCommandContent } from '../derive-command.js';
 
 export function getFeatureDocSkillTemplate(): SkillTemplate {
@@ -399,6 +400,8 @@ flowchart TD
 | 符号源码 | \`codegraph_node\` |
 
 **降级**：源项目无 CodeGraph 索引时，自动降级为 Glob/Grep/Read 手动扫描，并在文档头部记录降级（如 "扫描方式: Glob/Grep 手动扫描（CodeGraph 不可用）"）。MUST NOT 阻塞或询问用户。独立模式下，可在文档生成后建议初始化 CodeGraph。
+
+${renderCodegraphReleaseProtocol({ withCli: false })}
 
 ## 特殊场景
 

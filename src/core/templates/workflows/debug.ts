@@ -16,6 +16,7 @@ import {
     CODEGRAPH_CLI_BOUNDARY,
     renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
+    renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
 import { BRANCH_ISOLATION_FULL, renderAutoMergeSection, renderWorktreeEntry } from '../branch-isolation.js';
 import {
@@ -140,6 +141,8 @@ ${CODEGRAPH_CLI_BOUNDARY}
 #### 记录规范（所有子节共用）
 
 所有 CodeGraph 发现（已发现文件 / 已识别符号 / 调用链 / 影响半径 / 实现深度分析）MUST 结构化写入诊断记录的对应子段，并在**每一步**查询之后实时更新（不得在排查末尾批量补写）。CodeGraph 不可用而使用 Glob/Grep 降级（回退）时，发现仍遵循同一结构并注明降级 —— MUST NOT 因降级而丢失排查可追溯性。
+
+${renderCodegraphReleaseProtocol({ withCli: true })}
 
 `;
 

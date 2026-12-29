@@ -11,6 +11,7 @@ import {
     CODEGRAPH_CALL_DISCIPLINE,
     renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
+    renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
 
 export function getMigrationSkillTemplate(): SkillTemplate {
@@ -65,6 +66,8 @@ ${renderGateWhitelistSection()}
    ${CODEGRAPH_CALL_DISCIPLINE}
 
    ${CODEGRAPH_BUSY_LADDER}
+
+   ${renderCodegraphReleaseProtocol({ withCli: false })}
 
 3. **上下文阈值判定（source-scan 后，强制）**：source-scan 完成后判定**计划读取文件数**与**制品总行数**：计划读取文件数 > **300** 或制品总行数 > **15000（15k）** 时，后续内联阶段（Phase 2 探索 / 制品生成与 Phase 4 复查）SHALL 降级为子代理执行并记 WARN（\`migration-context-threshold-degraded\`）；MUST NOT 在上下文不足时静默继续内联。阈值是初始可调常量，降级事实 MUST 在最终报告中可见。
 

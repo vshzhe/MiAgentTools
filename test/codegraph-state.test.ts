@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
     DAEMON_LOG_TAIL_LINES,
     TRIAD_TOLERANCE_MS,
+    cleanupCodegraphStaleArtifacts,
     evaluateCodegraphLock,
     findLatestLogTimestamp,
     readCodegraphSnapshot,
@@ -225,13 +226,175 @@ describe('evaluateCodegraphLock — 边界', () => {
         expect(verdict.lockState).not.toBe('stale-recoverable');
     });
 
-    it('仅 writer.pid 的 PID 已死时不触发 unlock', () => {
+    it('仅 writer.pid 的 PID 已死时不触发 unlock，转 stale-cleanable / cleanup-once', () => {
         const snapshot = makeSnapshot({
             writer: { state: 'parsed', pid: 6452, mode: 'direct', startedAt: NOW },
         });
         const verdict = evaluateCodegraphLock(snapshot, { isProcessAlive: () => false });
         expect(verdict.action).not.toBe('unlock-once');
+        expect(verdict.lockState).toBe('stale-cleanable');
+        expect(verdict.action).toBe('cleanup-once');
+    });
+});
+
+describe('evaluateCodegraphLock — 第六态 stale-cleanable 与 ready:false', () => {
+    const dead = () => false;
+
+    it('已死 writer.pid + daemon.pid 且无存活产物 → stale-cleanable / cleanup-once', () => {
+        const snapshot = makeSnapshot({
+            writer: { state: 'parsed', pid: 6452, mode: 'daemon', startedAt: NOW, ready: true },
+            daemon: { state: 'parsed', pid: 6452, startedAt: NOW },
+        });
+        const verdict = evaluateCodegraphLock(snapshot, { isProcessAlive: dead });
+        expect(verdict.lockState).toBe('stale-cleanable');
+        expect(verdict.action).toBe('cleanup-once');
+    });
+
+    it('存在任一存活产物时不判 stale-cleanable', () => {
+        const snapshot = makeSnapshot({
+            writer: { state: 'parsed', pid: 6452, mode: 'daemon', startedAt: NOW, ready: true },
+            daemon: { state: 'parsed', pid: 7172, startedAt: NOW },
+        });
+        const verdict = evaluateCodegraphLock(snapshot, {
+            isProcessAlive: (pid) => pid === 7172,
+        });
         expect(verdict.lockState).toBe('stale-suspect');
+        expect(verdict.lockState).not.toBe('stale-cleanable');
+    });
+
+    it('writer.pid 存活但 ready:false → stale-suspect / read-only', () => {
+        const snapshot = makeSnapshot({
+            writer: { state: 'parsed', pid: 6452, mode: 'daemon', startedAt: NOW, ready: false },
+            daemonLog: [{ timestamp: NOW, pid: 6452, line: 'x' }],
+        });
+        const verdict = evaluateCodegraphLock(snapshot, { isProcessAlive: () => true });
+        expect(verdict.lockState).toBe('stale-suspect');
+        expect(verdict.action).toBe('read-only');
+        expect(verdict.evidence.triad.reason).toBe('not-ready');
+    });
+});
+
+describe('cleanupCodegraphStaleArtifacts', () => {
+    /** 内存文件系统（镜像 readFile / exists / unlink 注入面） */
+    function memFs(files: Record<string, string>) {
+        const map = new Map(
+            Object.entries(files).map(([name, body]) => [normalizeKey(name), body]),
+        );
+        return {
+            map,
+            readFile: (filePath: string) => map.get(normalizeKey(filePath)),
+            exists: (filePath: string) => map.has(normalizeKey(filePath)),
+            unlink: (filePath: string) => {
+                const key = normalizeKey(filePath);
+                if (!map.has(key)) throw new Error(`ENOENT: ${key}`);
+                map.delete(key);
+            },
+        };
+    }
+
+    const dead = () => false;
+    const writerJson = JSON.stringify({ pid: 6452, mode: 'daemon', startedAt: NOW, ready: true });
+    const daemonJson = JSON.stringify({ pid: 6452, version: '1.6.2', startedAt: NOW });
+
+    it('清理已死 writer.pid 与 daemon.pid，清理后判定回到 no-lock', () => {
+        const fsx = memFs({
+            '.codegraph/writer.pid': writerJson,
+            '.codegraph/daemon.pid': daemonJson,
+        });
+        const result = cleanupCodegraphStaleArtifacts('/repo', {
+            ...fsx,
+            isProcessAlive: dead,
+        });
+        expect(result.lockStateBefore).toBe('stale-cleanable');
+        expect(result.removed.sort()).toEqual(['daemon.pid', 'writer.pid']);
+        expect(fsx.map.size).toBe(0);
+        const after = evaluateCodegraphLock(
+            readCodegraphSnapshot('/repo', { ...fsx, isProcessAlive: dead }),
+            { isProcessAlive: dead },
+        );
+        expect(after.lockState).toBe('no-lock');
+    });
+
+    it('存活写者存在时一个文件也不删', () => {
+        const fsx = memFs({
+            '.codegraph/writer.pid': writerJson,
+            '.codegraph/daemon.pid': daemonJson,
+        });
+        const result = cleanupCodegraphStaleArtifacts('/repo', {
+            ...fsx,
+            isProcessAlive: (pid) => pid === 6452,
+        });
+        expect(result.removed).toEqual([]);
+        expect(result.preserved.map((entry) => entry.file).sort()).toEqual(['daemon.pid', 'writer.pid']);
+        expect(fsx.map.has('.codegraph/daemon.pid')).toBe(true);
+    });
+
+    it('不可解析产物保留（整个清理步骤不删任何文件）', () => {
+        const fsx = memFs({
+            '.codegraph/writer.pid': '{oops',
+            '.codegraph/daemon.pid': daemonJson,
+        });
+        const result = cleanupCodegraphStaleArtifacts('/repo', {
+            ...fsx,
+            isProcessAlive: dead,
+        });
+        expect(result.removed).toEqual([]);
+        expect(result.preserved).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ file: 'writer.pid', reason: 'unparsable' }),
+                expect.objectContaining({ file: 'daemon.pid', reason: 'other-artifact-present' }),
+            ]),
+        );
+        expect(fsx.map.size).toBe(2);
+    });
+
+    it('竞态内容变化时跳过删除并记 WARN', () => {
+        const fsx = memFs({ '.codegraph/writer.pid': writerJson });
+        let writerReads = 0;
+        const result = cleanupCodegraphStaleArtifacts('/repo', {
+            ...fsx,
+            isProcessAlive: dead,
+            readFile: (filePath: string) => {
+                if (!filePath.endsWith('writer.pid')) return undefined;
+                writerReads += 1;
+                return writerReads === 1 ? writerJson : `${writerJson} `;
+            },
+        });
+        expect(result.removed).toEqual([]);
+        expect(result.skipped).toEqual(
+            expect.arrayContaining([expect.objectContaining({ file: 'writer.pid', reason: 'content-changed' })]),
+        );
+        expect(result.warnings.join('\n')).toContain('内容发生变化');
+        expect(fsx.map.has('.codegraph/writer.pid')).toBe(true);
+    });
+
+    it('dry-run 不执行删除', () => {
+        const fsx = memFs({ '.codegraph/writer.pid': writerJson });
+        const result = cleanupCodegraphStaleArtifacts('/repo', {
+            ...fsx,
+            isProcessAlive: dead,
+            dryRun: true,
+        });
+        expect(result.dryRun).toBe(true);
+        expect(result.removed).toEqual([]);
+        expect(result.wouldRemove).toEqual(['writer.pid']);
+        expect(fsx.map.has('.codegraph/writer.pid')).toBe(true);
+    });
+
+    it('删除失败记入 warnings 而不抛出', () => {
+        const fsx = memFs({ '.codegraph/writer.pid': writerJson });
+        const result = cleanupCodegraphStaleArtifacts('/repo', {
+            ...fsx,
+            isProcessAlive: dead,
+            unlink: () => {
+                throw new Error('EPERM');
+            },
+        });
+        expect(result.removed).toEqual([]);
+        expect(result.skipped).toEqual(
+            expect.arrayContaining([expect.objectContaining({ file: 'writer.pid', reason: 'unlink-failed' })]),
+        );
+        expect(result.warnings.join('\n')).toContain('删除失败');
     });
 });
 

@@ -6,8 +6,10 @@ import {
     CODEGRAPH_CLI_BOUNDARY,
     CODEGRAPH_LOCK_CONFLICT_PATTERNS,
     CODEGRAPH_LOCK_LADDER,
+    CODEGRAPH_RELEASE_PROTOCOL,
     renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
+    renderCodegraphReleaseProtocol,
 } from '../src/core/templates/codegraph-protocol.js';
 import { getSpecExploreSkillTemplate } from '../src/core/templates/workflows/spec-explore.js';
 import { getDebugSkillTemplate } from '../src/core/templates/workflows/debug.js';
@@ -15,6 +17,11 @@ import { getProjectInitSkillTemplate } from '../src/core/templates/workflows/pro
 import { getSpecArchiveChangeSkillTemplate } from '../src/core/templates/workflows/spec-archive.js';
 import { getMigrationSkillTemplate } from '../src/core/templates/workflows/migration.js';
 import { getSpecBulkArchiveSkillTemplate } from '../src/core/templates/workflows/spec-bulk-archive.js';
+import { getWorkflowSkillTemplate } from '../src/core/templates/workflows/workflow.js';
+import { getAutoWorkflowSkillTemplate } from '../src/core/templates/workflows/auto-workflow.js';
+import { getFeatureDocSkillTemplate } from '../src/core/templates/workflows/feature-doc.js';
+import { getFrontendSkillGenSkillTemplate } from '../src/core/templates/workflows/frontend-skill-gen.js';
+import { getBackendSkillGenSkillTemplate } from '../src/core/templates/workflows/backend-skill-gen.js';
 import type { SkillTemplate } from '../src/core/templates/types.js';
 
 /** 技能正文 + 全部参考文件（深潜协议下沉在 references/，断言需覆盖两者） */
@@ -131,6 +138,9 @@ describe('CodeGraph 锁阶梯（四类锁产物 + 三元一致性）', () => {
         }
         expect(text).toContain('daemon.log');
         expect(text).toContain('60 秒');
+        expect(text).toContain('stale-cleanable');
+        expect(text).toContain('iagent codegraph cleanup --json');
+        expect(text).toContain('iagent codegraph status --json');
     });
 
     it('完整形态声明 unlock 语义与触发条件', () => {
@@ -140,11 +150,14 @@ describe('CodeGraph 锁阶梯（四类锁产物 + 三元一致性）', () => {
         expect(text).toContain('MUST NOT 把「`writer.pid` 不存活」写成 unlock 的触发条件');
     });
 
-    it('无 CLI 形态不渲染 unlock / sync 指令', () => {
+    it('无 CLI 形态不渲染 unlock / sync / cleanup 指令', () => {
         const text = renderCodegraphLockLadder({ withCli: false });
         // 只读形态不得出现任何「执行」类指令行（禁止性表述除外）
         expect(text).not.toContain('`unlock-once`');
         expect(text).not.toContain('可按需执行 `codegraph sync`');
+        expect(text).not.toContain('iagent codegraph cleanup');
+        expect(text).not.toContain('codegraph status');
+        expect(text).toContain('stale-cleanable');
         expect(text).toContain('MUST NOT 执行 `codegraph unlock` / `codegraph sync`');
         expect(text).toContain('本技能不执行 CLI');
         expect(text).toContain('按**存活**处理');
@@ -182,5 +195,73 @@ describe('CodeGraph busy 与 CLI 边界（扩展断言）', () => {
     it('CLI 边界仍禁止把 MCP 工具名当子命令', () => {
         expect(CODEGRAPH_CLI_BOUNDARY).toContain('unknown command');
         expect(CODEGRAPH_CLI_BOUNDARY).toContain('MUST NOT 重试同类 CLI 子命令');
+    });
+
+    it('CLI 边界补充 stale-cleanable / cleanup 触发条件与 iagent codegraph 入口', () => {
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('stale-cleanable');
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('iagent codegraph cleanup --json');
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('iagent codegraph status --json');
+        expect(CODEGRAPH_CLI_BOUNDARY).toContain('MUST NOT 调用');
+    });
+});
+
+describe('CodeGraph 任务后状态归还协议', () => {
+    it('可执行形态要求 cleanup 恰一次、记录结果且不停止存活 daemon', () => {
+        const text = renderCodegraphReleaseProtocol({ withCli: true });
+        expect(text).toBe(CODEGRAPH_RELEASE_PROTOCOL);
+        expect(text).toContain('iagent codegraph cleanup --json');
+        expect(text).toContain('removed');
+        expect(text).toContain('不发送终止信号');
+        expect(text).toContain('不主动停止存活 daemon');
+        expect(text).toContain('MUST NOT 阻断主流程');
+    });
+
+    it('只读形态声明降级且不出现清理命令', () => {
+        const text = renderCodegraphReleaseProtocol({ withCli: false });
+        expect(text).toContain('只读降级');
+        expect(text).toContain('MUST NOT 为清理扩大白名单');
+        expect(text).not.toContain('iagent codegraph cleanup');
+    });
+
+    it('CLI 型技能模板均插值可执行形态状态归还协议', () => {
+        for (const template of [
+            getSpecExploreSkillTemplate(),
+            getDebugSkillTemplate(),
+            getProjectInitSkillTemplate(),
+            getSpecArchiveChangeSkillTemplate(),
+            getSpecBulkArchiveSkillTemplate(),
+            getWorkflowSkillTemplate(),
+            getAutoWorkflowSkillTemplate(),
+        ]) {
+            const text = fullText(template);
+            expect(text).toContain('CodeGraph 任务后状态归还');
+            expect(text).toContain('iagent codegraph cleanup --json');
+        }
+    });
+
+    it('migration 与只读 MCP 技能只声明只读降级且不扩白名单', () => {
+        for (const template of [
+            getMigrationSkillTemplate(),
+            getFeatureDocSkillTemplate(),
+            getFrontendSkillGenSkillTemplate(),
+            getBackendSkillGenSkillTemplate(),
+        ]) {
+            const text = fullText(template);
+            expect(text).toContain('只读降级');
+            expect(text).not.toContain('iagent codegraph cleanup');
+        }
+        for (const template of [
+            getFeatureDocSkillTemplate(),
+            getFrontendSkillGenSkillTemplate(),
+            getBackendSkillGenSkillTemplate(),
+        ]) {
+            expect(template.allowedTools).not.toContain('Bash(iagent:*)');
+        }
+    });
+
+    it('spec-bulk-archive 声明清理仅主代理单点执行', () => {
+        const text = fullText(getSpecBulkArchiveSkillTemplate());
+        expect(text).toContain('仅主代理单点执行');
+        expect(text).toContain('并行子代理 MUST NOT 执行');
     });
 });

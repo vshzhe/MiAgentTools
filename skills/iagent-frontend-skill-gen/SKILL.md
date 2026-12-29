@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:1783ece6d303b4f6b70b17e0baff766c5382575ff0d44308fa995e2f32d6496a"
+  generatedFingerprint: "sha256:2369dad5d1baa9714f64551e22170104f6e003eed1548b8470bd1666f2fd194a"
 ---
 
 生成前端维度技能（dimension: frontend）—— 读取证据 → 维度关注点逐条采集 → 生成维度技能与设计模板 → C1-C6 自检 → 双态注册。
@@ -27,6 +27,10 @@ metadata:
 
 - 优先读 `.iagent/scan-baseline.json` 的 `signals` / `candidates` / `signals.languages` / `projectType`（`skipped` / `failures` 计数 MUST 呈现，跳过所致 ≠ 项目无该内容）；缺失或无法解析时记 WARN 降级为机械探测（Glob / Grep / Read），MUST NOT 终止
 - 复用五类 `docs/project/` 文档、`AGENTS.md` 与 `.iagent/config.yaml` 的 `context` 段；CodeGraph 索引可用时用 `codegraph_explore` 获取组件与调用链结构，不可用时改用 Glob / Grep / Read，MUST NOT 阻断
+
+**CodeGraph 任务后状态归还（本技能不执行清理命令：只读降级）**：
+- 本技能无 `Bash(iagent:*)` 权限：任务收尾不调用清理命令，按只读判定继续；MUST NOT 为清理扩大白名单。
+- 若任务中观察到锁状态异常，记录 WARN 并降级 Glob / Grep；MUST NOT 将未执行清理表述为「状态已归还」。
 
 ### 2. 证据判定
 

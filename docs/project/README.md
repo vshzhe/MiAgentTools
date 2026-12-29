@@ -20,7 +20,7 @@
 
 ### API 规范
 
-**依据**：MiAgentTools 为 **CLI 命令行工具**，对外接口为 Commander.js 注册的 **16 个命令**（`iagent --help` 实测顶层命令，不含 `help` 自身；命令实现文件 17 个，`onboarding.ts` 为 `init` 的引导文本而非独立命令），无 REST/HTTP、WebSocket 或 RPC 端点。`src/` 全量检索 `node:http|node:https|node:net|fetch(|createServer|express|fastify|koa` 无代码命中。命令签名、选项与 `--json` 机器可读输出见 [README.md](../../README.md#cli-命令) 与各命令实现（`src/commands/`）。
+**依据**：MiAgentTools 为 **CLI 命令行工具**，对外接口为 Commander.js 注册的 **17 个命令**（`iagent --help` 实测顶层命令，不含 `help` 自身；命令实现文件 18 个，`onboarding.ts` 为 `init` 的引导文本而非独立命令），无 REST/HTTP、WebSocket 或 RPC 端点。`src/` 全量检索 `node:http|node:https|node:net|fetch(|createServer|express|fastify|koa` 无代码命中。命令签名、选项与 `--json` 机器可读输出见 [README.md](../../README.md#cli-命令) 与各命令实现（`src/commands/`）。
 
 ---
 
@@ -42,5 +42,5 @@
   - `skipped.ignored = 12`、`skipped.timeout = 0`、`skipped.unreadable = 0`
   - `limits.softTimeout.exceeded = false`（30s 软超时未触发）
   - ⚠️ **跳过所致 ≠ 项目无该内容**：12 项按内置忽略清单与 `.gitignore` / 自定义 ignore 跳过，不代表这些位置不存在相关内容
-- 测试规模：120 个测试文件 / 2581 个用例（`pnpm test` 实测全部通过）
+- 测试规模：121 个测试文件 / 2608 个用例（`pnpm test` 实测全部通过）
 - 降级路径：`iagent-feature-doc` 未重跑全量委派（沿用 2026-11 信息基础），模块 / API 信息按 Git 增量（`086990d..HEAD`，24 个提交）+ CodeGraph 主通道定点校准 —— 记 WARN，不阻断

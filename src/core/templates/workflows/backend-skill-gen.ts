@@ -11,6 +11,7 @@
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { CODEGRAPH_MCP } from '../tool-whitelist.js';
+import { renderCodegraphReleaseProtocol } from '../codegraph-protocol.js';
 import { deriveCommandContent } from '../derive-command.js';
 import {
     SKILL_DISTILL_EVIDENCE_RULE,
@@ -58,6 +59,8 @@ export function getBackendSkillGenSkillTemplate(): SkillTemplate {
 
 - 优先读 \`.iagent/scan-baseline.json\` 的 \`signals\` / \`candidates\` / \`signals.languages\` / \`projectType\`（\`skipped\` / \`failures\` 计数 MUST 呈现，跳过所致 ≠ 项目无该内容）；缺失或无法解析时记 WARN 降级为机械探测（Glob / Grep / Read），MUST NOT 终止
 - 复用五类 \`docs/project/\` 文档、\`AGENTS.md\` 与 \`.iagent/config.yaml\` 的 \`context\` 段；CodeGraph 索引可用时用 \`codegraph_explore\` 获取分层与调用链结构，不可用时改用 Glob / Grep / Read，MUST NOT 阻断
+
+${renderCodegraphReleaseProtocol({ withCli: false })}
 
 ### 2. 证据判定
 

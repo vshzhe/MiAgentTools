@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: docs
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:78af8925a095cde5be5ac549635cdbdc849e9351dc2bc88f42dcf11e2c57a5ab"
+  generatedFingerprint: "sha256:c9f00b2be2fdf1855f9defe0e0623a81d76457cd0ba24b02380fc0ad06740fd1"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -399,6 +399,10 @@ flowchart TD
 | 符号源码 | `codegraph_node` |
 
 **降级**：源项目无 CodeGraph 索引时，自动降级为 Glob/Grep/Read 手动扫描，并在文档头部记录降级（如 "扫描方式: Glob/Grep 手动扫描（CodeGraph 不可用）"）。MUST NOT 阻塞或询问用户。独立模式下，可在文档生成后建议初始化 CodeGraph。
+
+**CodeGraph 任务后状态归还（本技能不执行清理命令：只读降级）**：
+- 本技能无 `Bash(iagent:*)` 权限：任务收尾不调用清理命令，按只读判定继续；MUST NOT 为清理扩大白名单。
+- 若任务中观察到锁状态异常，记录 WARN 并降级 Glob / Grep；MUST NOT 将未执行清理表述为「状态已归还」。
 
 ## 特殊场景
 

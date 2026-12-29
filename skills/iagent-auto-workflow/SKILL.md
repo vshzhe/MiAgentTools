@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:6fbad307e0289419e47673503f13bcd9eca234bf81bed6736d66841160265505"
+  generatedFingerprint: "sha256:0a49572c1966738c9dcd355a438029f29afc2958483fb439ba8eda6efd51fb40"
 ---
 
 
@@ -71,7 +71,7 @@ Phase 1 SHALL 由主 agent 内联委派阶段 `iagent-spec-explore`（传 `mode=
 
 **结果写入位置**：`proposal.md` 的 `### Impact Analysis` 符号级表 + `### 直接影响的文件`（就绪门第 5 判定与 D2/D3 的证据源）；`design.md` 的 Architecture Impact 段。
 
-**来源优先**：探索产物已含经用户确认的影响面结论（分布在 `## Decisions` / `## 边界场景` / `## Pending`）时，MUST 以其为基线做增补，MUST NOT 重新发散或改写既有条目。
+**来源优先**：探索产物已含经用户确认的影响面结论（分布在 `## Decisions` / `## 边界场景` / `## Pending`）时，MUST 以其为基线做增补，MUST NOT 重新发散或改写既有条目。**CodeGraph 任务后状态归还**：任务操作完成后执行一次 `iagent codegraph cleanup --json` 并记录结果（完整协议见 `references/codegraph-release.md`）。
 
 ### 2.1 提案生成（委派 iagent-spec-propose，自动阶段）
 

@@ -288,6 +288,20 @@ describe('CodeGraph 锁健康（只读）', () => {
         expect(finding?.message).toContain('daemon.log');
     });
 
+    it('stale-cleanable 被报告为 warning 且给出 iagent codegraph cleanup 建议', () => {
+        const report = runDoctor(root, {
+            codegraphSnapshot: snapshot({
+                writer: { state: 'parsed', pid: 999999, mode: 'daemon', startedAt: 1, ready: true },
+                daemon: { state: 'parsed', pid: 999999, startedAt: 1 },
+            }) as never,
+            codegraphIsProcessAlive: () => false,
+        });
+        const finding = report.findings.find((item) => item.code === 'codegraph-stale-lock-artifacts');
+        expect(finding).toBeDefined();
+        expect(finding?.severity).toBe('warning');
+        expect(finding?.fix).toContain('iagent codegraph cleanup');
+    });
+
     it('锁健康的 warning 不使 doctor 判定失败', () => {
         const report = runDoctor(root, {
             codegraphSnapshot: snapshot({

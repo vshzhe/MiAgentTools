@@ -7,6 +7,20 @@
 
 ## [Unreleased]
 
+## [5.15.0] - 2026-12-29
+
+### Added
+
+- 新增 `iagent codegraph` 子命令（`status` / `cleanup`，支持 `--json` / `--dry-run`），作为锁状态判定与陈旧锁产物清理的唯一 CLI 入口。
+- `codegraph-state.ts` 新增第六态 `stale-cleanable` / `cleanup-once` 与 `cleanupCodegraphStaleArtifacts` 清理内核：仅删除可证明已死 PID 的锁产物，存活 / 不可解析产物保留，删除前复核内容防竞态。
+- `codegraph-protocol.ts` 新增任务后状态归还协议（`renderCodegraphReleaseProtocol` / `CODEGRAPH_RELEASE_PROTOCOL`），锁阶梯与 CLI 边界同步第六态及 `iagent codegraph` 入口。
+
+### Changed
+
+- 8 个 CLI 型 CodeGraph 消费技能（spec-explore / debug / spec-archive / spec-bulk-archive / project-init / migration / workflow / auto-workflow）在任务收尾执行状态归还；3 个只读 MCP 技能声明只读降级且不扩白名单。
+- `iagent doctor` 报告 `stale-cleanable` 并给出 `iagent codegraph cleanup` 建议；`writer.pid` 的 `ready:false` 判 `stale-suspect`。
+- 同步 `codegraph-lock-state` / `codegraph-call-protocol` / `spec-workflow-skills` / `codegraph-state-cli` 规格、`AGENTS.md`、`docs/project/` 文档、补全表与 `skills/` 静态快照。
+
 ## [5.14.0] - 2026-12-29
 
 ### Added
@@ -2536,7 +2550,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.14.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.15.0...HEAD
+[5.15.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.14.0...v5.15.0
 [5.14.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.13.0...v5.14.0
 [5.13.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.1...v5.13.0
 [5.12.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.0...v5.12.1

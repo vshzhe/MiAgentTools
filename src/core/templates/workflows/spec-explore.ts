@@ -16,6 +16,7 @@ import {
     CODEGRAPH_SKIP_POLICY,
     renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
+    renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
 import {
     LEGACY_AUTO_MODE_PARAM,
@@ -495,6 +496,9 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
 3. 用识别出的符号更新 \`## Pending > For Phase 2 Impact Analysis\`
 4. 若执行了 1.2.1.5 多项目扫描，把其结果并入 Codebase Findings 段的 \`### Other Project Findings\` 下
 5. 记录："CodeGraph 扫描完成 — 发现 <N> 个文件、<M> 个符号"
+6. **任务后状态归还**（基础扫描与 1.4 深度分析完成后各执行一次）：
+
+   ${renderCodegraphReleaseProtocol({ withCli: true })}
 
 ### 1.3 Grill-With-Docs 追问
 

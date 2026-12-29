@@ -108,6 +108,16 @@ const IAGENT_COMMANDS: {
         flags: ['--json'],
     },
     {
+        name: 'codegraph',
+        description: 'CodeGraph 锁状态查询与陈旧锁产物清理',
+        flags: [],
+        subcommands: ['status', 'cleanup'],
+        subcommandFlags: {
+            status: ['--json'],
+            cleanup: ['--json', '--dry-run'],
+        },
+    },
+    {
         name: 'lessons',
         description: '教训库：记录使用中发现的问题并在后续技能调用时加载',
         flags: [],
