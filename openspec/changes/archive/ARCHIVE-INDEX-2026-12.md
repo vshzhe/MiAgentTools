@@ -37,6 +37,7 @@
 | 2026-12-29 | improve-explore-impl-detail | templates | 增强 explore/debug/update 等技能 grill-with-docs 探索分析：三层镜头与功能实现细节捕获 [含测试] |
 | 2026-12-29 | improve-explore-analysis | templates | 优化 explore 探索分析：中英文关键词统一、深度分级、查询复用与产物自检 [含测试] |
 | 2026-12-29 | improve-explore-analysis-followup | templates | 统一 grill 批量口径、增强产物自检并消费深度分级 [含测试] |
+| 2026-12-29 | improve-explore-analysis-refine | templates | 消歧 Pending 语义、统一 CodeGraph 主通道口径并新增类目分析清单 [含测试] |
 
 ---
 
@@ -48,7 +49,7 @@
 | doctor | 2 | doctor-orphans-and-docs-alignment (2026-12-07), doctor-docs-drift (2026-12-13) |
 | spec | 4 | simplify-spec-update (2026-12-09), divergence-spec-fix (2026-12-12), archive-docs-sync (2026-12-13), worktree-branch-isolation (2026-12-29) |
 | skills | 4 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12), project-init-skill-consistency (2026-12-13) |
-| templates | 7 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13), enhance-review-stack-adaptation (2026-12-29), improve-explore-impl-detail (2026-12-29), improve-explore-analysis (2026-12-29), improve-explore-analysis-followup (2026-12-29) |
+| templates | 8 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13), enhance-review-stack-adaptation (2026-12-29), improve-explore-impl-detail (2026-12-29), improve-explore-analysis (2026-12-29), improve-explore-analysis-followup (2026-12-29), improve-explore-analysis-refine (2026-12-29) |
 | test | 1 | add-web-ui-verification (2026-12-14) |
 | codegraph | 2 | harden-codegraph-lock-recovery (2026-12-12), codegraph-state-cleanup (2026-12-29) |
 | lessons | 1 | lessons-out-of-iagent (2026-12-13) |
