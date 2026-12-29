@@ -6,10 +6,10 @@
 
 **检测到其他项目路径时**：
 
-1. 对每个其他项目路径**检查 CodeGraph 初始化情况**：
-   - 运行 Bash `ls <path>/.codegraph/` 检查目标项目是否有 `.codegraph/` 目录（能列出目录内容 —— 含 codegraph.db —— 即表示 CodeGraph 已初始化）。不得用 Glob 检查点号前缀目录（Glob 对它们会返回假阴性）
-   - 已初始化（ls 成功）：继续跨项目扫描
-   - 未初始化（ls 失败 —— 目录不存在）：记录 WARN "其他项目 <path> 未初始化 CodeGraph — 降级到 Glob/Grep"，并降级到 Glob/Grep
+1. 对每个其他项目路径**按 CodeGraph 主通道探测**（MUST NOT 用 `.codegraph/` 目录存在性判定可用性）：
+   - 直接以 `projectPath` 切换并调用主通道 `codegraph_explore` 一次广查询；成功即视为该项目可用
+   - 查询失败 / busy / 锁冲突 / 超时 → 记录 WARN「其他项目 <path> CodeGraph 不可用 — 降级到 Glob/Grep」，仅对该项目降级到 Glob/Grep
+   - 宿主暴露的 `codegraph_files` / `codegraph_search` / `codegraph_context` 仅在需要时追加使用；缺失不判不可用
 
 2. **由主 agent 对所有检测到的项目串行扫描**：
    - 在单一主上下文内**串行**扫描全部检测到的项目；MUST NOT 为每个项目路径各开一个子代理（避免 N 次重复冷启动）
