@@ -88,7 +88,40 @@
 - **THEN** `lockState` SHALL 为 `stale-suspect`，`action` SHALL 为 `read-only`
 - **AND** MUST NOT 删除 `writer.pid`
 
+### Requirement: CodeGraph 锁判定与 doctor 集成
+
+`iagent doctor` SHALL 在 `deps` 区以**只读**方式复用 `readCodegraphSnapshot` / `evaluateCodegraphLock`，报告 CodeGraph 锁健康。
+
+- 发现 SHALL 遵循既有 `DoctorFinding` 契约（`area='deps'`、`severity`、snake_case `code`、`message`、`fix`）
+- 检查项 SHALL 至少覆盖：锁产物残留（死 PID 写锁 / 陈旧 `daemon.pid`）、三元不一致（`stale-suspect`）、`rebuild.pid` 长期存在、`stale-cleanable`
+- MUST NOT 执行修复、MUST NOT 调用 `codegraph unlock` / `codegraph sync`、MUST NOT 删除任何锁产物
+- `stale-cleanable` 的 `fix` 建议 SHALL 指向 `iagent codegraph cleanup`
+
+#### Scenario: 残留写锁被报告
+
+- **WHEN** `codegraph.lock` 存在且其 PID 已死
+- **THEN** doctor SHALL 输出 `warning` 级 finding，`fix` 给出 `codegraph unlock` 建议
+- **AND** MUST NOT 自行执行该命令
+
+#### Scenario: 三元不一致被报告
+
+- **WHEN** `writer.pid` 为 `stale-suspect`
+- **THEN** doctor SHALL 输出 finding 指明「PID 与日志时间戳不一致（疑似 PID 复用或历史残留）」
+
+#### Scenario: 锁健康不影响 doctor 放行判定
+
+- **WHEN** 仅有 `warning` 级锁健康 finding
+- **THEN** `DoctorReport.ok` SHALL 保持 `true`（warning 不阻断）
+
+#### Scenario: stale-cleanable 被报告并给出清理建议
+
+- **WHEN** 判定结论为 `stale-cleanable`
+- **THEN** doctor SHALL 输出 `warning` 级 finding，`code` 与 `fix` 指向 `iagent codegraph cleanup`
+- **AND** MUST NOT 自行删除任何锁产物
+
 ## ADDED Requirements
+
+
 
 ### Requirement: CodeGraph 陈旧锁产物确定性清理
 
@@ -133,34 +166,3 @@
 
 - **WHEN** 清理内核删除了全部已死 PID 的陈旧产物后重新采集快照并判定
 - **THEN** `lockState` SHALL 为 `no-lock`（若 `.codegraph/` 目录仍存在但无其他锁产物）
-
-### Requirement: CodeGraph 锁判定与 doctor 集成
-
-`iagent doctor` SHALL 在 `deps` 区以**只读**方式复用 `readCodegraphSnapshot` / `evaluateCodegraphLock`，报告 CodeGraph 锁健康。
-
-- 发现 SHALL 遵循既有 `DoctorFinding` 契约（`area='deps'`、`severity`、snake_case `code`、`message`、`fix`）
-- 检查项 SHALL 至少覆盖：锁产物残留（死 PID 写锁 / 陈旧 `daemon.pid`）、三元不一致（`stale-suspect`）、`rebuild.pid` 长期存在、`stale-cleanable`
-- MUST NOT 执行修复、MUST NOT 调用 `codegraph unlock` / `codegraph sync`、MUST NOT 删除任何锁产物
-- `stale-cleanable` 的 `fix` 建议 SHALL 指向 `iagent codegraph cleanup`
-
-#### Scenario: 残留写锁被报告
-
-- **WHEN** `codegraph.lock` 存在且其 PID 已死
-- **THEN** doctor SHALL 输出 `warning` 级 finding，`fix` 给出 `codegraph unlock` 建议
-- **AND** MUST NOT 自行执行该命令
-
-#### Scenario: 三元不一致被报告
-
-- **WHEN** `writer.pid` 为 `stale-suspect`
-- **THEN** doctor SHALL 输出 finding 指明「PID 与日志时间戳不一致（疑似 PID 复用或历史残留）」
-
-#### Scenario: 锁健康不影响 doctor 放行判定
-
-- **WHEN** 仅有 `warning` 级锁健康 finding
-- **THEN** `DoctorReport.ok` SHALL 保持 `true`（warning 不阻断）
-
-#### Scenario: stale-cleanable 被报告并给出清理建议
-
-- **WHEN** 判定结论为 `stale-cleanable`
-- **THEN** doctor SHALL 输出 `warning` 级 finding，`code` 与 `fix` 指向 `iagent codegraph cleanup`
-- **AND** MUST NOT 自行删除任何锁产物
