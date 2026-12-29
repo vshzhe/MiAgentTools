@@ -13,9 +13,9 @@
 
 2. **由主 agent 对所有检测到的项目串行扫描**：
    - 在单一主上下文内**串行**扫描全部检测到的项目；MUST NOT 为每个项目路径各开一个子代理（避免 N 次重复冷启动）
-   - 主 agent SHALL 对每个项目各调用一次 CodeGraph MCP 工具，每次调用把 `projectPath` 参数切到该项目路径
-   - 对每个项目执行 `codegraph_files` 获取文件结构、`codegraph_search` 检索符号、`codegraph_context` 理解上下文
-   - 限制扫描深度：`maxDepth: 3`、`maxNodes: 20`，避免结果过多
+   - 主 agent SHALL 对每个项目以 `projectPath` 切换到该项目路径并调用主通道 `codegraph_explore` 一次广查询（获取文件结构、符号与上下文）
+   - 宿主同时暴露 `codegraph_files` / `codegraph_search` / `codegraph_context` 时 MAY 追加使用；缺失时 MUST NOT 记为索引不可用，MUST NOT 反复调用缺失工具
+   - 限制扫描深度：`maxDepth: 3`、`maxNodes: 20`（工具支持时），避免结果过多
    - 扫描过程 MUST NOT 修改任何文件
 
    - **扫描收束**：扫描完所有项目后 MUST 立即停止并返回发现 —— MUST NOT 进入 plan 模式 / 设计模式 / 提出后续步骤 / 建议实现；扫描的唯一产出是按项目分组的结构化发现；流程推进只由编排器掌握

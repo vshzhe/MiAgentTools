@@ -290,6 +290,82 @@ export function renderAnalysisReuseRules(): string {
 - CodeGraph 不可用 / busy / 锁冲突时仍按既有探测、锁阶梯与 busy 阶梯出口降级，复用规则 MUST NOT 阻塞降级或重复排队。`;
 }
 
+/** 1.4 类目分析可执行清单（四类目：Security / Architecture / Business / Impact） */
+export interface ExploreCategoryAnalysis {
+    /** 类目 id */
+    id: string;
+    /** 中文名称 */
+    label: string;
+    /** 可执行检查项 */
+    checks: readonly string[];
+    /** 结果落点 */
+    output: string;
+}
+
+/** 1.4 四类目可执行分析清单（与关键词类目 id 对应） */
+export const EXPLORE_CATEGORY_ANALYSIS: readonly ExploreCategoryAnalysis[] = [
+    {
+        id: 'Security',
+        label: '安全',
+        checks: [
+            '认证与授权：入口鉴权、权限校验落点、水平/垂直越权风险',
+            '输入校验与信任边界：外部输入校验、转义/参数化、不可信输入传播路径',
+            '敏感数据：凭据/密钥是否硬编码、日志与错误信息脱敏、存储与传输保护',
+            '攻击面：SQL/命令/模板注入、XSS/CSRF/SSRF、不安全反序列化',
+        ],
+        output: '`## Analysis > ### Security Findings` 与 `## Pending > ### Security Concerns`（每条含 `文件:行`、触发条件与修复方向）',
+    },
+    {
+        id: 'Architecture',
+        label: '架构',
+        checks: [
+            '调用链与模块边界：入口 → 业务逻辑 → 数据/外部依赖的调用路径与分层归属',
+            '依赖方向与耦合：是否跨层调用、循环依赖、共享工具/配置/数据模型影响',
+            '扩展点与模式：既有模式/接口/注册点能否复用，是否偏离项目惯例',
+            '影响范围：受影响模块、共享契约与向后兼容性',
+        ],
+        output: '`## Analysis > ### Architecture Flow`、`## Codebase Findings` 与 `## Pending`（每条附 `文件:行` 或 `[推断]` / `[新建]`）',
+    },
+    {
+        id: 'Business',
+        label: '业务',
+        checks: [
+            '业务规则与不变量：规则/约束/计算口径、精度与默认值',
+            '状态与流转：状态集合、迁移条件、异常与回退路径',
+            '主流程与分支：触发条件、重复提交、并发与时序依赖',
+            '角色与权限：不同角色的可见范围与可操作差异',
+        ],
+        output: '`## Decisions`、`## 边界场景` 与 `## 功能实现细节`',
+    },
+    {
+        id: 'Impact',
+        label: '影响',
+        checks: [
+            '受影响符号与调用方：直接/间接调用方、共享工具、同类调用点',
+            '契约影响：CLI/API/事件/文件格式/配置/数据库 schema 与向后兼容',
+            '非功能影响：性能、并发、权限、可观测性、多平台/多语言',
+            '迁移与回归面：既有行为变更、测试影响面与待验证假设',
+        ],
+        output: '`## Pending > ### For Phase 2 Impact Analysis`（后续由 proposal `### Impact Analysis` 承接）',
+    },
+] as const;
+
+/** 渲染 1.4 类目分析可执行清单（供 deep-analysis 引用） */
+export function renderExploreCategoryAnalysisRules(): string {
+    return [
+        '#### 类目分析可执行清单（共享单一源 `src/core/templates/explore-analysis.ts`）',
+        '',
+        '检测到类目关键词后，按对应类目的检查项逐条分析；每条发现 MUST 带证据位置（`文件:行` 或 `[推断]` / `[新建]`）并写入既有容器，MUST NOT 新增独立确认门或确认轮次：',
+        '',
+        ...EXPLORE_CATEGORY_ANALYSIS.map((category) => [
+            `**${category.id}（${category.label}）**`,
+            ...category.checks.map((check) => `- ${check}`),
+            `- 落点：${category.output}`,
+            '',
+        ].join('\n')),
+    ].join('\n');
+}
+
 /** 渲染 1.5.5 产物结构 / 证据锚点 / 术语同步自检规则 */
 export function renderExploreSelfCheckRules(): string {
     return `**探索产物自检（1.5.5 前置，强制；与纸迹三项校验、实现细节完整性核对同轮）**：
@@ -298,7 +374,7 @@ export function renderExploreSelfCheckRules(): string {
 2. **证据锚点**：关键结论带 \`文件:行\`（或 类.方法）证据，或标 \`[新建]\` / \`[推断]\` / \`[待确认]\`；无法追溯证据且未标注者计缺项；
 3. **术语同步**：\`## 术语表\` 中的术语已同步到 \`openspec/CONTEXT.md\`（同名定义不一致须已显式裁决）；
 4. **硬约束来源**：\`## 硬约束\` 每行带 \`source: D<n>\` 且对应 \`D<n>\` 存在于 \`## Decisions\`；段内写有固定字面量 \`无硬约束\` 为合法终态（MUST NOT 判缺项）；
-5. **Pending 呈现**：\`## Pending\` / \`### Unresolved Decisions\` 中的未决项 MUST 在流程最终确认门中逐条列出并等待用户处置，MUST NOT 静默忽略；
+5. **Pending 呈现**：\`## Pending\` 中未决项（\`### Unresolved Decisions\` 非空、\`### Business Validation\` 存在未回答问题、或正文含未消解的 \`[待确认]\`）MUST 在流程最终确认门中逐条列出并等待用户处置，MUST NOT 静默忽略；\`### For Phase 2 Impact Analysis\` 符号清单是 Phase 2 交接输入，不要求回答、不列入未决项、不阻断完成判定；
 6. **流程图-实现细节一致性**：\`## 功能流程图\` 每个节点的证据位置 MUST 非空，并与 \`## 功能实现细节\` 按功能点的证据一致（缺对应行须显式声明「无」）。
 
 缺项 MUST **并入既有流程最终确认门呈现**（逐条列出并给出「补写 / 显式声明无」处置），MUST NOT 新增阻塞确认门或单独用户停顿；自检通过时 \`paperTrailStatus\` 记 \`complete\`，缺项记 \`incomplete\`（既有纸迹三项校验与实现细节完整性核对语义保持不变）。`;

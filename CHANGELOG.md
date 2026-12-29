@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+## [5.24.0] - 2026-12-29
+
+### Changed
+
+- **Pending 未决语义消歧**：1.6 完成检测与 1.5.5 自检仅将 `### Unresolved Decisions` 非空、未回答的 `### Business Validation`、未消解 `[待确认]` 视为未决项；`### For Phase 2 Impact Analysis` 符号清单是 Phase 2 交接输入，不要求回答、不阻断完成。
+- **遗留标签与 CodeGraph 口径清理**：移除探索结构模板 7 处 `(NEW)` 标签；`multi-project-scan` / `exploration-guidance` / `deep-analysis` / 协议 1.2.1.5 统一为 `codegraph_explore` 主通道（含 `projectPath`）+ 可选具名工具（缺失不判索引不可用）。
+- **1.4 类目分析可执行清单**：新增共享 `renderExploreCategoryAnalysisRules()`，为 Security / Architecture / Business / Impact 四类目提供检查项与证据要求，结果入既有容器。
+- **门规则单一源去重**：`exploration-protocol.md` 的 1.1.2 提示词门与 1.5.5 功能流程图改为引用共享 `PROMPT_GATE_FULL` / `FLOWCHART_FULL`，主文件既有 compact 摘要不变。
+- 同步回归测试、`skills/` 快照与规格变更。
+
 ## [5.23.0] - 2026-12-29
 
 ### Changed
@@ -2659,7 +2669,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.23.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.24.0...HEAD
+[5.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.22.0...v5.23.0
 [5.22.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.21.0...v5.22.0
 [5.21.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.20.0...v5.21.0

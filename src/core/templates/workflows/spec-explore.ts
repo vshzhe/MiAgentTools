@@ -10,6 +10,7 @@ import { DIVERGENCE_ANALYSIS_FULL, renderDivergenceSection } from '../divergence
 import { IMPL_DETAIL_LENS_FULL, renderImplDetailSectionTemplate } from '../grill-impl-detail.js';
 import {
     renderAnalysisReuseRules,
+    renderExploreCategoryAnalysisRules,
     renderExploreDepthTierSection,
     renderExploreKeywordRules,
     renderExploreIntentRules,
@@ -163,15 +164,9 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
 
 **门的校验对象是用户最终提供的需求描述**：调用未携带主题时，先交互收集主题描述，再以收集后的描述执行本门，MUST NOT 对空输入执行校验。
 
-**提示词校验门**: 探索前强制自检用户输入，维度为 目标 Goal / 对象 Object / 范围 Scope / 约束 Constraints / 验收 Acceptance / 歧义 Ambiguity。
-- **清晰**（目标 Goal / 对象 Object / 范围 Scope / 歧义 Ambiguity 均无 \`❌\` 与实质 \`⚠️\`）→ 一句话复述理解后直通，不输出校验表、不要求确认
-- **不明确**（任一维 \`❌\` 或实质 \`⚠️\`）→ 先做提示词优化，输出 \`【优化后提示词】\`（推断项标 \`[推断]\`、未知项标 \`[待确认]\`）与 \`【优化说明】\`，**⛔ GATE: 立即结束本次响应并等待用户确认或修改**（本次响应到此结束，收到用户响应后继续；出口：确认 / 修改 / 拒绝 / 显式授权按推断），**不得陷入等待死循环**
-- **软不明确**（仅细节级歧义）→ 记 \`[假设]\` 继续
-- 优化**不篡改原始意图**、不增加用户未提出的需求
-- 校验结论与基线写入探索产物 \`## 提示词基线\` 段，作为下游唯一语义来源
-- 空输入不校验；输入为变更名时以该变更既有制品为校验对象；上游已产出基线时直接通过
+> 门细则单一源：\`src/core/templates/prompt-gate.ts\`（以下为共享 \`PROMPT_GATE_FULL\`，与 \`references/prompt-gate.md\` 同源；MUST NOT 在协议正文另写第二份副本）。
 
-> **完整门细则**见 references/prompt-gate.md。**仅在 Gate 实际触发时**（输入不明确、进入 Step 3 优化流程）读取全文细则；清晰输入直接通过，无需读取。
+${PROMPT_GATE_FULL}
 
 **本技能内的执行要求**：
 
@@ -260,7 +255,7 @@ ${renderImplDetailSectionTemplate()}
 ### Identified Symbols
 <Symbols for Phase 2 Impact Analysis>
 
-## Codebase Findings (NEW)
+## Codebase Findings
 
 ### Discovered Files
 - <file-path>: <relevance-reason>
@@ -275,26 +270,26 @@ ${renderImplDetailSectionTemplate()}
 
 <Empty initially - accumulates Q&A>
 
-## 术语表 (NEW)
+## 术语表
 
 | 术语 | 定义 | 避免使用 |
 |------|------|---------|
 <!-- Terms resolved during grilling and written to CONTEXT.md -->
 <!-- 探索结束后若确无新术语，在此段写固定字面量：无新术语 -->
 
-## 架构决策 (NEW)
+## 架构决策
 
 <!-- ADRs created during exploration -->
 <!-- 确无 ADR 时在此段写固定字面量：无 ADR -->
 - ADR-0001: <title> — <summary>
   File: \`openspec/docs/adr/0001-<slug>.md\`
 
-## 边界场景 (NEW)
+## 边界场景
 
 <!-- Boundary scenarios constructed for each decision -->
 - [ ] <scenario description>
 
-## Decision Process (NEW)
+## Decision Process
 
 ### Decision: <topic>
 **Options Considered**:
@@ -314,12 +309,12 @@ ${renderImplDetailSectionTemplate()}
 <!-- 每条决策 MUST 带稳定 id D<n>；id 一经分配 MUST NOT 复用、重排或删除后重编号 -->
 <!-- 确无决策时在此段写固定字面量：无决策 -->
 
-## 硬约束 (NEW)
+## 硬约束
 
 <!-- 每行一条不可改写片段（顺序保证 / 否定式需求 / 数值型默认值），带 source: D<n>；确无时写固定字面量：无硬约束 -->
 - <不可改写片段逐字> — source: D<n>
 
-## Scope Changes (NEW)
+## Scope Changes
 
 <!-- Tracks scope changes during exploration -->
 | 变更时间 | 变更类型 | 变更描述 | 原因 |
@@ -573,13 +568,9 @@ ${renderExploreSelfCheckRules()}
 - 存量探索文件不含 \`D<n>\` / \`## 硬约束\` 字段契约时（边界 B3）：记 WARN 并视作「无硬约束」，只对本次及之后新产出的探索文件强制，MUST NOT 阻塞存量变更
 - 用户提前结束（边界 B1）：未覆盖的 L4-L5 层级 MUST 在本门内显式列出，并记 \`user-shortened\` 合法终态，MUST NOT 判定为失败或纸迹缺失
 
-**功能流程图**：把探索发现的业务功能流程固化为探索产物 \`## 功能流程图\` 段（Mermaid \`flowchart TD\` + 关键操作节点清单表）。
-- **节点粒度** = 可独立验证的业务操作单元（用户操作 / 业务判定 / 数据写入 / 外部调用）；节点标识在图中与表中 MUST 一致，多流程时全局唯一递增
-- **清单列集**：节点 / 操作 / 触发条件 / 证据位置 / 异常路径
-- **证据追溯（硬约束）**：每节点 MUST 填 \`文件:行\` 或 类.方法；新建功能标 \`[新建]\` + 预期产物；无法追溯证据的节点 MUST NOT 进入清单
-- **⛔ GATE: 流程最终确认门（强制停止）**：呈现流程图与清单并立即结束本次响应，等待确认；出口：确认 / 修改 / 拒绝（记未确认状态，提案降级 + 验证该维度 SKIP）/ 显式授权按推断（推断节点标 \`[推断]\`）——不得陷入等待死锁
-- **回改规则**：发现遗漏节点 MUST 回探索更新并重新确认，MUST NOT 在任务清单静默补节点
-- 节点数超 50 时按子流程分节；本块 MUST NOT 含任何 Bash 命令示例
+> 功能流程图规则单一源：\`src/core/templates/flowchart-gate.ts\`（以下为共享 \`FLOWCHART_FULL\`，与 \`references/flowchart-gate.md\` 同源；MUST NOT 在协议正文另写第二份副本）。
+
+${FLOWCHART_FULL}
 
 ${renderDivergenceSection()}
 
@@ -598,7 +589,8 @@ ${renderReviewSection('design')}
 ### 1.6 探索完成检测
 
 所有歧义都消解时：
-- Pending 段为空，或所有条目都有答案
+- \`## Pending\` 中未决项（\`### Unresolved Decisions\` 非空、\`### Business Validation\` 存在未回答问题、或正文含未消解的 \`[待确认]\`）均已回答或为空；
+- \`### For Phase 2 Impact Analysis\` 是 Phase 2 交接输入（受影响符号清单），不要求回答，也不阻断完成判定；
 - 用户确认已清晰（或表示 "that's enough"）
 
 **一致性直通（取代过渡确认提示）**：
@@ -705,9 +697,9 @@ const MULTI_PROJECT_SCAN_FULL = `### 1.2.1.5 多项目 CodeGraph 扫描（条件
 
 2. **由主 agent 对所有检测到的项目串行扫描**：
    - 在单一主上下文内**串行**扫描全部检测到的项目；MUST NOT 为每个项目路径各开一个子代理（避免 N 次重复冷启动）
-   - 主 agent SHALL 对每个项目各调用一次 CodeGraph MCP 工具，每次调用把 \`projectPath\` 参数切到该项目路径
-   - 对每个项目执行 \`codegraph_files\` 获取文件结构、\`codegraph_search\` 检索符号、\`codegraph_context\` 理解上下文
-   - 限制扫描深度：\`maxDepth: 3\`、\`maxNodes: 20\`，避免结果过多
+   - 主 agent SHALL 对每个项目以 \`projectPath\` 切换到该项目路径并调用主通道 \`codegraph_explore\` 一次广查询（获取文件结构、符号与上下文）
+   - 宿主同时暴露 \`codegraph_files\` / \`codegraph_search\` / \`codegraph_context\` 时 MAY 追加使用；缺失时 MUST NOT 记为索引不可用，MUST NOT 反复调用缺失工具
+   - 限制扫描深度：\`maxDepth: 3\`、\`maxNodes: 20\`（工具支持时），避免结果过多
    - 扫描过程 MUST NOT 修改任何文件
 
    - **扫描收束**：扫描完所有项目后 MUST 立即停止并返回发现 —— MUST NOT 进入 plan 模式 / 设计模式 / 提出后续步骤 / 建议实现；扫描的唯一产出是按项目分组的结构化发现；流程推进只由编排器掌握
@@ -857,31 +849,20 @@ ${renderAnalysisReuseRules()}
 
 关键词一经检测即直接执行分析 —— 不得向用户提供运行/跳过选项。推荐选项（"全部运行"）即默认行为。
 
+${renderExploreCategoryAnalysisRules()}
+
 #### 分析执行
 
 **安全分析（Semgrep）**：
 Semgrep MCP 为可选增强：仅当宿主**暴露 Semgrep MCP 工具**时使用（工具名 \`semgrep_scan\`，参数 \`code-files\`；或 \`semgrep_findings\`，参数 \`repos\` / \`issue-type=ISSUE_TYPE_SAST\`）。这些是 MCP 工具调用，**不是 Bash 命令**，MUST NOT 经 Bash 执行。宿主未暴露时该分析跳过并记录，不阻塞工作流。
 
-**架构分析（CodeGraph）**:
-\`\`\`bash
-# Use symbols from 1.2.1 base scan results (already searched)
-# Find callers/callees for deeper understanding（宿主暴露时可选）
-codegraph_callers --symbol <symbol>
-codegraph_callees --symbol <symbol>
+**架构分析（CodeGraph）**：
+- 复用 1.2.1 已有的 \`codegraph_explore\` 广查询结果；仅对未覆盖符号做增量查询（同一符号不重复查询）。
+- 宿主暴露 \`codegraph_callers\` / \`codegraph_callees\` / \`codegraph_context\` 时 MAY 追加查询（缺失时 MUST NOT 记为索引不可用）；不可用 / busy / 锁冲突按既有出口降级并留痕。
 
-# Build context after questioning (task description now clearer)
-codegraph_context --task <description>
-\`\`\`
-
-**业务分析（CodeGraph）**:
-\`\`\`bash
-# Use symbols from 1.2.1 base scan results (already searched)
-# Build context from task description (after questioning, now clearer)
-codegraph_context --task <business-flow>
-
-# Deep exploration of business logic
-codegraph_explore --query <topic>
-\`\`\`
+**业务分析（CodeGraph）**：
+- 围绕业务流程用一次 \`codegraph_explore\` 广查询串联相关符号与调用链（主题合并，MUST NOT 拆成多次串行调用）。
+- 需要任务级上下文时复用同一结果，仅对缺口做增量查询；MUST NOT 使用不存在的 CLI 子命令。
 
 #### 分析结果写入探索文件
 
@@ -1019,7 +1000,7 @@ const EXPLORATION_GUIDANCE = `> 探索指南（派生自上游 OpenSpec \`opensp
 - 寻找类比
 
 **调研代码库**
-- 运行 CodeGraph 基础扫描（codegraph_files + codegraph_search）以理解项目结构
+- 运行 CodeGraph 基础扫描（以 \`codegraph_explore\` 主通道一次广查询；宿主暴露 \`codegraph_files\` / \`codegraph_search\` 时 MAY 追加）以理解项目结构
 - 先按能力探测顺序确认可用性（MCP 具名工具 → codegraph_explore 时效横幅 → CLI status --json，任一成功即可用；见 delegated 模式的探测段）；三通道全部不可用才用 Glob/Grep 降级（最后手段）
 - 梳理与讨论相关的既有架构
 - 寻找集成点

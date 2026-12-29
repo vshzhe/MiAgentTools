@@ -659,3 +659,35 @@ describe('探索分析后续优化：追问口径与深度分级消费（improve
         expect(body).toContain('缺失时记 WARN 并按 `standard` 处理');
     });
 });
+
+describe('探索分析精炼：结构标签与门规则单一源（improve-explore-analysis-refine）', () => {
+    it('结构模板无遗留 (NEW) 标签且既有段落名保持', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).not.toContain('(NEW)');
+        for (const heading of ['## Codebase Findings', '## 术语表', '## 架构决策', '## 边界场景', '## Decision Process', '## 硬约束', '## Scope Changes']) {
+            expect(text).toContain(heading);
+        }
+    });
+
+    it('可选 CodeGraph 工具缺失不判索引不可用', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('codegraph_explore');
+        expect(text).toContain('缺失时 MUST NOT 记为索引不可用');
+        expect(text).toContain('MUST NOT 反复调用缺失工具');
+    });
+
+    it('protocol 1.1.2 提示词门引用共享源 PROMPT_GATE_FULL', () => {
+        const proto = exploreRefContent('references/exploration-protocol.md');
+        expect(proto).toContain('以下为共享 `PROMPT_GATE_FULL`');
+        expect(proto).toContain('Step 4 — ⛔ GATE: 确认门');
+        expect(proto).not.toContain('**提示词校验门**: 探索前强制自检用户输入');
+    });
+
+    it('protocol 1.5.5 功能流程图引用共享源 FLOWCHART_FULL 且门预算不变', () => {
+        const proto = exploreRefContent('references/exploration-protocol.md');
+        expect(proto).toContain('以下为共享 `FLOWCHART_FULL`');
+        expect(proto).toContain('Step 2 — ⛔ GATE: 流程最终确认门');
+        expect(GATE_WHITELIST).toHaveLength(5);
+        expect(corpusOf('iagent_spec_explore')).toContain('纸迹三项校验');
+    });
+});
