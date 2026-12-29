@@ -152,8 +152,16 @@
 | `node-typescript` | Node / TypeScript | 语言扩展名 `.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs` | 异步正确性、分层与中间件、ORM 参数化、依赖漏洞与运行时兼容 |
 | `vue` | Vue | 依赖 `vue`；语言扩展名 `.vue` | 模板转义、组件状态、路由守卫与设计令牌 |
 | `react` | React | 依赖 `react` / `react-dom`；语言扩展名 `.tsx` / `.jsx` | 危险注入点、组件副作用、路由守卫与设计令牌 |
+| `angular` | Angular | 依赖 `@angular/core` / `@angular/common` | 模板安全、依赖注入、路由守卫与变更检测 |
+| `nextjs` | Next.js | 依赖 `next` | SSR / SSG、Server Actions、API Routes、公开环境变量与渲染安全 |
+| `nuxt` | Nuxt | 依赖 `nuxt` | SSR 渲染、路由中间件、服务端接口与公开运行时配置 |
+| `svelte` | Svelte | 依赖 `svelte`；语言扩展名 `.svelte` | 模板转义、组件状态与路由守卫 |
 | `express` | Express 类框架 | 依赖 `express` / `fastify` / `koa` | 中间件顺序、参数校验、鉴权与请求安全 |
 | `nestjs` | NestJS | 依赖 `@nestjs/core` / `@nestjs/common` | 模块 / 控制器 / 提供者分层、管道守卫与异常过滤 |
+| `prisma` | Prisma | 依赖 `prisma` / `@prisma/client` | 原始查询参数化、事务、迁移与数据访问边界 |
+| `typeorm` | TypeORM | 依赖 `typeorm` / `@nestjs/typeorm` | QueryBuilder 参数化、实体关系、事务与迁移 |
+| `sequelize` | Sequelize | 依赖 `sequelize` / `sequelize-typescript` | 查询参数化、模型定义、事务与迁移 |
+| `mongoose` | Mongoose | 依赖 `mongoose` / `@nestjs/mongoose` | Schema 校验、查询操作符与 NoSQL 注入防护 |
 | `python` | Python | 语言扩展名 `.py` | 语言正确性、Web 分层、ORM / SQL、安全漏洞与版本兼容 |
 | `django` | Django | 依赖 `django` | 视图 / 序列化校验、ORM 查询与迁移、配置与模板安全 |
 | `flask` | Flask | 依赖 `flask` | 蓝图分层、请求钩子鉴权、模板与配置安全 |
@@ -296,8 +304,11 @@
 
 - **覆盖**：异步正确性、分层与中间件、ORM 参数化、依赖漏洞与运行时兼容
 - **R1**：
-  - 异步错误处理：未 `await` / 未捕获的 `Promise` 拒绝
+  - 异步错误处理：未 `await` / 未捕获的 `Promise` 拒绝、`Promise.all` 并发拒绝
   - 类型守卫与 `any` 使用、空值判定
+  - 相等比较：`===` / `==` 与 `NaN` / `Object.is` 判定，避免隐式类型转换
+  - 日期与时区：`Date` / `Intl` 解析、跨时区比较与格式化
+  - `JSON.parse` / 外部输入解析异常处理
   - ESM / CJS 模块混用与扩展名
 - **R2**：
   - 组件四状态覆盖（Loading → Empty → Error → Data）与表单校验
@@ -305,6 +316,9 @@
 - **R3**：
   - 请求入口分层与中间件顺序、参数校验（`zod` / `class-validator`）
   - 鉴权守卫 / 中间件与错误处理中间件
+  - CORS 配置（通配与 `credentials` 组合）、`helmet` 安全响应头与 `X-Powered-By` 关闭
+  - Cookie 安全标志（`httpOnly` / `secure` / `sameSite`）与会话 / JWT 刷新策略
+  - `unhandledRejection` / `uncaughtException` 兜底、优雅退出与请求超时 / 限流
   - 事务边界与异步上下文
 - **R4**：
   - ORM 原生查询参数化与拼接风险、`N+1` 查询
@@ -312,16 +326,28 @@
 - **R5**：
   - 日志与错误响应不泄露敏感信息
   - 环境变量与密钥管理、导出脱敏
+  - `.env` 与 `NEXT_PUBLIC_` / `VITE_` 等公开前缀变量不含敏感信息
+  - 日志脱敏（`pino` / `winston` redact）与 source map / stack trace 不对外暴露
 - **R6**：
   - `eval` / `Function` / 原型污染、`child_process` 命令注入
   - 跨站脚本（`v-html` / `dangerouslySetInnerHTML`）、CSRF / SSRF
   - 依赖漏洞（`npm audit`）与 JWT 校验、路径穿越、密码哈希（`bcrypt` / `argon2`）
+  - NoSQL 注入：MongoDB 操作符注入（`$where` / `$gt`）与查询参数直接展开
+  - JWT 校验：`alg` 固定并拒绝 `none`、密钥强度、过期与刷新策略
+  - Node 反序列化：`node-serialize`、`js-yaml` 非安全加载（`load`）、`vm2` / `vm` 沙箱逃逸
+  - 文件上传（`multer`）类型 / 大小 / 存储路径校验与 ReDoS 风险
 - **R7**：
   - 事件循环阻塞（同步文件 / 加密操作）、循环内 I/O 与缓存
+  - 内存泄漏：事件监听器 / 全局缓存 / 闭包引用未释放
+  - 流背压处理（`pipeline` 与错误处理）与大 JSON 解析内存
+  - 连接池 / 并发限制与 `worker_threads` 使用边界
 - **R8**：
   - 目录分层、命名、类型定义与 ESM 导入约定
+  - `tsconfig` 严格模式与 ESLint 规范符合度、循环依赖与 barrel 导出
+  - monorepo 工作区边界与包依赖方向
 - **R9**：
   - Node 版本（`engines`）、浏览器兼容、依赖锁文件与契约兼容
+  - `exports` / 双 ESM-CJS 与 `peerDependencies` 兼容、框架主版本升级影响
 
 ### vue Vue
 
@@ -343,6 +369,70 @@
 - **R6**：
   - 跨站脚本与前端依赖漏洞
 
+### angular Angular
+
+- **覆盖**：模板安全、依赖注入、路由守卫与变更检测
+- **R2**：
+  - 模板插值自动转义与 `[innerHTML]` 绑定：禁止 `DomSanitizer.bypassSecurityTrustHtml` 处理用户输入
+  - 属性绑定 `href` / `src` 协议校验（`javascript:` 等危险协议）
+  - 路由守卫（`CanActivate`）与响应式表单校验、组件状态覆盖
+- **R3**：
+  - 依赖注入作用域（`providedIn` / `providers`）与循环依赖
+  - HTTP 拦截器（鉴权 / 错误处理）与统一错误响应
+  - `NgZone` / 变更检测策略（`OnPush`）与 `RxJS` 订阅释放
+- **R6**：
+  - 模板注入 / DOM 型跨站脚本（`bypassSecurityTrust*`、`ElementRef.nativeElement` 直接写入）
+  - 前端依赖漏洞与路由守卫绕过
+- **R7**：
+  - 大列表渲染（`trackBy` / 虚拟滚动）与订阅泄漏
+- **R8**：
+  - 模块 / 组件 / 服务分层与命名约定
+- **R9**：
+  - Angular 主版本与 `RxJS` 版本兼容
+
+### nextjs Next.js
+
+- **覆盖**：SSR / SSG、Server Actions、API Routes、公开环境变量与渲染安全
+- **R2**：
+  - SSR / SSG 输出转义与 `dangerouslySetInnerHTML` 使用边界
+  - `next/image` 远程域名白名单与 `next/link` 外部链接安全
+- **R3**：
+  - `Server Components` / `Server Actions` 输入校验与鉴权（`use server` 入口不可信）
+  - API Routes（`app/api` / `pages/api`）参数校验、错误响应与限流
+  - 缓存策略（`revalidate` / `dynamic`）与数据泄露边界
+- **R5**：
+  - `NEXT_PUBLIC_` 变量不含密钥；服务端敏感配置不得进入客户端 bundle
+- **R6**：
+  - SSRF：服务端 `fetch` / 代理路由对用户可控 URL 的校验与内网地址拦截
+  - 中间件（`middleware.ts`）鉴权绕过与开放重定向
+  - CSP / 安全响应头配置与依赖漏洞
+- **R9**：
+  - Next.js 主版本 / `App Router` 与 `Pages Router` 迁移兼容、Node 运行时要求
+
+### nuxt Nuxt
+
+- **覆盖**：SSR 渲染、路由中间件、服务端接口与公开运行时配置
+- **R2**：
+  - 模板插值自动转义与 `v-html` 使用边界、SSR 水合一致性
+- **R3**：
+  - `server/api` 路由参数校验、鉴权与错误处理
+  - 路由中间件 / 插件鉴权与 `runtimeConfig` 公有 / 私有变量区分
+- **R5**：
+  - `runtimeConfig.public` 与 `NUXT_PUBLIC_` 不含敏感信息
+- **R6**：
+  - SSRF / 开放重定向（服务端 `$fetch`、重定向参数）与依赖漏洞
+- **R9**：
+  - Nuxt 主版本与 Vue / Nitro 版本兼容
+
+### svelte Svelte
+
+- **覆盖**：模板转义、组件状态与路由守卫
+- **R2**：
+  - `{@html}` 用户输入转义与 `use:` 指令 DOM 操作安全
+  - 组件状态 / 响应式声明与表单校验、四状态覆盖
+- **R6**：
+  - 跨站脚本（`{@html}` 注入）与前端依赖漏洞
+
 ### express Express 类框架
 
 - **覆盖**：中间件顺序、参数校验、鉴权与请求安全
@@ -361,6 +451,47 @@
   - 事务与异步上下文
 - **R6**：
   - 鉴权守卫配置与暴露端点、依赖漏洞
+
+### prisma Prisma
+
+- **覆盖**：原始查询参数化、事务、迁移与数据访问边界
+- **R4**：
+  - 原始查询参数化：`$queryRaw` / `$executeRaw` 使用 `Prisma.sql` 占位符，禁止 `$queryRawUnsafe` / `$executeRawUnsafe` 拼接用户输入
+  - `include` / `select` 避免过度查询与 `N+1`（`findMany` 关联加载）
+  - 交互式事务（`$transaction`）边界与错误回滚、连接池配置
+  - 迁移脚本（`prisma migrate`）与回滚方案、索引与唯一约束
+- **R6**：
+  - `$queryRawUnsafe` SQL 注入风险与数据库账号最小权限
+
+### typeorm TypeORM
+
+- **覆盖**：QueryBuilder 参数化、实体关系、事务与迁移
+- **R4**：
+  - `QueryBuilder` 参数化（`where` 占位参数），禁止拼接用户输入到 SQL 字符串
+  - 实体关系加载策略与 `N+1`（`relations` / `leftJoinAndSelect`）、懒加载触发边界
+  - 事务（`QueryRunner` / `manager.transaction`）边界与回滚、连接池配置
+  - 迁移（`migration:run`）与 `synchronize: false` 生产约束、索引与唯一约束
+
+### sequelize Sequelize
+
+- **覆盖**：查询参数化、模型定义、事务与迁移
+- **R4**：
+  - 查询参数化：`where` 替换对象 / `replacements`，禁止 `Sequelize.literal` 拼接用户输入
+  - 关联加载（`include`）与 `N+1`、`attributes` 最小字段查询
+  - 事务（`sequelize.transaction`）边界与回滚、连接池配置
+  - 迁移脚本（`sequelize-cli`）与 `sync({ force / alter })` 生产禁用
+
+### mongoose Mongoose
+
+- **覆盖**：Schema 校验、查询操作符与 NoSQL 注入防护
+- **R4**：
+  - Schema 字段类型 / 必填 / 枚举校验与索引定义、`lean()` 使用边界
+  - 查询条件对象校验：拒绝把请求体直接传入 `find` / `update`（操作符注入）
+  - `populate` 关联加载与 `N+1`、批量写入 `bulkWrite` 分批与错误处理
+  - 迁移 / 数据变更脚本与集合索引影响
+- **R6**：
+  - NoSQL 注入：`$where`、`$gt` / `$ne` 等操作符来自用户输入时的过滤与类型收敛
+  - 连接串凭据管理与数据库账号最小权限
 
 ### python Python
 

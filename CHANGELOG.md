@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [5.18.0] - 2026-12-29
+
+### Added
+
+- **Node 技术栈审查档案补全**（`src/core/templates/review-stacks.ts`）：新增 `angular`（`[innerHTML]` / `DomSanitizer.bypassSecurityTrustHtml`、路由守卫、DI 作用域、`RxJS` 订阅释放）、`nextjs`（`Server Components` / `Server Actions`、API Routes、`NEXT_PUBLIC_`、`middleware.ts`）、`nuxt`（`server/api`、`runtimeConfig`、`NUXT_PUBLIC_`）、`svelte`（`{@html}`、`use:` 指令）前端框架档案，以及 `prisma`（`$queryRawUnsafe`）、`typeorm`（`QueryBuilder`、`QueryRunner`）、`sequelize`（`Sequelize.literal`、`include`）、`mongoose`（操作符注入、`populate`、`bulkWrite`）ORM 档案。
+- **Node 通用检查项扩展**：R1 相等比较 / `NaN` / 日期时区 / `JSON.parse`；R3 CORS / `helmet` / Cookie 安全标志 / 优雅退出 / 限流；R5 公开环境变量与日志脱敏；R6 NoSQL 注入 / JWT `alg` / `node-serialize` / `js-yaml` / `vm2` / 文件上传 / ReDoS；R7 内存泄漏 / 流背压 / 连接池 / `worker_threads`；R8 `tsconfig` 严格模式 / 循环依赖 / monorepo 边界；R9 `exports` / `peerDependencies` 兼容。
+- 派生信号扩展：`.vue` / `.svelte` 关联 `node-typescript`；`next` / `nuxt` / `@angular/core` / `svelte` / ORM 依赖与 context 关键词识别；新增 9 个回归用例（123 文件 / 2666 用例全通过）。
+- 同步 `skills/**` references 快照与 `docs/project` 文档测试规模/锚点。
+
 ## [5.17.0] - 2026-12-29
 
 ### Added
@@ -2598,7 +2607,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.17.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.18.0...HEAD
+[5.18.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.17.0...v5.18.0
 [5.17.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.2...v5.17.0
 [5.16.2]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.1...v5.16.2
 [5.16.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.0...v5.16.1

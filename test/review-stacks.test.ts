@@ -232,3 +232,109 @@ describe('Java 专项检查项补全（模板转义 / 异步 / 执行计划 / �
         expect(REVIEW_DIMENSIONS_REFERENCE_FULL).toContain('th:utext');
     });
 });
+
+describe('Node 技术栈档案与专项检查项补全', () => {
+    const sig = (languages: string[], facts: string[]) => ({
+        signals: {
+            languages: languages.map((extension) => ({ extension, count: 6 })),
+            build: [{ file: 'package.json', facts }],
+        },
+    });
+
+    it('Angular 项目命中 angular 档案并覆盖模板安全 / 守卫 / DI 检查', () => {
+        const result = resolveReviewStacks(sig(['.ts'], ['dep:@angular/core', 'dep:rxjs']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['node-typescript', 'angular']),
+        );
+        expect(result.checks.R2?.some((check) => check.includes('bypassSecurityTrustHtml'))).toBe(true);
+        expect(result.checks.R2?.some((check) => check.includes('[innerHTML]'))).toBe(true);
+        expect(result.checks.R2?.some((check) => check.includes('CanActivate'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('providedIn'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('bypassSecurityTrust*'))).toBe(true);
+    });
+
+    it('Next.js 项目命中 nextjs（并关联 react / node-typescript）', () => {
+        const result = resolveReviewStacks(sig(['.tsx'], ['dep:next']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['node-typescript', 'react', 'nextjs']),
+        );
+        expect(result.checks.R3?.some((check) => check.includes('Server Actions'))).toBe(true);
+        expect(result.checks.R5?.some((check) => check.includes('NEXT_PUBLIC_'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('middleware.ts'))).toBe(true);
+    });
+
+    it('Nuxt 项目命中 nuxt（并关联 vue / node-typescript）与 runtimeConfig 检查', () => {
+        const result = resolveReviewStacks(sig(['.vue'], ['dep:nuxt']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['node-typescript', 'vue', 'nuxt']),
+        );
+        expect(result.checks.R3?.some((check) => check.includes('runtimeConfig'))).toBe(true);
+        expect(result.checks.R5?.some((check) => check.includes('runtimeConfig.public'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('$fetch'))).toBe(true);
+    });
+
+    it('仅 .svelte 文件也关联 node-typescript 并命中 svelte 档案', () => {
+        const result = resolveReviewStacks(sig(['.svelte'], ['dep:svelte']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['node-typescript', 'svelte']),
+        );
+        expect(result.checks.R2?.some((check) => check.includes('{@html}'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('{@html}'))).toBe(true);
+    });
+
+    it('仅 .vue 文件（无 .ts/.js）也关联 node-typescript', () => {
+        const result = resolveReviewStacks(sig(['.vue'], ['dep:vue']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['node-typescript', 'vue']),
+        );
+    });
+
+    it('ORM 档案派生：Prisma / TypeORM / Sequelize / Mongoose', () => {
+        const prisma = resolveReviewStacks(sig(['.ts'], ['dep:@prisma/client', 'dep:prisma']));
+        expect(prisma.stacks.map((stack) => stack.id)).toContain('prisma');
+        expect(prisma.checks.R4?.some((check) => check.includes('$queryRawUnsafe'))).toBe(true);
+        expect(prisma.checks.R6?.some((check) => check.includes('$queryRawUnsafe'))).toBe(true);
+
+        const typeorm = resolveReviewStacks(
+            sig(['.ts'], ['dep:@nestjs/core', 'dep:@nestjs/typeorm', 'dep:typeorm']),
+        );
+        expect(typeorm.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['nestjs', 'typeorm']),
+        );
+        expect(typeorm.checks.R4?.some((check) => check.includes('QueryBuilder'))).toBe(true);
+
+        const sequelize = resolveReviewStacks(sig(['.js'], ['dep:sequelize']));
+        expect(sequelize.stacks.map((stack) => stack.id)).toContain('sequelize');
+        expect(sequelize.checks.R4?.some((check) => check.includes('Sequelize.literal'))).toBe(true);
+
+        const mongoose = resolveReviewStacks(sig(['.ts'], ['dep:mongoose']));
+        expect(mongoose.stacks.map((stack) => stack.id)).toContain('mongoose');
+        expect(mongoose.checks.R4?.some((check) => check.includes('populate'))).toBe(true);
+        expect(mongoose.checks.R6?.some((check) => check.includes('$where'))).toBe(true);
+    });
+
+    it('node-typescript 专项检查项覆盖 R1/R3/R5/R6/R7/R8/R9 补全', () => {
+        const result = resolveReviewStacks(sig(['.ts'], ['dep:express']));
+        expect(result.checks.R1?.some((check) => check.includes('Object.is'))).toBe(true);
+        expect(result.checks.R1?.some((check) => check.includes('JSON.parse'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('helmet'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('httpOnly'))).toBe(true);
+        expect(result.checks.R5?.some((check) => check.includes('pino'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('NoSQL 注入'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('node-serialize'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('multer'))).toBe(true);
+        expect(result.checks.R7?.some((check) => check.includes('内存泄漏'))).toBe(true);
+        expect(result.checks.R7?.some((check) => check.includes('worker_threads'))).toBe(true);
+        expect(result.checks.R8?.some((check) => check.includes('tsconfig'))).toBe(true);
+        expect(result.checks.R8?.some((check) => check.includes('barrel'))).toBe(true);
+        expect(result.checks.R9?.some((check) => check.includes('exports'))).toBe(true);
+        expect(result.checks.R9?.some((check) => check.includes('peerDependencies'))).toBe(true);
+    });
+
+    it('context 回退识别 Angular / Next / Prisma 等关键词', () => {
+        const result = resolveReviewStacks({ contextText: 'Angular 前端 + Next.js 门户 + Prisma 数据层' });
+        const ids = result.stacks.map((stack) => stack.id);
+        expect(ids).toEqual(expect.arrayContaining(['node-typescript', 'angular', 'nextjs', 'prisma']));
+        expect(result.warnings.some((warning) => warning.includes('context'))).toBe(true);
+    });
+});
