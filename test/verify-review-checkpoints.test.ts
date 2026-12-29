@@ -13,7 +13,6 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { VERIFY_ANCHORS } from '../src/core/spec/validation/anchors.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getSpecVerifyProposalSkillTemplate } from '../src/core/templates/workflows/spec-verify-proposal.js';

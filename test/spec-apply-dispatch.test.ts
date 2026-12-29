@@ -8,15 +8,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { getSkillTemplates } from '../src/core/templates/index.js';
 import { getSpecApplyChangeSkillTemplate } from '../src/core/templates/workflows/spec-apply.js';
 import { SUBAGENT_DISPATCH } from '../src/core/templates/tool-whitelist.js';
-
-function body(commandId: string): string {
-    const entry = getSkillTemplates().find((item) => item.commandId === commandId);
-    if (!entry) throw new Error(`技能模板缺失：${commandId}`);
-    return entry.template.instructions;
-}
 
 const applySkill = getSpecApplyChangeSkillTemplate();
 // 批调度细则下沉 references/batch-scheduling.md；正文与引用合并断言
