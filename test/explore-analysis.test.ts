@@ -10,6 +10,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getSkillTemplates } from '../src/core/templates/index.js';
 import {
+    EXPLORE_CATEGORY_ANALYSIS,
     EXPLORE_DEPTH_TIERS,
     EXPLORE_KEYWORD_CATEGORIES,
     EXPLORE_KEYWORD_MODIFIERS,
@@ -17,6 +18,7 @@ import {
     matchExploreKeywords,
     renderAnalysisReuseRules,
     renderExploreDepthTierSection,
+    renderExploreCategoryAnalysisRules,
     renderExploreIntentRules,
     renderExploreKeywordRules,
     renderExploreSelfCheckRules,
@@ -218,5 +220,46 @@ describe('探索分析后续优化：自检增强与 1.4 清理（improve-explor
         expect(corpus).toContain('#### 分析驱动的跟进问题');
         expect(corpus).toContain('并入当前已开启的 grill 批量轮次随批确认');
         expect(corpus).toContain('MUST NOT 新增独立确认停顿');
+    });
+});
+
+describe('探索分析精炼：Pending 语义 / 类目分析清单 / CodeGraph 主通道（improve-explore-analysis-refine）', () => {
+    it('自检 Pending 仅列未决项，Phase 2 符号为交接输入', () => {
+        const text = renderExploreSelfCheckRules();
+        expect(text).toContain('`## Pending` 中未决项');
+        expect(text).toContain('`### Unresolved Decisions` 非空');
+        expect(text).toContain('`### Business Validation` 存在未回答问题');
+        expect(text).toContain('`[待确认]`');
+        expect(text).toContain('`### For Phase 2 Impact Analysis` 符号清单是 Phase 2 交接输入');
+        expect(text).toContain('不列入未决项');
+        expect(text).toContain('不阻断完成判定');
+    });
+
+    it('四类目分析清单来自共享单一源且含检查项与证据要求', () => {
+        const text = renderExploreCategoryAnalysisRules();
+        expect(EXPLORE_CATEGORY_ANALYSIS).toHaveLength(4);
+        for (const id of ['Security', 'Architecture', 'Business', 'Impact']) {
+            expect(text).toContain(id);
+        }
+        expect(text).toContain('类目分析可执行清单');
+        expect(text).toContain('认证与授权');
+        expect(text).toContain('调用链与模块边界');
+        expect(text).toContain('业务规则与不变量');
+        expect(text).toContain('受影响符号与调用方');
+        expect(text).toContain('证据位置');
+        expect(text).toContain('MUST NOT 新增独立确认门或确认轮次');
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('类目分析可执行清单');
+        expect(corpus).toContain('业务规则与不变量');
+    });
+
+    it('多项目扫描与 deep-analysis 统一使用 codegraph_explore 主通道，旧 CLI 示例已清除', () => {
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('以 `projectPath` 切换到该项目路径并调用主通道 `codegraph_explore` 一次广查询');
+        expect(corpus).toContain('缺失时 MUST NOT 记为索引不可用');
+        expect(corpus).toContain('宿主暴露 `codegraph_callers` / `codegraph_callees` / `codegraph_context` 时 MAY 追加');
+        expect(corpus).not.toContain('codegraph_context --task');
+        expect(corpus).not.toContain('对每个项目执行 `codegraph_files`');
+        expect(corpus).not.toContain('运行 CodeGraph 基础扫描（codegraph_files + codegraph_search）');
     });
 });

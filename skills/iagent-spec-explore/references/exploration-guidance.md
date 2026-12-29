@@ -22,7 +22,7 @@
 - 寻找类比
 
 **调研代码库**
-- 运行 CodeGraph 基础扫描（codegraph_files + codegraph_search）以理解项目结构
+- 运行 CodeGraph 基础扫描（以 `codegraph_explore` 主通道一次广查询；宿主暴露 `codegraph_files` / `codegraph_search` 时 MAY 追加）以理解项目结构
 - 先按能力探测顺序确认可用性（MCP 具名工具 → codegraph_explore 时效横幅 → CLI status --json，任一成功即可用；见 delegated 模式的探测段）；三通道全部不可用才用 Glob/Grep 降级（最后手段）
 - 梳理与讨论相关的既有架构
 - 寻找集成点

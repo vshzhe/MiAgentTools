@@ -67,31 +67,51 @@
 
 关键词一经检测即直接执行分析 —— 不得向用户提供运行/跳过选项。推荐选项（"全部运行"）即默认行为。
 
+#### 类目分析可执行清单（共享单一源 `src/core/templates/explore-analysis.ts`）
+
+检测到类目关键词后，按对应类目的检查项逐条分析；每条发现 MUST 带证据位置（`文件:行` 或 `[推断]` / `[新建]`）并写入既有容器，MUST NOT 新增独立确认门或确认轮次：
+
+**Security（安全）**
+- 认证与授权：入口鉴权、权限校验落点、水平/垂直越权风险
+- 输入校验与信任边界：外部输入校验、转义/参数化、不可信输入传播路径
+- 敏感数据：凭据/密钥是否硬编码、日志与错误信息脱敏、存储与传输保护
+- 攻击面：SQL/命令/模板注入、XSS/CSRF/SSRF、不安全反序列化
+- 落点：`## Analysis > ### Security Findings` 与 `## Pending > ### Security Concerns`（每条含 `文件:行`、触发条件与修复方向）
+
+**Architecture（架构）**
+- 调用链与模块边界：入口 → 业务逻辑 → 数据/外部依赖的调用路径与分层归属
+- 依赖方向与耦合：是否跨层调用、循环依赖、共享工具/配置/数据模型影响
+- 扩展点与模式：既有模式/接口/注册点能否复用，是否偏离项目惯例
+- 影响范围：受影响模块、共享契约与向后兼容性
+- 落点：`## Analysis > ### Architecture Flow`、`## Codebase Findings` 与 `## Pending`（每条附 `文件:行` 或 `[推断]` / `[新建]`）
+
+**Business（业务）**
+- 业务规则与不变量：规则/约束/计算口径、精度与默认值
+- 状态与流转：状态集合、迁移条件、异常与回退路径
+- 主流程与分支：触发条件、重复提交、并发与时序依赖
+- 角色与权限：不同角色的可见范围与可操作差异
+- 落点：`## Decisions`、`## 边界场景` 与 `## 功能实现细节`
+
+**Impact（影响）**
+- 受影响符号与调用方：直接/间接调用方、共享工具、同类调用点
+- 契约影响：CLI/API/事件/文件格式/配置/数据库 schema 与向后兼容
+- 非功能影响：性能、并发、权限、可观测性、多平台/多语言
+- 迁移与回归面：既有行为变更、测试影响面与待验证假设
+- 落点：`## Pending > ### For Phase 2 Impact Analysis`（后续由 proposal `### Impact Analysis` 承接）
+
+
 #### 分析执行
 
 **安全分析（Semgrep）**：
 Semgrep MCP 为可选增强：仅当宿主**暴露 Semgrep MCP 工具**时使用（工具名 `semgrep_scan`，参数 `code-files`；或 `semgrep_findings`，参数 `repos` / `issue-type=ISSUE_TYPE_SAST`）。这些是 MCP 工具调用，**不是 Bash 命令**，MUST NOT 经 Bash 执行。宿主未暴露时该分析跳过并记录，不阻塞工作流。
 
-**架构分析（CodeGraph）**:
-```bash
-# Use symbols from 1.2.1 base scan results (already searched)
-# Find callers/callees for deeper understanding（宿主暴露时可选）
-codegraph_callers --symbol <symbol>
-codegraph_callees --symbol <symbol>
+**架构分析（CodeGraph）**：
+- 复用 1.2.1 已有的 `codegraph_explore` 广查询结果；仅对未覆盖符号做增量查询（同一符号不重复查询）。
+- 宿主暴露 `codegraph_callers` / `codegraph_callees` / `codegraph_context` 时 MAY 追加查询（缺失时 MUST NOT 记为索引不可用）；不可用 / busy / 锁冲突按既有出口降级并留痕。
 
-# Build context after questioning (task description now clearer)
-codegraph_context --task <description>
-```
-
-**业务分析（CodeGraph）**:
-```bash
-# Use symbols from 1.2.1 base scan results (already searched)
-# Build context from task description (after questioning, now clearer)
-codegraph_context --task <business-flow>
-
-# Deep exploration of business logic
-codegraph_explore --query <topic>
-```
+**业务分析（CodeGraph）**：
+- 围绕业务流程用一次 `codegraph_explore` 广查询串联相关符号与调用链（主题合并，MUST NOT 拆成多次串行调用）。
+- 需要任务级上下文时复用同一结果，仅对缺口做增量查询；MUST NOT 使用不存在的 CLI 子命令。
 
 #### 分析结果写入探索文件
 

@@ -431,7 +431,8 @@ describe('10. 探索分析后续优化：Pending 呈现与跟进问题并入批�
     it('Pending / Unresolved Decisions 未决项在流程最终确认门逐条呈现', () => {
         const text = corpus(EXPLORE);
         expect(text).toContain('Pending 呈现');
-        expect(text).toContain('`## Pending` / `### Unresolved Decisions`');
+        expect(text).toContain('`## Pending` 中未决项');
+        expect(text).toContain('`### Unresolved Decisions` 非空');
         expect(text).toContain('MUST 在流程最终确认门中逐条列出');
         expect(text).toContain('MUST NOT 静默忽略');
         expect(text).toContain('MUST NOT 新增阻塞确认门');
@@ -444,5 +445,22 @@ describe('10. 探索分析后续优化：Pending 呈现与跟进问题并入批�
         expect(text).toContain('MUST NOT 新增独立确认停顿');
         expect(text).toContain('HIGH 优先级');
         expect(text).toContain('MEDIUM / LOW 优先级');
+    });
+});
+
+describe('11. 探索分析精炼：Pending 完成判定 / 类目分析容器的既有行为（improve-explore-analysis-refine）', () => {
+    it('仅含 Phase 2 符号时视为完成，未决项仍需处置', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('`### For Phase 2 Impact Analysis` 是 Phase 2 交接输入');
+        expect(text).toContain('不要求回答，也不阻断完成判定');
+        expect(text).toContain('`## Pending` 中未决项');
+        expect(text).toContain('MUST NOT 静默忽略');
+    });
+
+    it('类目分析结果归入既有容器且不新增确认门', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('类目分析可执行清单');
+        expect(text).toContain('MUST NOT 新增独立确认门或确认轮次');
+        expect(text).toContain('`## Decisions`、`## 边界场景` 与 `## 功能实现细节`');
     });
 });
