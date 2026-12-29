@@ -51,6 +51,7 @@
 - `test/grill-paper-trail.test.ts`、`test/template-consistency.test.ts`、`test/skill-size-budget.test.ts`: 口径、预算与既有断言语义同步。
 - `skills/`: 模板变更后的静态快照（`pnpm generate:skills` 生成）。
 - `openspec/specs/spec-workflow-skills/spec.md`: 归档同步时更新（delta 规格在变更目录）。
+- `package.json`、`CHANGELOG.md`、`README.md`: 版本号（5.19.0）与变更日志 / 版本示例更新（随功能提交）。
 
 ### 向后兼容
 
