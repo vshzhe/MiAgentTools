@@ -263,3 +263,25 @@ describe('探索分析精炼：Pending 语义 / 类目分析清单 / CodeGraph �
         expect(corpus).not.toContain('运行 CodeGraph 基础扫描（codegraph_files + codegraph_search）');
     });
 });
+
+describe('探索分析精炼2：决策证据链 / 多项目主通道 / 协议拆分（improve-explore-analysis-refine2）', () => {
+    it('自检要求每条决策带证据位置或推断标记且缺项并入既有门', () => {
+        const text = renderExploreSelfCheckRules();
+        expect(text).toContain('附证据链');
+        expect(text).toContain('无证据且未标注者计缺项');
+        expect(text).toContain('`文件:行` 或 类.方法');
+        expect(text).toContain('`[推断]` / `[待确认]`');
+        expect(text).toContain('MUST NOT 新增阻塞确认门');
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('附证据链');
+    });
+
+    it('多项目扫描不使用目录存在性判可用性，改主通道 projectPath 探测', () => {
+        const corpus = exploreCorpus();
+        expect(corpus).not.toContain('ls <path>/.codegraph/');
+        expect(corpus).toContain('按 CodeGraph 主通道探测');
+        expect(corpus).toContain('MUST NOT 用 `.codegraph/` 目录存在性判定可用性');
+        expect(corpus).toContain('以 `projectPath` 切换并调用主通道 `codegraph_explore` 一次广查询');
+        expect(corpus).toContain('仅对该项目降级到 Glob/Grep');
+    });
+});

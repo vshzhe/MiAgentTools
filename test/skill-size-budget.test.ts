@@ -280,3 +280,35 @@ describe('探索分析优化下沉与主文件预算（improve-explore-analysis�
         expect(refs.get('references/grill-playbook.md')).toContain('术语精确化（批量确认');
     });
 });
+
+describe('探索协议渐进披露拆分（improve-explore-analysis-refine2）', () => {
+    const skills = getSkillTemplates();
+
+    it('核心协议保留 1.1-1.8 骨架与三份子 references 指针', () => {
+        const explore = skills.find((s) => s.template.name === 'iagent_spec_explore')!.template;
+        const refs = new Map((explore.references ?? []).map((ref) => [ref.path, ref.content]));
+        const proto = refs.get('references/exploration-protocol.md');
+        expect(proto).toBeDefined();
+        expect(proto).toContain('### 1.1 创建探索文件');
+        expect(proto).toContain('### 1.6.6 聚合一致性门');
+        expect(proto).toContain('### 1.8 结构化回执与续跑');
+        expect(proto).toContain('references/exploration-baseline.md');
+        expect(proto).toContain('references/exploration-structure.md');
+        expect(proto).toContain('references/exploration-codegraph.md');
+    });
+
+    it('三份子 references 装配且内容正确，旧路径兼容、主文件不增长', () => {
+        const explore = skills.find((s) => s.template.name === 'iagent_spec_explore')!.template;
+        const refs = new Map((explore.references ?? []).map((ref) => [ref.path, ref.content]));
+        expect(refs.has('references/exploration-protocol.md')).toBe(true);
+        expect(refs.get('references/exploration-baseline.md')).toContain('### 1.1.1 项目规则基线');
+        expect(refs.get('references/exploration-baseline.md')).toContain('### 1.1.1.5 项目技能基线');
+        expect(refs.get('references/exploration-structure.md')).toContain('## 功能实现细节');
+        expect(refs.get('references/exploration-codegraph.md')).toContain('1.2.2.5 探索深度分级');
+        expect(refs.get('references/exploration-codegraph.md')).toContain('### 1.2.3 CodeGraph 深度分析');
+        expect(explore.instructions.split('\n').length).toBe(164);
+        expect(explore.instructions.length).toBe(8482);
+        const content = generateSkillContent(explore, 'snapshot').fileContent;
+        expect(content.split('\n').length).toBeLessThanOrEqual(250);
+    });
+});

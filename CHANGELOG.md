@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+## [5.25.0] - 2026-12-29
+
+### Changed
+
+- **查询复用与深度分级口径统一**：1.2.1 任务级上下文默认复用已有广查询（仅缺口增量）；1.2.2 / 1.2.3 触发由 1.2.2.5 深度分级决定（轻量跳过并记录原因）。
+- **多项目扫描改主通道探测**：删除 `ls <path>/.codegraph/` 目录存在性判可用性；每个项目以 `projectPath` 调用 `codegraph_explore`，失败/busy/锁冲突仅该项目降级 Glob/Grep + WARN。
+- **决策证据链自检**：`## Decisions` 每条 `D<n>` 需带 `文件:行` / 类.方法 证据或 `[推断]` / `[待确认]` 标记；缺失并入既有门呈现。
+- **探索协议渐进披露拆分**：新增 `references/exploration-baseline.md`、`references/exploration-structure.md`、`references/exploration-codegraph.md`；`references/exploration-protocol.md` 保留 1.1-1.8 骨架与指针（739 行 / 29,122 字符 → 422 行 / 15,391 字符）。
+- 同步回归测试、`skills/` 快照与规格变更。
+
 ## [5.24.0] - 2026-12-29
 
 ### Changed
@@ -2669,7 +2679,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.24.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.25.0...HEAD
+[5.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.22.0...v5.23.0
 [5.22.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.21.0...v5.22.0

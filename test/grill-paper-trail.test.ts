@@ -464,3 +464,23 @@ describe('11. 探索分析精炼：Pending 完成判定 / 类目分析容器的�
         expect(text).toContain('`## Decisions`、`## 边界场景` 与 `## 功能实现细节`');
     });
 });
+
+describe('12. 探索分析精炼2：深度分级触发与决策证据链（improve-explore-analysis-refine2）', () => {
+    it('深度分级决定 1.2.3 执行且轻量路径不无条件触发', () => {
+        const text = corpus(EXPLORE);
+        expect(text).not.toContain('1.2.2 检测到修改意图，或检测到 Scope.Modify 关键词时');
+        expect(text).toContain('由 1.2.2.5 探索深度分级决定');
+        expect(text).toContain('轻量路径跳过并记录原因');
+        expect(text).toContain('轻量路径跳过并在 `## Analysis > ### Exploration Depth` 记录跳过原因');
+    });
+
+    it('决策带证据或推断标记通过自检，既有自检语义不变', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('附证据链');
+        expect(text).toContain('无证据且未标注者计缺项');
+        expect(text).toContain('术语同步');
+        expect(text).toContain('硬约束来源');
+        expect(text).toContain('Pending 呈现');
+        expect(text).toContain('流程图-实现细节一致性');
+    });
+});

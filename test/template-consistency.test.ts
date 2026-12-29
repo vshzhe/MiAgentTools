@@ -691,3 +691,19 @@ describe('探索分析精炼：结构标签与门规则单一源（improve-explo
         expect(corpusOf('iagent_spec_explore')).toContain('纸迹三项校验');
     });
 });
+
+describe('探索分析精炼2：查询复用口径与多项目降级（improve-explore-analysis-refine2）', () => {
+    it('任务级上下文复用已有广查询且无旧「再用一次」表述', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).not.toContain('届时再用一次 `codegraph_explore` 获取');
+        expect(text).toContain('默认复用 1.2.1 的广查询结果');
+        expect(text).toContain('仅对未覆盖缺口做增量查询');
+    });
+
+    it('单项目失败仅该项目降级且不影响其他项目', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('只有该项目');
+        expect(text).toContain('单个项目失败 MUST NOT 影响其他项目');
+        expect(text).toContain('仅对该项目降级到 Glob/Grep');
+    });
+});
