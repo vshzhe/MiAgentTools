@@ -426,3 +426,23 @@ describe('9. 探索分析优化：深度分级 / 查询复用 / 术语批量 / �
         expect(text).toContain('不得陷入等待死锁');
     });
 });
+
+describe('10. 探索分析后续优化：Pending 呈现与跟进问题并入批量（improve-explore-analysis-followup）', () => {
+    it('Pending / Unresolved Decisions 未决项在流程最终确认门逐条呈现', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('Pending 呈现');
+        expect(text).toContain('`## Pending` / `### Unresolved Decisions`');
+        expect(text).toContain('MUST 在流程最终确认门中逐条列出');
+        expect(text).toContain('MUST NOT 静默忽略');
+        expect(text).toContain('MUST NOT 新增阻塞确认门');
+    });
+
+    it('HIGH 优先级跟进问题并入当前 grill 批量轮次且不新增停顿', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('分析驱动的跟进问题');
+        expect(text).toContain('并入当前已开启的 grill 批量轮次');
+        expect(text).toContain('MUST NOT 新增独立确认停顿');
+        expect(text).toContain('HIGH 优先级');
+        expect(text).toContain('MEDIUM / LOW 优先级');
+    });
+});

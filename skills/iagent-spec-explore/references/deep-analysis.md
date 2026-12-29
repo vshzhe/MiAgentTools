@@ -136,52 +136,33 @@ codegraph_explore --query <topic>
 - <Validation question>: <Context>
 ```
 
-#### 分析驱动的跟进问题（NEW）
+#### 分析驱动的跟进问题
 
-**分析完成后**，自动生成跟进问题：
+**分析完成后**，按以下可执行清单生成跟进问题；跟进问题 SHALL 并入当前已开启的 grill 批量轮次随批确认，MUST NOT 新增独立确认停顿（总确认轮次仍 ≤2 批）：
 
-```
-Algorithm: generateFollowUpQuestions(analysisResults)
+1. **安全发现**（Security Findings）：
+   - HIGH / CRITICAL → 自动生成跟进问题："修复 <file>:<line> 的 <漏洞类型>？"，附修复建议；
+   - MEDIUM → 仅在用户要求时展开："处理 <file> 中的 <问题>？"。
+2. **架构符号**（Architecture Symbols）：
+   - HIGH 调用方 → 自动生成跟进问题："更新 <symbol> 的 N 个调用方？"，附调用链与影响范围；
+   - MEDIUM 调用方 → 仅在用户要求时展开："检查 <symbol> 的调用方？"。
+3. **业务步骤**（Business Steps）：
+   - 决策触发点 → 自动生成跟进问题："<trigger> 是否正确？"，附状态变化与校验规则；
+   - 状态转移 → 仅在用户要求时展开："校验状态转移规则？"，附边界场景。
 
-1. Security Findings → Generate questions:
-   - HIGH/CRITICAL: "Fix XSS in <file>:<line>?" (auto-ask)
-   - MEDIUM: "Address SQL injection in <file>?" (on request)
-   - Include: vulnerability type, file path, fix recommendation
-
-2. Architecture Symbols → Generate questions:
-   - HIGH callers: "Update N callers of <symbol>?" (auto-ask)
-   - MEDIUM callers: "Check callers of <symbol>?" (on request)
-   - Include: call chain, impact scope, migration plan
-
-3. Business Steps → Generate questions:
-   - Decision triggers: "Is <trigger> correct?" (auto-ask)
-   - State transitions: "Validate transition rules?" (on request)
-   - Include: state change, validation rule, edge cases
-```
-
-**问题优先级逻辑**：
-- **HIGH 优先级**：自动提问（安全 CRITICAL、架构破坏性变更、业务决策）
-- **MEDIUM/LOW 优先级**：仅在用户要求时提问："展示全部跟进问题"
-
-**深度优先追问**：
-- 从发现的漏洞 → 追问相关安全领域
-- 从破坏性变更 → 追问迁移策略与弃用时间线
-- 从决策点 → 追问边界场景与错误处理
+**优先级与深度优先追问**：
+- **HIGH 优先级**：随当前批次自动提问（安全 CRITICAL、架构破坏性变更、业务决策）；
+- **MEDIUM / LOW 优先级**：仅在用户要求时提问：「展示全部跟进问题」；
+- 深度优先方向：漏洞 → 相关安全领域；破坏性变更 → 迁移策略与弃用时间线；决策点 → 边界场景与错误处理。
 
 **示例**：
 ```
-After Security analysis finds XSS vulnerability:
-
-AI: "Security analysis found XSS vulnerability in sanitizeInput() at user-utils.ts:45.
-    How should we fix it?
-    My recommendation: Use DOMPurify for HTML sanitization in this area.
-
-    [Depth-first]
-    Should we also check other sanitization points in the authentication flow?
-    My recommendation: Yes - review all input validation in auth module."
+安全分析在 user-utils.ts:45 的 sanitizeInput() 发现 XSS 漏洞：
+「建议在认证流程中使用 DOMPurify 做 HTML 转义；是否同时检查认证模块的其它输入校验点？」
+（随当前 grill 批次统一确认，不单独停一次）
 ```
 
-### 1.4.5 实现深潜分析（NEW）
+### 1.4.5 实现深潜分析
 
 **触发**：由 1.2.2.5 探索深度分级（深度路径强制执行；标准路径按 Scope.Modify / Scope.Add + 触及既有代码判定；轻量路径跳过并记录原因）或 Depth.Deep 关键词触发。
 

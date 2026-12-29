@@ -614,7 +614,6 @@ describe('探索分析关键词与深度分级集成（improve-explore-analysis�
         expect(text).toContain('### Exploration Depth');
         expect(text).toContain('## Analysis');
         const propose = corpusOf('iagent_spec_propose');
-        expect(propose).not.toContain('Exploration Depth');
         expect(propose).toContain('## 功能实现细节');
     });
 
@@ -626,5 +625,37 @@ describe('探索分析关键词与深度分级集成（improve-explore-analysis�
         expect(text).toContain('安全', );
         expect(text).toContain('登录');
         expect(text).not.toContain('| Scope.Modify | modify, update, change, edit, refactor, enhance |');
+    });
+});
+
+describe('探索分析后续优化：追问口径与深度分级消费（improve-explore-analysis-followup）', () => {
+    it('1.3.2 追问原语与批量确认口径一致，无「一次只问一个问题」表述', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).not.toContain('一次只问一个问题');
+        expect(text).not.toContain('**一次一个**');
+        expect(text).toContain('同批逐条列出');
+        expect(text).toContain('整批一次确认');
+        expect(text).toContain('用户可逐项裁决');
+    });
+
+    it('追问 / 术语 / 跟进问题不新增独立停点，总确认轮次 ≤2 批', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('MUST NOT 逐问停顿');
+        expect(text).toContain('用户确认轮次总数仍 ≤2 批');
+        expect(text).toContain('MUST NOT 为单个术语新增独立确认停顿');
+        expect(text).toContain('至多 2 个用户确认轮次');
+    });
+
+    it('spec-propose Step 0.7 读取 Exploration Depth 作为参考且不改写 / 不新增门', () => {
+        const body = skillBody('iagent_spec_propose');
+        expect(body).toContain('## Analysis > ### Exploration Depth');
+        expect(body).toContain('`tier`');
+        expect(body).toContain('提案规模与验证强度参考');
+        expect(body).toContain('MUST NOT 改写该段或新增确认门');
+    });
+
+    it('spec-propose 缺失 Exploration Depth 时 WARN 按 standard 不阻断', () => {
+        const body = skillBody('iagent_spec_propose');
+        expect(body).toContain('缺失时记 WARN 并按 `standard` 处理');
     });
 });

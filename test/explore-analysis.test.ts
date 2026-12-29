@@ -185,3 +185,38 @@ describe('探索产物自检与术语批量确认', () => {
         expect(corpus).toContain('用户确认后**立即写入 `openspec/CONTEXT.md`**');
     });
 });
+
+describe('探索分析后续优化：自检增强与 1.4 清理（improve-explore-analysis-followup）', () => {
+    it('自检规则包含硬约束来源 / Pending 呈现 / 流程图-实现细节一致性且不新增阻塞门', () => {
+        const text = renderExploreSelfCheckRules();
+        expect(text).toContain('硬约束来源');
+        expect(text).toContain('`source: D<n>`');
+        expect(text).toContain('`无硬约束` 为合法终态');
+        expect(text).toContain('Pending 呈现');
+        expect(text).toContain('`### Unresolved Decisions`');
+        expect(text).toContain('MUST NOT 静默忽略');
+        expect(text).toContain('流程图-实现细节一致性');
+        expect(text).toContain('`## 功能流程图`');
+        expect(text).toContain('`## 功能实现细节`');
+        expect(text).toContain('MUST NOT 新增阻塞确认门');
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('硬约束来源');
+        expect(corpus).toContain('Pending 呈现');
+        expect(corpus).toContain('流程图-实现细节一致性');
+    });
+
+    it('功能流程图节点证据与功能实现细节一致性核对规则存在', () => {
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('每个节点的证据位置 MUST 非空');
+        expect(corpus).toContain('缺对应行须显式声明「无」');
+    });
+
+    it('1.4 deep-analysis 无 NEW 标记与伪代码，改为可执行跟进问题清单', () => {
+        const corpus = exploreCorpus();
+        expect(corpus).not.toContain('（NEW）');
+        expect(corpus).not.toContain('Algorithm: generateFollowUpQuestions');
+        expect(corpus).toContain('#### 分析驱动的跟进问题');
+        expect(corpus).toContain('并入当前已开启的 grill 批量轮次随批确认');
+        expect(corpus).toContain('MUST NOT 新增独立确认停顿');
+    });
+});

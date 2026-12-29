@@ -192,11 +192,13 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //     spec_propose +111（最小只读消费指针）、spec_update +151（Step 3 共享镜头指针）；
         //     来自 tasks 5.1/5.2/5.3 与 4.1 的规格依据功能新增，细则下沉 references 后主文件最小增量；
         //     与 enhance-review-stack-adaptation 合并后 auto_workflow 实测 17817、spec_propose 20738
+        //   - 2026-12-29 improve-explore-analysis-followup：spec_propose +175（Step 0.7 增加 Exploration Depth
+        //     最小只读消费指针；来自 tasks 2.3 的规格依据功能新增，主文件最小增量）
         const FROZEN: Record<string, number> = {
             iagent_debug: 20947,
             iagent_spec_apply: 20356,
             iagent_project_init: 22419,
-            iagent_spec_propose: 20738,
+            iagent_spec_propose: 20913,
             iagent_spec_archive: 21213,
             iagent_spec_bulk_archive: 20069,
             iagent_workflow: 19838,
