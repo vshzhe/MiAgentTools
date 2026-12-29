@@ -138,3 +138,53 @@ describe('技术栈检查项渲染与安全边界', () => {
         expect(ref).toContain('MUST NOT 写入凭据值或可直接复现的攻击载荷');
     });
 });
+
+describe('Java 技术栈派生漏判回归（starter / BOM / 同族构件）', () => {
+    const javaOnly = { extension: '.java', count: 9 };
+    const baselineWith = (facts: string[]) => ({
+        signals: { languages: [javaOnly], build: [{ file: 'pom.xml', facts }] },
+    });
+
+    it('仅 spring-boot-starter-data-jpa：同时命中 java / spring-boot / jpa', () => {
+        const result = resolveReviewStacks(baselineWith(['dep:spring-boot-starter-data-jpa']));
+        const ids = result.stacks.map((stack) => stack.id);
+        expect(ids).toEqual(expect.arrayContaining(['java', 'spring-boot', 'jpa']));
+        expect(result.checks.R3?.some((check) => check.includes('@RestController'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('@Entity'))).toBe(true);
+    });
+
+    it('仅 spring-boot-dependencies（BOM）：命中 spring-boot', () => {
+        const result = resolveReviewStacks(baselineWith(['dep:spring-boot-dependencies']));
+        expect(result.stacks.map((stack) => stack.id)).toContain('spring-boot');
+    });
+
+    it('仅 spring-boot-starter-webflux：命中 spring-boot', () => {
+        const result = resolveReviewStacks(baselineWith(['dep:spring-boot-starter-webflux']));
+        expect(result.stacks.map((stack) => stack.id)).toContain('spring-boot');
+    });
+
+    it('spring-boot-starter-security：命中 spring-boot（Spring Security 过滤器链检查可用）', () => {
+        const result = resolveReviewStacks(baselineWith(['dep:spring-boot-starter-security']));
+        expect(result.stacks.map((stack) => stack.id)).toContain('spring-boot');
+        expect(result.checks.R3?.some((check) => check.includes('Spring Security'))).toBe(true);
+    });
+
+    it('mybatis 同族 starter（mybatis-spring-boot-starter / mybatis-plus-boot-starter）命中 mybatis', () => {
+        for (const fact of ['dep:mybatis-spring-boot-starter', 'dep:mybatis-plus-boot-starter']) {
+            const result = resolveReviewStacks(baselineWith([fact]));
+            expect(result.stacks.map((stack) => stack.id), fact).toEqual(
+                expect.arrayContaining(['java', 'spring-boot', 'mybatis']),
+            );
+        }
+    });
+
+    it('hibernate-validator 不误判为 jpa，spring-webmvc 项目不误判为 spring-boot', () => {
+        const result = resolveReviewStacks(
+            baselineWith(['dep:spring-webmvc', 'dep:hibernate-validator']),
+        );
+        const ids = result.stacks.map((stack) => stack.id);
+        expect(ids).toContain('spring-mvc');
+        expect(ids).not.toContain('spring-boot');
+        expect(ids).not.toContain('jpa');
+    });
+});

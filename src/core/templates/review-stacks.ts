@@ -113,7 +113,7 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
         id: 'spring-boot',
         label: 'Spring Boot',
         scope: '自动配置、REST 入口、事务与安全过滤器链、Actuator 暴露面',
-        signals: ['依赖 `spring-boot` / `spring-boot-starter-*`'],
+        signals: ['依赖 `spring-boot` / `spring-boot-starter-*` / `spring-boot-dependencies` / `spring-boot-starter-parent`'],
         checks: {
             R3: [
                 '`@RestController` / `@RequestMapping` 路由与 `@Valid` 校验',
@@ -158,7 +158,7 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
         id: 'mybatis',
         label: 'MyBatis',
         scope: 'SQL 映射、动态 SQL 参数化、分页与批量操作',
-        signals: ['依赖 `mybatis` / `mybatis-plus` / `mybatis-spring-boot-starter`'],
+        signals: ['依赖 `mybatis` / `mybatis-*`（含 `mybatis-plus` 与 starter）'],
         checks: {
             R4: [
                 '`#{}` 与 `${}` 区分：排序 / 表名等动态拼接白名单校验',
@@ -176,7 +176,7 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
         id: 'jpa',
         label: 'JPA / Hibernate',
         scope: '实体映射、懒加载、事务脏检查与迁移',
-        signals: ['依赖 `hibernate-core` / `spring-data-jpa` / `jakarta.persistence-api`'],
+        signals: ['依赖 `hibernate-core` / `spring-data-jpa` / `spring-boot-starter-data-jpa` / `jakarta.persistence-api`'],
         checks: {
             R4: [
                 '`@Entity` 字段映射、`@Id` 生成策略与表名列名一致',
@@ -446,6 +446,51 @@ function hasAnyExtension(set: ReadonlySet<string>, values: readonly string[]): b
     return values.some((value) => set.has(value));
 }
 
+/** 依赖名是否以任一前缀开头（覆盖 starter / BOM / 同族构件） */
+function hasAnyPrefix(set: ReadonlySet<string>, prefixes: readonly string[]): boolean {
+    for (const dep of set) {
+        if (prefixes.some((prefix) => dep.startsWith(prefix))) return true;
+    }
+    return false;
+}
+
+/** 依赖名是否以任一后缀结尾（覆盖第三方 `*-boot-starter` 形态） */
+function hasAnySuffix(set: ReadonlySet<string>, suffixes: readonly string[]): boolean {
+    for (const dep of set) {
+        if (suffixes.some((suffix) => dep.endsWith(suffix))) return true;
+    }
+    return false;
+}
+
+/** 是否为 Spring Boot 生态依赖（启动器 / BOM / 父 POM / 第三方 `-boot-starter`） */
+function hasSpringBootDep(deps: ReadonlySet<string>): boolean {
+    return (
+        hasAny(deps, ['spring-boot', 'spring-boot-starter', 'spring-boot-starter-parent', 'spring-boot-dependencies']) ||
+        hasAnyPrefix(deps, ['spring-boot-starter-', 'spring-boot-']) ||
+        hasAnySuffix(deps, ['-boot-starter'])
+    );
+}
+
+/** 是否为 MyBatis 生态依赖（含 starter 与 MyBatis-Plus 变体） */
+function hasMybatisDep(deps: ReadonlySet<string>): boolean {
+    return deps.has('mybatis') || hasAnyPrefix(deps, ['mybatis-']);
+}
+
+/** 是否为 JPA / Hibernate 生态依赖（含 `spring-boot-starter-data-jpa`） */
+function hasJpaDep(deps: ReadonlySet<string>): boolean {
+    return (
+        hasAny(deps, [
+            'hibernate-core',
+            'hibernate-entitymanager',
+            'spring-data-jpa',
+            'spring-boot-starter-data-jpa',
+            'jakarta.persistence-api',
+            'javax.persistence-api',
+            'eclipselink',
+        ]) || hasAnyPrefix(deps, ['spring-data-jpa-'])
+    );
+}
+
 /** 从基线信号命中技术栈（确定性；不读 candidates） */
 function deriveFromSignals(
     languages: ReadonlySet<string>,
@@ -457,12 +502,7 @@ function deriveFromSignals(
     const javaLang = hasAnyExtension(languages, ['.java']);
     if (javaLang) push('java', '语言扩展名 `.java`');
 
-    const springBoot = hasAny(deps, [
-        'spring-boot',
-        'spring-boot-starter-parent',
-        'spring-boot-starter-web',
-        'spring-boot-starter',
-    ]);
+    const springBoot = hasSpringBootDep(deps);
     if (springBoot) {
         push('spring-boot', '依赖 `spring-boot` / 启动器');
         if (!javaLang) push('java', 'Java 生态依赖');
@@ -471,10 +511,10 @@ function deriveFromSignals(
         if (!javaLang) push('java', 'Java 生态依赖');
     }
 
-    if (hasAny(deps, ['mybatis', 'mybatis-plus', 'mybatis-plus-boot-starter', 'mybatis-spring-boot-starter'])) {
+    if (hasMybatisDep(deps)) {
         push('mybatis', '依赖 `mybatis` / `mybatis-plus`');
     }
-    if (hasAny(deps, ['hibernate-core', 'spring-data-jpa', 'jakarta.persistence-api', 'javax.persistence-api'])) {
+    if (hasJpaDep(deps)) {
         push('jpa', '依赖 `hibernate` / `spring-data-jpa`');
     }
     if (

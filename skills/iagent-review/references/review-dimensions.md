@@ -144,10 +144,10 @@
 | 栈 id | 名称 | 命中信号 | 覆盖内容 |
 | :--- | :--- | :--- | :--- |
 | `java` | Java 通用 | 语言扩展名 `.java`；Java 生态依赖（`spring-*` / `mybatis` / `hibernate` 等） | Java 语言层正确性、MVC 分层、ORM / SQL、安全漏洞与 JDK 兼容 |
-| `spring-boot` | Spring Boot | 依赖 `spring-boot` / `spring-boot-starter-*` | 自动配置、REST 入口、事务与安全过滤器链、Actuator 暴露面 |
+| `spring-boot` | Spring Boot | 依赖 `spring-boot` / `spring-boot-starter-*` / `spring-boot-dependencies` / `spring-boot-starter-parent` | 自动配置、REST 入口、事务与安全过滤器链、Actuator 暴露面 |
 | `spring-mvc` | Spring MVC | 依赖 `spring-webmvc` / `spring-orm` 且非 Spring Boot | 传统 MVC 配置、视图解析、表单绑定与拦截器 |
-| `mybatis` | MyBatis | 依赖 `mybatis` / `mybatis-plus` / `mybatis-spring-boot-starter` | SQL 映射、动态 SQL 参数化、分页与批量操作 |
-| `jpa` | JPA / Hibernate | 依赖 `hibernate-core` / `spring-data-jpa` / `jakarta.persistence-api` | 实体映射、懒加载、事务脏检查与迁移 |
+| `mybatis` | MyBatis | 依赖 `mybatis` / `mybatis-*`（含 `mybatis-plus` 与 starter） | SQL 映射、动态 SQL 参数化、分页与批量操作 |
+| `jpa` | JPA / Hibernate | 依赖 `hibernate-core` / `spring-data-jpa` / `spring-boot-starter-data-jpa` / `jakarta.persistence-api` | 实体映射、懒加载、事务脏检查与迁移 |
 | `jsp-legacy` | JSP / 传统 Web | 语言扩展名 `.jsp` / `.jspf` / `.asp`；依赖 `struts2-core` / `jfinal` | 传统服务端页面渲染、标签库与部署描述符 |
 | `node-typescript` | Node / TypeScript | 语言扩展名 `.ts` / `.tsx` / `.js` / `.jsx` / `.mjs` / `.cjs` | 异步正确性、分层与中间件、ORM 参数化、依赖漏洞与运行时兼容 |
 | `vue` | Vue | 依赖 `vue`；语言扩展名 `.vue` | 模板转义、组件状态、路由守卫与设计令牌 |

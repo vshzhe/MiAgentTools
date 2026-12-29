@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+## [5.16.1] - 2026-12-29
+
+### Fixed
+
+- **Java 技术栈派生漏判**（`src/core/templates/review-stacks.ts`）：`spring-boot` 识别改为覆盖面扩展 —— 前缀匹配 `spring-boot-*` / `spring-boot-starter-*`、后缀匹配第三方 `*-boot-starter`，并纳入 `spring-boot-dependencies`（BOM）与 `spring-boot-starter-parent`；JPA 纳入 `spring-boot-starter-data-jpa` / `hibernate-entitymanager` / `eclipselink`，MyBatis 纳入 `mybatis-*` 同族 starter；新增回归测试（starter-data-jpa / BOM / webflux / starter-security / mybatis starter / `hibernate-validator` 不误判）。
+- 同步 `skills/**` 的 `references/review-dimensions.md` 快照（技术栈映射表信号说明）。
+
 ## [5.16.0] - 2026-12-29
 
 ### Added
@@ -2570,7 +2577,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.1...HEAD
+[5.16.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.0...v5.16.1
 [5.16.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.15.0...v5.16.0
 [5.15.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.14.0...v5.15.0
 [5.14.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.13.0...v5.14.0
