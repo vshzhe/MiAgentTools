@@ -179,18 +179,22 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //     spec_archive +317 / workflow +552 / auto_workflow +510 / spec_explore +215 /
         //     spec_update +256 / spec_apply -11（worktree 隔离协议接入与 worktreePath 工作根；
         //     来自 tasks 3.1-3.5 的规格依据功能新增）
+        //   - 2026-12-29 codegraph-state-cleanup：project_init +733 / frontend_skill_gen +173 /
+        //     backend_skill_gen +173 / migration +242 / workflow +117 / auto_workflow +117 /
+        //     feature_doc +173 / spec_archive +612 / spec_bulk_archive +563（CodeGraph 任务后
+        //     状态归还协议接入；来自 tasks 3.2-3.3 的规格依据功能新增）
         const FROZEN: Record<string, number> = {
             iagent_debug: 20947,
             iagent_spec_apply: 20356,
-            iagent_project_init: 21325,
+            iagent_project_init: 22058,
             iagent_spec_propose: 20398,
-            iagent_spec_archive: 20601,
-            iagent_spec_bulk_archive: 19506,
-            iagent_workflow: 19721,
-            iagent_auto_workflow: 17634,
+            iagent_spec_archive: 21213,
+            iagent_spec_bulk_archive: 20069,
+            iagent_workflow: 19838,
+            iagent_auto_workflow: 17749,
             iagent_spec_verify_proposal: 14363,
-            iagent_feature_doc: 12564,
-            iagent_migration: 12554,
+            iagent_feature_doc: 12737,
+            iagent_migration: 12796,
             iagent_proposal_review: 12021,
             iagent_spec_verify: 11077,
             iagent_migration_check: 10560,
@@ -199,8 +203,8 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_spec_explore: 9357,
             iagent_test: 10717,
             iagent_review: 8027,
-            iagent_frontend_skill_gen: 7277,
-            iagent_backend_skill_gen: 6779,
+            iagent_frontend_skill_gen: 7450,
+            iagent_backend_skill_gen: 6952,
             iagent_spec_update: 5372,
             iagent_commit: 3310,
         };

@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:6dc256a3f5aee84ba6015a43e41309b6154af6af25958516cb27d9b92f6812a7"
+  generatedFingerprint: "sha256:ad5c130030ecdfbce01aa535fde0b2ebc4466b0035dda29ca058c8887d57a001"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -380,6 +380,7 @@ metadata:
       | `healthy-writer` | MUST NOT 执行 `codegraph sync`、MUST NOT 执行 `codegraph unlock`；只读复用既有索引，直接进入第 2 步验证 |
       | `stale-suspect` | 只读复用；查询失败降级 Glob/Grep + WARN；MUST NOT `unlock`、MUST NOT 删除任何锁产物 |
       | `stale-recoverable` | 经 Bash 执行 `codegraph unlock` **恰一次** + 重试读取一次；仍失败记 `skipped-lock` |
+      | `stale-cleanable` | 经 Bash 执行 `iagent codegraph cleanup --json` **恰一次** + 重试判定一次；仍失败记 `skipped-lock` |
       | `rebuild-in-progress` | 等待后重试一次；仍失败记 `skipped-lock`；MUST NOT `unlock` |
       | `no-lock` | 项目级单次同步（不是按变更）：经 Bash 执行 `codegraph sync` 且**恰好一次**，增量索引已归档变更中新实现的全部代码；运行前展示 "CodeGraph：正在同步 N 个已归档变更的已实现代码..." |
 
@@ -392,6 +393,13 @@ metadata:
    3. **失败处理**（非阻塞，按 Step 2.5 统一出口）：sync 失败（CLI 错误 / 超时 / 不在 PATH）或 busy / 锁冲突耗尽 → 记 `skipped-*` 与告警，不阻塞批量归档
       - 仍继续展示批量归档摘要（Step 9）与批量索引更新（Step 10）—— 同步在这些之后运行
       - 部分成功（部分变更失败/跳过）时，只要有 ≥1 个变更归档成功仍触发同步
+
+   4. **任务后状态归还（仅主代理单点执行）**（Step 11 结束后执行一次；并行子代理 MUST NOT 执行）：
+
+      **CodeGraph 任务后状态归还（强制；任务操作完成后执行）**：
+- 读取 / 更新 / 同步 / 状态更新等 CodeGraph 任务操作结束后，执行一次 `iagent codegraph cleanup --json` 并记录结果（`removed` / `preserved` / `skipped`）；
+- 仅清理可证明已死 PID 的陈旧锁产物（`writer.pid` / `daemon.pid` / `rebuild.pid` / `codegraph.lock`）；存活写者与不可解析产物一律保留，不发送终止信号、不主动停止存活 daemon；
+- 清理失败 / 竞态 / 不可判定只记 WARN，MUST NOT 阻断主流程，也 MUST NOT 表述为「状态已归还」；无陈旧产物时为 no-op（`removed: []`）。
 
    **批量归档不含任何索引重建**：跨变更 SQLite 索引能力已退役，MUST NOT 出现索引重建类步骤。
 

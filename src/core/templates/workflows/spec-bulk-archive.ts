@@ -11,6 +11,7 @@ import {
     CODEGRAPH_SKIP_POLICY,
     renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
+    renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 
@@ -371,6 +372,7 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
       | \`healthy-writer\` | MUST NOT 执行 \`codegraph sync\`、MUST NOT 执行 \`codegraph unlock\`；只读复用既有索引，直接进入第 2 步验证 |
       | \`stale-suspect\` | 只读复用；查询失败降级 Glob/Grep + WARN；MUST NOT \`unlock\`、MUST NOT 删除任何锁产物 |
       | \`stale-recoverable\` | 经 Bash 执行 \`codegraph unlock\` **恰一次** + 重试读取一次；仍失败记 \`skipped-lock\` |
+      | \`stale-cleanable\` | 经 Bash 执行 \`iagent codegraph cleanup --json\` **恰一次** + 重试判定一次；仍失败记 \`skipped-lock\` |
       | \`rebuild-in-progress\` | 等待后重试一次；仍失败记 \`skipped-lock\`；MUST NOT \`unlock\` |
       | \`no-lock\` | 项目级单次同步（不是按变更）：经 Bash 执行 \`codegraph sync\` 且**恰好一次**，增量索引已归档变更中新实现的全部代码；运行前展示 "CodeGraph：正在同步 N 个已归档变更的已实现代码..." |
 
@@ -383,6 +385,10 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
    3. **失败处理**（非阻塞，按 Step 2.5 统一出口）：sync 失败（CLI 错误 / 超时 / 不在 PATH）或 busy / 锁冲突耗尽 → 记 \`skipped-*\` 与告警，不阻塞批量归档
       - 仍继续展示批量归档摘要（Step 9）与批量索引更新（Step 10）—— 同步在这些之后运行
       - 部分成功（部分变更失败/跳过）时，只要有 ≥1 个变更归档成功仍触发同步
+
+   4. **任务后状态归还（仅主代理单点执行）**（Step 11 结束后执行一次；并行子代理 MUST NOT 执行）：
+
+      ${renderCodegraphReleaseProtocol({ withCli: true })}
 
    **批量归档不含任何索引重建**：跨变更 SQLite 索引能力已退役，MUST NOT 出现索引重建类步骤。
 
@@ -481,6 +487,8 @@ const BULK_CODEGRAPH_PROTOCOL_REF: string = [
     '- CodeGraph 同步是**项目粒度**的，不是按变更的：整批在所有变更归档后只运行一次同步（Step 11）；daemon 活跃时只读复用、不显式同步。',
     '- 同步与验证只由主代理执行，MUST NOT 在归档子代理内执行（项目级单次同步可避免知识图谱 DB 并发写入）。',
     '- 验证查询只针对成功归档的变更（不含失败 / 跳过），且**仅一次**。',
+    '',
+    renderCodegraphReleaseProtocol({ withCli: true }),
 ].join('\n');
 
 export function getSpecBulkArchiveCommandTemplate(): CommandTemplate {

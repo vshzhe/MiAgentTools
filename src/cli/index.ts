@@ -38,6 +38,7 @@ import { buildRulesCommand } from '../commands/rules.js';
 import { buildSkillsCommand } from '../commands/skills.js';
 import { buildGitCommand } from '../commands/git.js';
 import { buildDoctorCommand } from '../commands/doctor.js';
+import { buildCodegraphCommand } from '../commands/codegraph.js';
 import { buildLessonsCommand } from '../commands/lessons.js';
 import { ensureDependencies, renderDependencyReport } from '../core/dependencies.js';
 import { renderScanReport } from '../core/project-scan.js';
@@ -474,6 +475,7 @@ export function buildProgram(): Command {
     program.addCommand(buildGitCommand());
     program.addCommand(buildSkillsCommand());
     program.addCommand(buildDoctorCommand());
+    program.addCommand(buildCodegraphCommand());
     program.addCommand(buildLessonsCommand());
 
     return program;

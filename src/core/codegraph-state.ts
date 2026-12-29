@@ -125,10 +125,11 @@ export type LockState =
     | 'healthy-writer'
     | 'stale-suspect'
     | 'stale-recoverable'
+    | 'stale-cleanable'
     | 'rebuild-in-progress';
 
 /** 动作建议 */
-export type LockAction = 'read-only' | 'unlock-once' | 'sync-once' | 'wait-retry' | 'skip';
+export type LockAction = 'read-only' | 'unlock-once' | 'sync-once' | 'cleanup-once' | 'wait-retry' | 'skip';
 
 /** 三元一致性各分项结论 */
 export interface TriadEvidence {
@@ -145,7 +146,7 @@ export interface TriadEvidence {
     /** 一致性是否通过 */
     consistent?: boolean;
     /** 未通过时的原因码 */
-    reason?: 'pid-dead' | 'log-pid-missing' | 'timestamp-skew' | 'unparsable';
+    reason?: 'pid-dead' | 'log-pid-missing' | 'timestamp-skew' | 'unparsable' | 'not-ready';
 }
 
 /** 判定结论（`evaluateCodegraphLock` 的产出） */
@@ -509,6 +510,15 @@ export function evaluateCodegraphLock(
             // 写者已死：转看是否有死写锁可恢复
             return recoverOrSuspect(snapshot, probe, { pidAlive: false, reason: 'pid-dead' });
         }
+        // 写者尚未发布就绪（ready:false）→ 启动期半写者，按 stale-suspect 只读处理
+        if (snapshot.writer.ready === false) {
+            return verdict('stale-suspect', 'read-only', snapshot, {
+                pidAlive: true,
+                startedAt: snapshot.writer.startedAt,
+                consistent: false,
+                reason: 'not-ready',
+            });
+        }
         // PID 存活：做三元一致性（日志同 PID + 时间戳差）
         const logTimestamp = findLatestLogTimestamp(snapshot.daemonLog, snapshot.writer.pid);
         const triad: TriadEvidence = {
@@ -568,7 +578,27 @@ function recoverOrSuspect(
     ) {
         return verdict('no-lock', 'sync-once', snapshot, { ...triad, consistent: false });
     }
-    // 例如仅 writer.pid 存在且 PID 已死（unlock 不处理它，由 CodeGraph 自愈）
+    // 任一存活产物（存活的 indexLock / daemon / rebuild）→ 不可清理，按 stale-suspect 只读
+    const anyLive = [
+        snapshot.indexLock.state === 'parsed' ? snapshot.indexLock.pid : undefined,
+        snapshot.daemon.state === 'parsed' ? snapshot.daemon.pid : undefined,
+        snapshot.rebuild.state === 'parsed' ? snapshot.rebuild.pid : undefined,
+        snapshot.writer.state === 'parsed' ? snapshot.writer.pid : undefined,
+    ].some((pid) => pid !== undefined && safeAlive(probe, pid));
+    if (anyLive) {
+        return verdict('stale-suspect', 'read-only', snapshot, { ...triad, consistent: false });
+    }
+    // 无存活产物且至少一个 parsed 且 PID 已死的锁产物 → stale-cleanable（确定性清理出口）
+    const hasDeadParsed = [
+        snapshot.indexLock.state === 'parsed' ? snapshot.indexLock.pid : undefined,
+        snapshot.daemon.state === 'parsed' ? snapshot.daemon.pid : undefined,
+        snapshot.rebuild.state === 'parsed' ? snapshot.rebuild.pid : undefined,
+        snapshot.writer.state === 'parsed' ? snapshot.writer.pid : undefined,
+    ].some((pid) => pid !== undefined && !safeAlive(probe, pid));
+    if (hasDeadParsed) {
+        return verdict('stale-cleanable', 'cleanup-once', snapshot, { ...triad, consistent: false });
+    }
+    // 例如仅不可解析的锁产物存在 → 不可判定，只读
     return verdict('stale-suspect', 'read-only', snapshot, { ...triad, consistent: false });
 }
 
@@ -592,4 +622,138 @@ function verdict(
             },
         },
     };
+}
+
+/** 清理时被保留的锁产物条目 */
+export interface CodegraphCleanupPreserved {
+    /** 锁产物文件名（`codegraph.lock` / `writer.pid` / `rebuild.pid` / `daemon.pid`） */
+    file: string;
+    /** 保留原因 */
+    reason: 'live-writer' | 'unparsable' | 'other-artifact-present';
+}
+
+/** 清理时跳过的锁产物条目（竞态 / 删除失败） */
+export interface CodegraphCleanupSkipped {
+    file: string;
+    reason: 'content-changed' | 'unlink-failed';
+}
+
+/** 清理结果（`cleanupCodegraphStaleArtifacts` 的产出） */
+export interface CodegraphCleanupResult {
+    lockStateBefore: LockState;
+    action: LockAction;
+    dryRun: boolean;
+    removed: string[];
+    wouldRemove: string[];
+    preserved: CodegraphCleanupPreserved[];
+    skipped: CodegraphCleanupSkipped[];
+    warnings: string[];
+}
+
+/** 清理选项（在快照采集选项基础上追加删除与 dry-run 注入） */
+export interface CleanupCodegraphOptions extends ReadSnapshotOptions {
+    /** dry-run：只计算待清理项，不执行删除 */
+    dryRun?: boolean;
+    /** 删除文件（缺省 `fs.unlinkSync`；可注入以便测试） */
+    unlink?: (filePath: string) => void;
+}
+
+/**
+ * 确定性清理陈旧 CodeGraph 锁产物（任务后状态归还的内核）。
+ *
+ * 安全边界（见 `codegraph-lock-state` 规格）：
+ *   - 仅删除 `state=parsed` 且 PID 已不存活的锁产物；
+ *   - 任一存活产物或任一不可解析产物存在时不删除任何文件（全部 preserved）；
+ *   - 删除前重读目标文件并与快照原文比对，内容变化则跳过并记 WARN（竞态保护）；
+ *   - 不发送进程终止信号，不调用 `codegraph unlock` / `codegraph sync`；
+ *   - 文件系统错误记入 warnings 而不抛出，保持幂等。
+ *
+ * @param projectRoot - 项目根目录（`.codegraph/` 的父目录）
+ * @param options - 依赖注入项（fs / 存活探测 / 删除 / dry-run）
+ */
+export function cleanupCodegraphStaleArtifacts(
+    projectRoot: string,
+    options: CleanupCodegraphOptions = {},
+): CodegraphCleanupResult {
+    const snapshot = readCodegraphSnapshot(projectRoot, options);
+    const probe = options.isProcessAlive ?? defaultIsProcessAlive;
+    const verdict = evaluateCodegraphLock(snapshot, { isProcessAlive: probe });
+    const result: CodegraphCleanupResult = {
+        lockStateBefore: verdict.lockState,
+        action: verdict.action,
+        dryRun: options.dryRun === true,
+        removed: [],
+        wouldRemove: [],
+        preserved: [],
+        skipped: [],
+        warnings: [],
+    };
+    const cgDir = path.join(projectRoot, CODEGRAPH_DIR_NAME);
+    const entries: {
+        file: string;
+        state: LockArtifactState;
+        pid?: number;
+        raw?: string;
+    }[] = [
+        { file: LOCK_FILE_NAMES.indexLock, state: snapshot.indexLock.state, pid: snapshot.indexLock.pid, raw: snapshot.indexLock.raw },
+        { file: LOCK_FILE_NAMES.writer, state: snapshot.writer.state, pid: snapshot.writer.pid, raw: snapshot.writer.raw },
+        { file: LOCK_FILE_NAMES.rebuild, state: snapshot.rebuild.state, pid: snapshot.rebuild.pid, raw: snapshot.rebuild.raw },
+        { file: LOCK_FILE_NAMES.daemon, state: snapshot.daemon.state, pid: snapshot.daemon.pid, raw: snapshot.daemon.raw },
+    ].filter((entry) => entry.state !== 'absent');
+    if (entries.length === 0) {
+        return result;
+    }
+
+    const hasLive = entries.some(
+        (entry) => entry.state === 'parsed' && entry.pid !== undefined && safeAlive(probe, entry.pid),
+    );
+    const hasUnparsable = entries.some((entry) => entry.state === 'unparsable');
+    if (hasLive || hasUnparsable) {
+        for (const entry of entries) {
+            let reason: CodegraphCleanupPreserved['reason'] = 'other-artifact-present';
+            if (entry.state === 'unparsable') {
+                reason = 'unparsable';
+            } else if (entry.pid !== undefined && safeAlive(probe, entry.pid)) {
+                reason = 'live-writer';
+            }
+            result.preserved.push({ file: entry.file, reason });
+        }
+        return result;
+    }
+
+    const readFile = options.readFile ?? defaultReadFile;
+    const unlink = options.unlink ?? defaultUnlink;
+    for (const entry of entries) {
+        if (entry.state !== 'parsed' || entry.pid === undefined) continue;
+        if (safeAlive(probe, entry.pid)) {
+            result.preserved.push({ file: entry.file, reason: 'live-writer' });
+            continue;
+        }
+        const target = path.join(cgDir, entry.file);
+        const current = readFile(target);
+        if (current === undefined || current !== entry.raw) {
+            result.skipped.push({ file: entry.file, reason: 'content-changed' });
+            result.warnings.push(`${entry.file} 在判定后内容发生变化，已跳过删除`);
+            continue;
+        }
+        if (result.dryRun) {
+            result.wouldRemove.push(entry.file);
+            continue;
+        }
+        try {
+            unlink(target);
+            result.removed.push(entry.file);
+        } catch (error) {
+            result.skipped.push({ file: entry.file, reason: 'unlink-failed' });
+            result.warnings.push(
+                `${entry.file} 删除失败（已跳过）：${error instanceof Error ? error.message : String(error)}`,
+            );
+        }
+    }
+    return result;
+}
+
+/** 默认删除实现 */
+function defaultUnlink(filePath: string): void {
+    fs.unlinkSync(filePath);
 }

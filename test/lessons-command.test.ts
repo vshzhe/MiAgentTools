@@ -31,10 +31,11 @@ describe('CLI 命令组与 JSON 契约', () => {
         expect(script).toContain('--json');
     });
 
-    it('Scenario: 命令面计数同步（lessons 使顶层命令 15 → 16）', () => {
+    it('Scenario: 命令面计数同步（新增 codegraph 后顶层命令 16 → 17）', () => {
         const names = buildProgram().commands.map((item) => item.name()).filter((name) => name !== 'help');
         expect(names).toContain('lessons');
-        expect(names).toHaveLength(16);
+        expect(names).toContain('codegraph');
+        expect(names).toHaveLength(17);
     });
 
     it('Scenario: bash 补全脚本含 lessons 分支与子命令', () => {

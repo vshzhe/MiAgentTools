@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:1a46a9a2a990cf3412db34ef74c6a710a2b65df42d3424ff57a390a9c8152031"
+  generatedFingerprint: "sha256:b37f65acf821cebaf4e9e60e5ac13a20a4943a0ce3308075b7946304da662f2e"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -93,13 +93,13 @@ metadata:
 6. **判定失败非阻断**：锁快照采集失败或判定不可得时，按 `stale-suspect` 只读复用并记 WARN，MUST NOT 中止技能主流程。
 7. 判占用是显式路径读取（失败即视为无锁），与「MUST NOT 用 `.codegraph/` 目录存在性判索引可用性」是两条独立判据，MUST NOT 混用。
 
-**五态分流（本技能不执行 CLI：仅只读形态）**：
+**六态分流（本技能不执行 CLI：仅只读形态）**：
 | lockState | 语义 | 动作 |
 | :--- | :--- | :--- |
 | `healthy-writer` | 锁记录 PID 存活 + 日志同 PID 时间戳一致（三元一致性通过） | 只读复用既有索引；禁止 unlock / sync |
 | `stale-suspect` | PID 复用、时间戳不符或解析失败（证据不足以证明活跃） | 只读复用；查询失败降级 Glob / Grep + WARN；**禁止 unlock、禁止删除任何锁产物** |
 | `rebuild-in-progress` | `rebuild.pid` 的 PID 存活（`codegraph index` 重建中） | 等待后重试**一次**；仍失败记 `skipped-lock` + 降级；禁止 unlock |
-- 本技能不执行 CLI：`stale-recoverable` / `no-lock` 的 CLI 动作不适用 —— `stale-recoverable` 视同 `stale-suspect` 只读复用并记 WARN，`no-lock` 直接只读查询。MUST NOT 执行 `codegraph unlock` / `codegraph sync`。
+- 本技能不执行 CLI：`stale-cleanable` 视同 `stale-suspect` 只读复用并记 WARN（MUST NOT 执行清理命令）；`stale-recoverable` / `no-lock` 的 CLI 动作不适用 —— `stale-recoverable` 视同 `stale-suspect` 只读复用并记 WARN，`no-lock` 直接只读查询。MUST NOT 执行 `codegraph unlock` / `codegraph sync`。
 - 存活探测不可得时按**存活**处理（fail-safe）：只读复用 + 查询失败降级，MUST NOT 删除任何锁产物。
 
    **CodeGraph 调用纪律（主通道优先，串行执行）**：
@@ -114,6 +114,10 @@ metadata:
 3. 仍 busy → 该 CodeGraph **步骤**记为 `skipped-busy`，改用内置工具（Glob / Grep）补足该步骤所需信息并记 WARN，**随后继续流程**；Glob / Grep 也无法覆盖时，该步骤结论记「未覆盖（CodeGraph busy 跳过）」，MUST NOT 据此停止或反复重试；
 4. MUST NOT 因 busy 判「索引不可用」，MUST NOT 执行 `codegraph unlock` 或显式 `codegraph sync`；同一会话内已记 `skipped-busy` 的同类调用 MUST NOT 再次发起（避免重复排队）。
 5. **锁冲突 MUST NOT 判为 busy**：失败文案含 `CodeGraph database is locked by another process` 或 `CodeGraph index rebuild is in progress` 时，按**锁阶梯**重新判定并分流（见 `CODEGRAPH_LOCK_CONFLICT_PATTERNS`），MUST NOT 走本阶梯的「重试 2 次后静默降级」路径。
+
+   **CodeGraph 任务后状态归还（本技能不执行清理命令：只读降级）**：
+- 本技能无 `Bash(iagent:*)` 权限：任务收尾不调用清理命令，按只读判定继续；MUST NOT 为清理扩大白名单。
+- 若任务中观察到锁状态异常，记录 WARN 并降级 Glob / Grep；MUST NOT 将未执行清理表述为「状态已归还」。
 
 3. **上下文阈值判定（source-scan 后，强制）**：source-scan 完成后判定**计划读取文件数**与**制品总行数**：计划读取文件数 > **300** 或制品总行数 > **15000（15k）** 时，后续内联阶段（Phase 2 探索 / 制品生成与 Phase 4 复查）SHALL 降级为子代理执行并记 WARN（`migration-context-threshold-degraded`）；MUST NOT 在上下文不足时静默继续内联。阈值是初始可调常量，降级事实 MUST 在最终报告中可见。
 

@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:9b220f42ea46b47c7095a71ed9fe19c1e93823881a2b513bb9fa596707bc01b9"
+  generatedFingerprint: "sha256:6f6c978d9a4fffc40203c8f1062276ec9e9f1b596d5de5d5d99fe69a81a8b28e"
 ---
 
 初始化项目 —— 读扫描基线 → 五类语义扫描 → 逐份确认 → 落盘 → 回写 context → 蒸馏规则。
@@ -108,7 +108,7 @@ ego lite 是 web 前端项目 UI 自动操作验证（`iagent-test` 的 UI 层�
 - **工具名缺失 ≠ 索引不可用**：某一通道在当前宿主不存在，只说明该通道不可用，MUST NOT 据此断言索引未初始化。
 - MUST NOT 用「`.codegraph/` 目录是否存在」判定索引可用性（点号目录的 Glob 存在假阴性）；目录存在性不构成可用性判据。
 
-**锁阶梯**（四类锁产物 + 日志时间戳）：执行本段 CodeGraph 调用前 MUST 先按 `Read references/codegraph-lock.md` 采集并判定 `lockState` —— `healthy-writer` / `stale-suspect` 只读复用（后者查询失败降级 Glob/Grep + WARN，禁止 unlock / 删文件）；`stale-recoverable` unlock 恰一次；`rebuild-in-progress` 等待重试一次；`no-lock` 可按需 sync 恰一次。MUST NOT 凭记忆推理判定。
+**锁阶梯**（四类锁产物 + 日志时间戳）：执行本段 CodeGraph 调用前 MUST 先按 `Read references/codegraph-lock.md` 采集并判定 `lockState` —— `healthy-writer` / `stale-suspect` 只读复用（后者查询失败降级 Glob/Grep + WARN，禁止 unlock / 删文件）；`stale-recoverable` unlock 恰一次；`stale-cleanable` 执行 `iagent codegraph cleanup --json` 恰一次；`rebuild-in-progress` 等待重试一次；`no-lock` 可按需 sync 恰一次。MUST NOT 凭记忆推理判定。
 
 **CodeGraph 调用纪律（主通道优先，串行执行）**：
 1. **主通道**是 `codegraph_explore`（文件结构发现 / 符号定位 / 任务级上下文均可用一次自然语言查询完成）；`codegraph_impact` 为**可选增强**；
@@ -124,11 +124,17 @@ ego lite 是 web 前端项目 UI 自动操作验证（`iagent-test` 的 UI 层�
 5. **锁冲突 MUST NOT 判为 busy**：失败文案含 `CodeGraph database is locked by another process` 或 `CodeGraph index rebuild is in progress` 时，按**锁阶梯**重新判定并分流（见 `CODEGRAPH_LOCK_CONFLICT_PATTERNS`），MUST NOT 走本阶梯的「重试 2 次后静默降级」路径。
 
 **CodeGraph CLI 边界（子命令白名单）**：
-1. CLI 仅允许 `codegraph status --json` / `codegraph unlock` / `codegraph sync`（后两者受锁阶梯约束）；
+1. CLI 仅允许 `codegraph status --json` / `codegraph unlock` / `codegraph sync`（后两者受锁阶梯约束）；锁状态查询与陈旧锁产物清理 MAY 经 `iagent codegraph status --json` / `iagent codegraph cleanup --json` 执行（需 `Bash(iagent:*)` 权限，无权限技能 MUST NOT 调用）；
 2. MUST NOT 把 MCP 工具名当 CLI 子命令：`codegraph search` / `codegraph files` / `codegraph context` / `codegraph impact` 均**不存在**；
 3. 遇 `unknown command` → 立即改用 MCP 主通道完成该次检索，MUST NOT 重试同类 CLI 子命令。
 4. **`unlock` 触发条件与效果**：仅当 `codegraph.lock` 的裸 PID 已死且无任何存活写者（`lockState=stale-recoverable`）时执行**恰一次**；它删除 `codegraph.lock` 并清理陈旧 daemon 产物，**不删除 `writer.pid`**（死 PID 由 CodeGraph 下次 acquire 自愈）。MUST NOT 把「`writer.pid` 不存活」当作 unlock 的触发条件。
 5. **`sync` 触发条件**：仅当 `lockState=no-lock`（确认无 daemon 且无写锁）时按需执行**恰一次**；`healthy-writer` / `stale-suspect` / `rebuild-in-progress` 时 MUST NOT 显式 sync。
+6. **`cleanup` 触发条件与效果**：`lockState=stale-cleanable` 或任务操作收尾时执行 `iagent codegraph cleanup --json` **恰一次**；仅删除可证明已死 PID 的锁产物，存活与不可解析产物一律保留；不发送终止信号、不停止存活 daemon。
+
+**CodeGraph 任务后状态归还（强制；任务操作完成后执行）**：
+- 读取 / 更新 / 同步 / 状态更新等 CodeGraph 任务操作结束后，执行一次 `iagent codegraph cleanup --json` 并记录结果（`removed` / `preserved` / `skipped`）；
+- 仅清理可证明已死 PID 的陈旧锁产物（`writer.pid` / `daemon.pid` / `rebuild.pid` / `codegraph.lock`）；存活写者与不可解析产物一律保留，不发送终止信号、不主动停止存活 daemon；
+- 清理失败 / 竞态 / 不可判定只记 WARN，MUST NOT 阻断主流程，也 MUST NOT 表述为「状态已归还」；无陈旧产物时为 no-op（`removed: []`）。
 
 - 可用时用主通道 `codegraph_explore` 获取模块与符号结构；`codegraph_files` / `codegraph_search` / `codegraph_context` 为宿主暴露时可选
 - 该技能是信息基础的可选来源，MUST NOT 写成必须依赖；无索引亦 MUST NOT 阻断流程

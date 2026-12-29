@@ -12,7 +12,7 @@ AI Agent 技能生成与管理 CLI：按技能类型（`init` / `impl` / `test` 
 
 ```text
 src/
-├── cli/index.ts                      CLI 入口（Commander 程序，全部 16 个命令注册处）
+├── cli/index.ts                      CLI 入口（Commander 程序，全部 17 个命令注册处）
 ├── commands/                         命令实现（每个命令一个文件）
 │   ├── init.ts                       iagent init
 │   ├── list.ts                       iagent list（scanInstalledSkills 被 show 复用）
@@ -29,6 +29,7 @@ src/
 │   ├── onboarding.ts                 init 后的引导提示
 │   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar / sync）
 │   ├── doctor.ts                     iagent doctor（只读体检：配置/制品/技能/孤立产物/Git/依赖）
+│   ├── codegraph.ts                  iagent codegraph（status / cleanup：锁状态查询与陈旧锁产物清理）
 │   ├── config.ts                     iagent config（交互式 workflow 配置）
 │   └── version.ts                    iagent version（按实现影响面判定并递增版本）
 ├── core/
@@ -62,7 +63,7 @@ src/
 │   ├── project-type.ts              项目类型确定性判定（纯函数：基线 → 类型 / 置信度 / 证据）
 │   ├── skill-coverage.ts            8 维度定义 + 覆盖矩阵 + 覆盖清单读写与复核
 │   ├── skill-score.ts               维度技能生成后确定性自校验（计数声明 / 锚点内容 / 覆盖矩阵 / 负向断言，评分单一源）
-│   ├── codegraph-state.ts           CodeGraph 锁判定（四类锁产物 + daemon.log 时间戳三元一致性，纯函数）
+│   ├── codegraph-state.ts           CodeGraph 锁判定（六态）+ 陈旧锁产物清理内核（纯函数 / 可注入 fs 与存活探测）
 │   ├── command-generation/
 │   │   ├── types.ts                 ToolCommandAdapter 接口（多工具扩展点）
 │   │   ├── generator.ts             generateSkillContent / generateCommand
@@ -312,9 +313,11 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
    阈值 `SCORE_THRESHOLD = VERIFY_THRESHOLD = 90`，MUST NOT 另立第二个及格线；`skipped` 不进分母，
    全部项 skipped 时评分记「无法评估」而非 100。自校验只读产物与源码，MUST NOT 修改产物，
    修复亦 MUST NOT 通过放宽检查项、删除锚点或缩小结论范围来「凑分」。
-15. **CodeGraph 锁判定单一源（已落地）**：锁状态判定只在 `src/core/codegraph-state.ts`
-   （`readCodegraphSnapshot` + `evaluateCodegraphLock`，纯函数）实现，`doctor` 与技能参考文献复用同一判定，
-   MUST NOT 另立第二份。`unlock` 只在 `stale-recoverable` 执行恰一次；`sync` 只在 `no-lock` 按需恰一次；
+15. **CodeGraph 锁判定单一源（已落地）**：锁状态判定与清理只在 `src/core/codegraph-state.ts`
+   （`readCodegraphSnapshot` + `evaluateCodegraphLock` + `cleanupCodegraphStaleArtifacts`，纯函数）实现，
+   `iagent codegraph` 子命令、`doctor` 与技能参考文献复用同一判定，MUST NOT 另立第二份。`unlock` 只在
+   `stale-recoverable` 执行恰一次；`iagent codegraph cleanup` 只在 `stale-cleanable` 或任务收尾执行恰一次
+   （仅删可证明已死 PID 的锁产物，存活 / 不可解析产物保留，不发送终止信号）；`sync` 只在 `no-lock` 按需恰一次；
    `healthy-writer` / `stale-suspect` / `rebuild-in-progress` MUST NOT unlock，也 MUST NOT 删除任何锁产物。
 
 ## 项目约定

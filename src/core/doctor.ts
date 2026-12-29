@@ -140,7 +140,9 @@ function addCodegraphLockFindings(
                 ? 'writer.pid 的 startedAt 与 daemon.log 时间戳不一致（疑似历史残留）'
                 : reason === 'pid-dead'
                     ? 'writer.pid 的持有进程已退出（等待 CodeGraph 下次 acquire 自愈）'
-                    : 'writer.pid 不可解析（按不可判定处理，不删除）';
+                    : reason === 'not-ready'
+                        ? 'writer.pid 的写者尚未就绪（ready:false，按启动期半写者只读处理）'
+                        : 'writer.pid 不可解析（按不可判定处理，不删除）';
         add({
             area: 'deps',
             severity: 'warning',
@@ -148,6 +150,19 @@ function addCodegraphLockFindings(
             message: `CodeGraph 写者归属存疑：${detail}`,
             fix: 'iagent doctor --json（查看 evidence 后按需处理）',
             path: toPosix(path.join(cgDir, 'writer.pid')),
+        });
+    }
+
+    if (verdict.lockState === 'stale-cleanable') {
+        add({
+            area: 'deps',
+            severity: 'warning',
+            code: 'codegraph-stale-lock-artifacts',
+            message:
+                'CodeGraph 历史锁产物残留：存在 PID 已退出的锁产物且无存活写者'
+                + '（后续读取 / 同步可能被阻塞）',
+            fix: 'iagent codegraph cleanup',
+            path: '.codegraph',
         });
     }
 

@@ -33,6 +33,7 @@ import {
     CODEGRAPH_CLI_BOUNDARY,
     renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
+    renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { MANUAL_DOMAIN_MARKS } from '../../project-config.js';
@@ -50,6 +51,8 @@ const PROJECT_INIT_CODEGRAPH_LOCK_REFERENCE: string = [
     CODEGRAPH_BUSY_LADDER,
     '',
     CODEGRAPH_CLI_BOUNDARY,
+    '',
+    renderCodegraphReleaseProtocol({ withCli: true }),
 ].join('\n');
 
 /** references/doc-architecture.md：技术框架文档骨架 */
@@ -289,13 +292,15 @@ ego lite 是 web 前端项目 UI 自动操作验证（\`iagent_test\` 的 UI 层
 
 ${renderCodegraphProbeOrder({ withCli: true })}
 
-**锁阶梯**（四类锁产物 + 日志时间戳）：执行本段 CodeGraph 调用前 MUST 先按 \`Read references/codegraph-lock.md\` 采集并判定 \`lockState\` —— \`healthy-writer\` / \`stale-suspect\` 只读复用（后者查询失败降级 Glob/Grep + WARN，禁止 unlock / 删文件）；\`stale-recoverable\` unlock 恰一次；\`rebuild-in-progress\` 等待重试一次；\`no-lock\` 可按需 sync 恰一次。MUST NOT 凭记忆推理判定。
+**锁阶梯**（四类锁产物 + 日志时间戳）：执行本段 CodeGraph 调用前 MUST 先按 \`Read references/codegraph-lock.md\` 采集并判定 \`lockState\` —— \`healthy-writer\` / \`stale-suspect\` 只读复用（后者查询失败降级 Glob/Grep + WARN，禁止 unlock / 删文件）；\`stale-recoverable\` unlock 恰一次；\`stale-cleanable\` 执行 \`iagent codegraph cleanup --json\` 恰一次；\`rebuild-in-progress\` 等待重试一次；\`no-lock\` 可按需 sync 恰一次。MUST NOT 凭记忆推理判定。
 
 ${CODEGRAPH_CALL_DISCIPLINE}
 
 ${CODEGRAPH_BUSY_LADDER}
 
 ${CODEGRAPH_CLI_BOUNDARY}
+
+${renderCodegraphReleaseProtocol({ withCli: true })}
 
 - 可用时用主通道 \`codegraph_explore\` 获取模块与符号结构；\`codegraph_files\` / \`codegraph_search\` / \`codegraph_context\` 为宿主暴露时可选
 - 该技能是信息基础的可选来源，MUST NOT 写成必须依赖；无索引亦 MUST NOT 阻断流程

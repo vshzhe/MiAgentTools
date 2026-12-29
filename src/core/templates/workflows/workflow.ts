@@ -7,6 +7,7 @@ import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { GATE_PROTOCOL_PREAMBLE, renderGateWhitelistSection } from '../prompt-gate.js';
 import { CODEGRAPH_MCP, skillDelegation } from '../tool-whitelist.js';
+import { renderCodegraphReleaseProtocol } from '../codegraph-protocol.js';
 import { VERIFY_THRESHOLD, renderVerifyChecklist, renderVerifyThreshold } from '../verify-checklist.js';
 import {
     GATE_SKIP_IDS,
@@ -265,6 +266,8 @@ Pending 段含符号时，影响分析始终运行，不询问用户。
 
 **来源优先**：探索产物已含经用户确认的影响面结论（分布在 \`## Decisions\` / \`## 边界场景\` / \`## Pending\`）时，MUST 以其为基线做增补，MUST NOT 重新发散或改写既有条目。
 
+**CodeGraph 任务后状态归还**：任务操作完成后执行一次 \`iagent codegraph cleanup --json\` 并记录结果（完整协议见 \`references/codegraph-release.md\`）。
+
 **影响面结果结构**：
 \`\`\`
 {
@@ -467,6 +470,7 @@ Phase 2.0 预迁移验证与影响分析完成后，探索文件迁移与全部�
             { path: 'references/verification-protocol.md', content: VERIFICATION_PROTOCOL_FULL },
             { path: 'references/paper-trail-handoff.md', content: PAPER_TRAIL_HANDOFF_FULL },
             { path: 'references/review-protocol.md', content: REVIEW_PROTOCOL_FULL },
+            { path: 'references/codegraph-release.md', content: renderCodegraphReleaseProtocol({ withCli: true }) },
         ],
     };
 }
