@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [5.19.0] - 2026-12-29
+
+### Added
+
+- **Python 技术栈审查档案补全**（`src/core/templates/review-stacks.ts`）：新增 `fastapi`（`APIRouter` / `Depends` / OAuth2 / CORS / `UploadFile` / 异步）、`drf`（serializer 校验、认证 / 权限 / 限流、对象级权限）、`sqlalchemy`（`text()` / `bindparams`、Session / 事务、`joinedload` / `selectinload`、Alembic）、`celery`（幂等、`transaction.on_commit`、JSON 序列化、worker 并发）、`pydantic`（`field_validator`、`response_model`、`Field(exclude=True)`）档案；加厚 `django` / `flask` / `python` 档案至 R1-R9（模板转义、安全配置、ORM 注入、Cookie / HSTS、`raw()` / `extra()`、文件上传、Werkzeug debugger 等）。
+- **Python 依赖事实抽取修复**（`src/core/project-scan.ts`）：支持 PEP 621 `pyproject.toml`（`dependencies` / `optional-dependencies` 多行数组）与 Poetry（`tool.poetry.dependencies` / group）键名；`requirements.txt` 支持 extras 行（`uvicorn[standard]>=0.29`）、下划线名归一化并跳过注释 / 选项行。
+- 派生信号与 context 回退扩展：`fastapi` / `starlette` / `djangorestframework` / `sqlalchemy` / `flask-sqlalchemy` / `sqlmodel` / `alembic` / `celery` / `pydantic` 等识别；新增 9 个回归用例（123 文件 / 2675 用例全通过）。
+- 同步 `skills/**` references 快照与 `docs/project` 文档锚点 / 测试规模。
+
 ## [5.18.0] - 2026-12-29
 
 ### Added
@@ -2607,7 +2616,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.18.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.19.0...HEAD
+[5.19.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.18.0...v5.19.0
 [5.18.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.17.0...v5.18.0
 [5.17.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.2...v5.17.0
 [5.16.2]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.1...v5.16.2

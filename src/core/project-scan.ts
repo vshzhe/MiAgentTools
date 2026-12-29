@@ -475,14 +475,90 @@ function describeBuildFacts(kind: string, absFile: string, relPath: string, sink
     // python 生态（pyproject.toml / requirements.txt）：记录依赖名
     // 去重排序，避免同一依赖在多行出现时产生重复事实（facts 为集合语义）
     facts.push(`build:${kind.toLowerCase()}`);
-    const pyDeps = new Set<string>();
-    for (const match of content.matchAll(/^\s*([A-Za-z][\w.\-]*)\s*(?:[<>=!~]=|$)/gm)) {
-        pyDeps.add(match[1].toLowerCase());
-    }
+    const pyDeps = new Set<string>(extractPythonDependencyNames(content, kind));
     for (const name of [...pyDeps].sort()) {
         facts.push(`dep:${name}`);
     }
     return facts;
+}
+
+/** Python 依赖名归一化：小写 + 下划线转连字符（PEP 503 风格） */
+function normalizePythonDepName(name: string): string {
+    return name.trim().toLowerCase().replace(/_/g, '-');
+}
+
+/** 从 PEP 508 依赖描述中提取包名（`fastapi>=0.110` → `fastapi`） */
+function collectPythonRequirementSpec(spec: string, target: Set<string>): void {
+    const matched = /^\s*([A-Za-z][A-Za-z0-9_.\-]*)/.exec(spec);
+    if (matched === null) return;
+    const name = normalizePythonDepName(matched[1]);
+    if (name !== '' && name !== 'python') {
+        target.add(name);
+    }
+}
+
+/**
+ * 抽取 Python 依赖名（不推断框架，仅记录构件名事实）。
+ *
+ * - `pyproject.toml`：支持 PEP 621 `[project]` 的 `dependencies` / `optional-dependencies`
+ *   数组（含多行与单行），以及 Poetry `[tool.poetry.dependencies]` /
+ *   `[tool.poetry.group.<name>.dependencies]` 键名；
+ * - `requirements.txt`：逐行解析（支持 `name[extras]>=ver`、行内注释与环境标记，跳过 `-r` 等选项行）。
+ */
+function extractPythonDependencyNames(content: string, kind: string): string[] {
+    const names = new Set<string>();
+    const collectQuoted = (line: string): void => {
+        for (const match of line.matchAll(/['"]([^'"]+)['"]/g)) {
+            collectPythonRequirementSpec(match[1], names);
+        }
+    };
+    if (kind === 'pyproject') {
+        const lines = content.split(/\r?\n/);
+        let section = '';
+        let inDependenciesArray = false;
+        for (const raw of lines) {
+            const line = raw.trim();
+            if (inDependenciesArray) {
+                collectQuoted(line);
+                if (line.includes(']')) inDependenciesArray = false;
+                continue;
+            }
+            const sectionMatch = /^\[([^\]]+)\]/.exec(line);
+            if (sectionMatch !== null) {
+                section = sectionMatch[1].trim().toLowerCase();
+                continue;
+            }
+            const dependenciesArray = /^dependencies\s*=\s*\[(.*)$/.exec(line);
+            if (dependenciesArray !== null) {
+                collectQuoted(dependenciesArray[1]);
+                inDependenciesArray = !dependenciesArray[1].includes(']');
+                continue;
+            }
+            if (section === 'project.optional-dependencies') {
+                const optionalArray = /^[A-Za-z0-9_.\-]+\s*=\s*\[(.*)$/.exec(line);
+                if (optionalArray !== null) {
+                    collectQuoted(optionalArray[1]);
+                    inDependenciesArray = !optionalArray[1].includes(']');
+                    continue;
+                }
+            }
+            if (
+                section === 'tool.poetry.dependencies' ||
+                section === 'tool.poetry.dev-dependencies' ||
+                /^tool\.poetry\.group\.[^.]+\.dependencies$/.test(section)
+            ) {
+                const key = /^([A-Za-z][A-Za-z0-9_.\-]*)\s*=/.exec(line);
+                if (key !== null) collectPythonRequirementSpec(key[1], names);
+            }
+        }
+        return [...names].sort();
+    }
+    for (const raw of content.split(/\r?\n/)) {
+        const line = raw.replace(/#.*$/, '').trim();
+        if (line === '' || line.startsWith('-')) continue;
+        collectPythonRequirementSpec(line, names);
+    }
+    return [...names].sort();
 }
 
 /** 构建设施 evidence：Ant 解析 default 与 target 名；其余只给形态说明（不推断框架） */

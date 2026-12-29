@@ -338,3 +338,81 @@ describe('Node 技术栈档案与专项检查项补全', () => {
         expect(result.warnings.some((warning) => warning.includes('context'))).toBe(true);
     });
 });
+
+describe('Python 技术栈档案与专项检查项补全', () => {
+    const sig = (facts: string[]) => ({
+        signals: {
+            languages: [{ extension: '.py', count: 12 }],
+            build: [{ file: 'pyproject.toml', facts }],
+        },
+    });
+
+    it('Django + DRF 项目命中 django / drf 档案并覆盖安全配置与权限检查', () => {
+        const result = resolveReviewStacks(sig(['dep:django', 'dep:djangorestframework']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['python', 'django', 'drf']),
+        );
+        expect(result.checks.R5?.some((check) => check.includes('SESSION_COOKIE_SECURE'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('raw()'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('DEFAULT_PERMISSION_CLASSES'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('AllowAny'))).toBe(true);
+    });
+
+    it('FastAPI + Pydantic 项目命中 fastapi / pydantic 档案并覆盖依赖注入与脱敏', () => {
+        const result = resolveReviewStacks(sig(['dep:fastapi', 'dep:uvicorn', 'dep:pydantic']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['python', 'fastapi', 'pydantic']),
+        );
+        expect(result.checks.R3?.some((check) => check.includes('APIRouter'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('Depends'))).toBe(true);
+        expect(result.checks.R5?.some((check) => check.includes('response_model'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('UploadFile'))).toBe(true);
+        expect(result.checks.R5?.some((check) => check.includes('Field(exclude=True)'))).toBe(true);
+    });
+
+    it('Flask + SQLAlchemy / Alembic 项目命中对应档案', () => {
+        const result = resolveReviewStacks(sig(['dep:flask', 'dep:flask-sqlalchemy', 'dep:alembic']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['python', 'flask', 'sqlalchemy']),
+        );
+        expect(result.checks.R3?.some((check) => check.includes('before_request'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('Werkzeug'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('bindparams'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('joinedload'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('Alembic'))).toBe(true);
+    });
+
+    it('Celery 项目命中 celery 档案并覆盖序列化 / 重试 / worker 并发', () => {
+        const result = resolveReviewStacks(sig(['dep:celery']));
+        expect(result.stacks.map((stack) => stack.id)).toContain('celery');
+        expect(result.checks.R3?.some((check) => check.includes('transaction.on_commit'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('序列化器固定为 `json`'))).toBe(true);
+        expect(result.checks.R7?.some((check) => check.includes('worker_prefetch_multiplier'))).toBe(true);
+    });
+
+    it('Python 通用检查项扩展覆盖 R1-R9', () => {
+        const result = resolveReviewStacks(sig(['dep:sqlalchemy']));
+        expect(result.checks.R1?.some((check) => check.includes('`is` vs `==`'))).toBe(true);
+        expect(result.checks.R1?.some((check) => check.includes('`Decimal`'))).toBe(true);
+        expect(result.checks.R2?.some((check) => check.includes('Jinja2'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('async def'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('pymongo'))).toBe(true);
+        expect(result.checks.R5?.some((check) => check.includes('python-dotenv'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('subprocess'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('defusedxml'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('passlib'))).toBe(true);
+        expect(result.checks.R7?.some((check) => check.includes('pandas'))).toBe(true);
+        expect(result.checks.R8?.some((check) => check.includes('ruff'))).toBe(true);
+        expect(result.checks.R9?.some((check) => check.includes('poetry.lock'))).toBe(true);
+        expect(result.checks.R9?.some((check) => check.includes('ASGI'))).toBe(true);
+    });
+
+    it('context 回退识别 FastAPI / SQLAlchemy / Celery / Pydantic / DRF 关键词', () => {
+        const result = resolveReviewStacks({
+            contextText: 'Python FastAPI + SQLAlchemy + Celery + Pydantic + DRF',
+        });
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['python', 'fastapi', 'sqlalchemy', 'celery', 'pydantic', 'drf']),
+        );
+    });
+});

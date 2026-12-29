@@ -770,3 +770,69 @@ describe('1.13 iagent init 端到端（扫描注入路径）', () => {
         expect(stdout).toContain('--no-scan-ignore');
     });
 });
+
+describe('Python 依赖事实抽取（pyproject / requirements）', () => {
+    it('PEP 621 pyproject.toml 抽取 dependencies / optional-dependencies（含多行）', () => {
+        const root = makeProject('pyproject-pep621');
+        write(
+            root,
+            'pyproject.toml',
+            [
+                '[project]',
+                'name = "demo"',
+                'dependencies = [',
+                '  "fastapi>=0.110",',
+                '  "django==4.2",',
+                ']',
+                '',
+                '[project.optional-dependencies]',
+                'dev = ["pytest>=8"]',
+            ].join('\n')
+        );
+
+        const report = scanProject(root);
+        const facts = report.signals.build.find((item) => item.file === 'pyproject.toml')?.facts ?? [];
+
+        expect(facts).toEqual(expect.arrayContaining(['build:pyproject', 'dep:fastapi', 'dep:django', 'dep:pytest']));
+        expect(facts).not.toContain('dep:python');
+    });
+
+    it('Poetry pyproject 抽取 tool.poetry.dependencies 键名（忽略 python 约束）', () => {
+        const root = makeProject('pyproject-poetry');
+        write(
+            root,
+            'pyproject.toml',
+            [
+                '[tool.poetry.dependencies]',
+                'python = "^3.11"',
+                'Django = "^4.2"',
+                'djangorestframework = "^3.14"',
+                '',
+                '[tool.poetry.group.dev.dependencies]',
+                'pytest = "^8.0"',
+            ].join('\n')
+        );
+
+        const report = scanProject(root);
+        const facts = report.signals.build.find((item) => item.file === 'pyproject.toml')?.facts ?? [];
+
+        expect(facts).toEqual(
+            expect.arrayContaining(['dep:django', 'dep:djangorestframework', 'dep:pytest'])
+        );
+        expect(facts).not.toContain('dep:python');
+    });
+
+    it('requirements.txt 支持 extras / 下划线归一化 / 注释与选项行跳过', () => {
+        const root = makeProject('requirements');
+        write(
+            root,
+            'requirements.txt',
+            ['Django==4.2', 'uvicorn[standard]>=0.29', 'flask_sqlalchemy>=3.0', '# comment', '-r base.txt', ''].join('\n')
+        );
+
+        const report = scanProject(root);
+        const facts = report.signals.build.find((item) => item.file === 'requirements.txt')?.facts ?? [];
+
+        expect(facts).toEqual(expect.arrayContaining(['dep:django', 'dep:uvicorn', 'dep:flask-sqlalchemy']));
+    });
+});

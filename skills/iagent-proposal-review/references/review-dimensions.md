@@ -163,8 +163,13 @@
 | `sequelize` | Sequelize | 依赖 `sequelize` / `sequelize-typescript` | 查询参数化、模型定义、事务与迁移 |
 | `mongoose` | Mongoose | 依赖 `mongoose` / `@nestjs/mongoose` | Schema 校验、查询操作符与 NoSQL 注入防护 |
 | `python` | Python | 语言扩展名 `.py` | 语言正确性、Web 分层、ORM / SQL、安全漏洞与版本兼容 |
+| `fastapi` | FastAPI | 依赖 `fastapi` / `starlette` | 路由与依赖注入、OAuth2 / JWT、CORS、异步与契约输出 |
 | `django` | Django | 依赖 `django` | 视图 / 序列化校验、ORM 查询与迁移、配置与模板安全 |
+| `drf` | DRF 接口 | 依赖 `djangorestframework` | DRF 序列化校验、认证 / 权限 / 限流与视图集 |
 | `flask` | Flask | 依赖 `flask` | 蓝图分层、请求钩子鉴权、模板与配置安全 |
+| `sqlalchemy` | SQLAlchemy | 依赖 `sqlalchemy` / `flask-sqlalchemy` / `sqlmodel` / `alembic` | Session / 事务、查询参数化、加载策略与 Alembic 迁移 |
+| `celery` | Celery | 依赖 `celery` | 任务幂等、序列化、重试与 worker 并发 |
+| `pydantic` | Pydantic | 依赖 `pydantic` / `pydantic-settings` | 模型校验、数据契约与敏感字段输出控制 |
 
 ### 逐栈附加检查项
 
@@ -499,37 +504,176 @@
 - **R1**：
   - 可变默认参数、异常捕获范围与 `None` 处理
   - 类型标注与异步调用
+  - `is` vs `==`、闭包晚绑定与浅 / 深拷贝差异
+  - 金额与精度使用 `Decimal`、`datetime` 时区感知与排除朴素时间
+  - `dataclass` 相等 / 排序契约与生成器耗尽边界
+- **R2**：
+  - Jinja2 / Django 模板自动转义与 `|safe` / `mark_safe` 使用边界
+  - 禁止 `{% autoescape off %}` 与 `render_template_string` 处理用户输入
 - **R3**：
   - 路由 / 视图分层、参数校验（`serializers` / `pydantic`）、事务（`atomic`）、鉴权装饰器 / 中间件
+  - 请求校验失败的错误响应形态与统一异常处理
+  - CORS 配置、Cookie 安全标志与会话 / JWT 校验
+  - `async def` 内禁止同步阻塞调用（`requests` / 同步文件 / 同步 DB）
 - **R4**：
   - ORM 原生 SQL 拼接与参数化、`N+1` 查询（`select_related` / `prefetch_related`）、迁移脚本
+  - 事务边界（`atomic` / `Session`）与回滚、连接池配置
+  - NoSQL（`pymongo` / `motor`）操作符注入与查询条件类型收敛
+  - 批量写入分批与索引 / 执行计划评估
 - **R5**：
   - 日志 / 响应脱敏、密钥外部化、数据权限过滤
+  - `.env` / `python-dotenv` 与框架安全配置（`SECRET_KEY` / `DEBUG` / `ALLOWED_HOSTS`）
+  - `response_model` / 序列化排除敏感字段（密码 / 令牌）
 - **R6**：
   - `pickle` / `yaml.load` 反序列化、`eval` / `exec`、模板 `|safe` 转义、CSRF / SSRF、依赖漏洞（`pip-audit`）、文件上传
+  - `subprocess` 的 `shell=True` 与 `os.system` 命令注入
+  - `yaml.safe_load`、`marshal` / `dill` 反序列化与 `lxml` / `defusedxml` XXE
+  - 密码哈希（`passlib` / `bcrypt` / `argon2`）与 JWT 校验（算法 / 过期 / 密钥）
+  - 路径穿越（`os.path.join` 与用户输入）与模板注入（Jinja2 / SSTI）
 - **R7**：
   - 循环内查询、生成器 / 分页与缓存
+  - 事件循环阻塞（`async def` 同步 I/O）、连接池配置与缓存击穿
+  - 大数据 / `pandas` 内存占用与流式处理
 - **R8**：
   - 命名与模块职责、类型标注一致性
+  - `ruff` / `flake8` / `mypy` / `black` 配置符合度、循环导入与包边界
+  - `__all__` 导出与死代码
 - **R9**：
   - Python 版本与框架版本、依赖锁定
+  - `requirements.txt` / `poetry.lock` / `uv.lock` 一致性、extras 与 `pyproject.toml` 约束
+  - WSGI / ASGI 运行时兼容与框架主版本升级影响
+
+### fastapi FastAPI
+
+- **覆盖**：路由与依赖注入、OAuth2 / JWT、CORS、异步与契约输出
+- **R3**：
+  - `APIRouter` 分层、`Depends` 依赖注入与 `response_model` 输出约束
+  - OAuth2 / JWT 鉴权依赖、权限校验与密码哈希（`passlib` / `bcrypt`）
+  - `CORSMiddleware` 配置（通配与 `allow_credentials` 组合）、异常处理器（`HTTPException` / `exception_handler`）
+  - `async def` 路由内的同步阻塞调用（同步 DB / `requests` / 文件 I/O）
+- **R4**：
+  - SQLAlchemy / SQLModel 会话边界、`text()` 参数绑定与原始 SQL 拼接
+  - `N+1` 与 `joinedload` / `selectinload`、Alembic 迁移脚本
+- **R5**：
+  - `response_model` 排除密码 / 令牌字段与 Pydantic 序列化脱敏
+  - `.env` / `Settings`（`pydantic-settings`）密钥外部化与日志脱敏
+- **R6**：
+  - 认证依赖缺失（未加 `Depends` 鉴权）与越权访问、CORS 通配
+  - 文件上传（`UploadFile`）类型 / 大小 / 路径校验、SSRF（`httpx` / `requests`）
+  - 依赖漏洞（`pip-audit`）与 JWT 算法 / 密钥校验
+- **R7**：
+  - 同步阻塞调用与事件循环、连接池 / 并发限制、缓存
+- **R9**：
+  - FastAPI / Starlette / Pydantic 主版本兼容与 ASGI 运行时要求
 
 ### django Django
 
 - **覆盖**：视图 / 序列化校验、ORM 查询与迁移、配置与模板安全
+- **R2**：
+  - Django 模板自动转义与 `|safe` / `mark_safe`、`{% autoescape off %}` 边界
+  - 表单 / 分页 / 搜索条件回传与既有页面一致
 - **R3**：
   - `views` 与 `serializers` / `forms` 校验、`@login_required` 与权限类
+  - 中间件顺序、`ALLOWED_HOSTS` 与 `django-admin` 暴露面
+  - 事务（`ATOMIC_REQUESTS` / `transaction.atomic`）与异常处理
+  - DRF 认证类 / 权限类 / 限流配置（启用 DRF 时）
 - **R4**：
   - ORM 查询与 `select_related` / `prefetch_related`、`makemigrations` 迁移
+  - `raw()` / `extra()` / `RawSQL` 参数化与 SQL 注入
+  - `Meta.indexes` / `unique_together` 与 `N+1` 查询
+  - 批量操作（`bulk_create` / `bulk_update`）分批与事务
+- **R5**：
+  - `SECRET_KEY` / `DEBUG` / `ALLOWED_HOSTS` 配置与密钥外部化
+  - `SESSION_COOKIE_SECURE` / `HTTPONLY` / `CSRF_COOKIE_SECURE` 与 HSTS（`SECURE_*`）
+  - 日志 / 异常脱敏与 `PASSWORD_HASHERS` / `AUTH_PASSWORD_VALIDATORS`
 - **R6**：
   - `DEBUG` / `SECRET_KEY` 配置、模板自动转义与 `|safe`、CSRF 中间件
+  - `raw()` / `extra()` SQL 注入与 `mark_safe` XSS
+  - 文件上传（`FileField` / `MEDIA_ROOT`）类型 / 大小 / 路径校验与 SSRF
+  - `SESSION_SERIALIZER`（`pickle` 风险）、`django-admin` 暴露与依赖漏洞
+- **R7**：
+  - QuerySet 惰性求值 / `N+1`、大查询分页与 `iterator()`
+- **R8**：
+  - Django app 边界、循环导入与命名规范
+- **R9**：
+  - Django LTS / Python 版本与 DRF 版本兼容、数据库后端方言
+
+### drf DRF 接口
+
+- **覆盖**：DRF 序列化校验、认证 / 权限 / 限流与视图集
+- **R3**：
+  - `serializer` 字段校验与 `validate_*`、`perform_create` 写入边界
+  - 认证类 / 权限类 / 限流（`DEFAULT_AUTHENTICATION_CLASSES` / `DEFAULT_PERMISSION_CLASSES` / `DEFAULT_THROTTLE_*`）
+  - ViewSet / 路由与分页配置、异常响应统一（`EXCEPTION_HANDLER`）
+- **R4**：
+  - 序列化器 `queryset` 范围过滤与 `select_related` / `prefetch_related`、`N+1`
+- **R5**：
+  - 序列化器输出字段白名单（`fields` / `exclude`）与敏感字段脱敏
+- **R6**：
+  - 鉴权缺失（`AllowAny` / 未登录可写）与对象级权限（`has_object_permission`）
+  - 限流 / 分页与依赖漏洞
+- **R9**：
+  - DRF 与 Django / Python 版本兼容
 
 ### flask Flask
 
 - **覆盖**：蓝图分层、请求钩子鉴权、模板与配置安全
+- **R2**：
+  - Jinja2 模板自动转义与 `|safe`、`render_template_string` 使用边界
 - **R3**：
   - 蓝图与视图分层、`before_request` 鉴权、`FLASK_ENV` 配置
+  - 错误处理器（`errorhandler`）与请求参数校验
+  - CORS 配置、Cookie / Session 安全标志与 CSRF（`Flask-WTF`）
+- **R4**：
+  - Flask-SQLAlchemy 会话 / 事务边界与 `N+1`、迁移（`Flask-Migrate`）
+- **R5**：
+  - `SECRET_KEY` / `app.config` 密钥外部化与日志脱敏
+  - `SESSION_COOKIE_*` / `REMEMBER_COOKIE_*` 安全标志
 - **R6**：
   - `render_template_string` 注入、`SECRET_KEY` 与模板转义
+  - Werkzeug debugger / `app.debug` 生产关闭、文件上传与 SSRF
+  - CSRF / XSS / 依赖漏洞（`pip-audit`）
+- **R7**：
+  - 请求内循环查询与连接池、缓存
+- **R8**：
+  - 蓝图 / 扩展注册与包结构、命名规范
+- **R9**：
+  - Flask / Werkzeug / Python 版本兼容
+
+### sqlalchemy SQLAlchemy
+
+- **覆盖**：Session / 事务、查询参数化、加载策略与 Alembic 迁移
+- **R4**：
+  - SQL 参数化：`text()` 使用 `bindparams` / `:param` 绑定，禁止 f-string 拼接 SQL
+  - `Session` 生命周期与事务边界（`commit` / `rollback`）、连接池配置
+  - 加载策略与 `N+1`（`joinedload` / `selectinload` / `lazy`）
+  - Alembic 迁移脚本与回滚、索引与约束变更
+- **R7**：
+  - Session 复用 / 连接泄漏与批量操作 `bulk_insert_mappings` 性能
+
+### celery Celery
+
+- **覆盖**：任务幂等、序列化、重试与 worker 并发
+- **R3**：
+  - 任务幂等与重复投递防护、事务提交后投递（`transaction.on_commit`）
+  - 任务参数校验与异常重试（`autoretry_for` / `retry_backoff`）
+- **R6**：
+  - 序列化器固定为 `json`（禁用 `pickle` / `yaml`）、broker 凭据与结果后端访问控制
+- **R7**：
+  - worker 并发 / 预取（`worker_prefetch_multiplier`）、大任务分批与超时（`time_limit` / `soft_time_limit`）
+- **R9**：
+  - Celery / broker / Python 版本兼容
+
+### pydantic Pydantic
+
+- **覆盖**：模型校验、数据契约与敏感字段输出控制
+- **R1**：
+  - 字段类型 / 默认值 / `field_validator` 与 `None` 处理、严格模式（`model_config`）
+- **R3**：
+  - 请求 / 响应模型分离与 `response_model` 输出字段约束
+- **R5**：
+  - 敏感字段 `Field(exclude=True)` / `repr=False` 与响应模型脱敏
+- **R9**：
+  - Pydantic v1 / v2 写法差异（`validator` vs `field_validator`、`dict()` vs `model_dump()`）
 
 安全边界：栈检查项只写漏洞类别、触发条件类别与修复方向，MUST NOT 写入凭据值或可直接复现的攻击载荷；维度 `not-applicable` 时栈检查项不执行、不计入分母。
