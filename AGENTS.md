@@ -348,7 +348,9 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   Venus4A 专用能力（`frontend` JSP 前端、`package` auto-package 打包及其运行时
   `vendor/auto-package-svn/`）已移除；`feature-doc` 的框架档案与 `proposal-review` 的
   语言/框架专项检查改为**运行时按项目实际信息探测**（读 `.iagent/config.yaml` 的 context/rules
-  与既有源码 / 构建文件），**不内置任何框架预设**
+  与既有源码 / 构建文件），**不内置产品 / 内部框架预设**；通用技术栈检查项由确定性信号
+  （`signals.languages` / `build[].facts`）与项目实际信息驱动（单一源 `src/core/templates/review-stacks.ts`，
+  按需加载 `references/review-dimensions.md` 的「技术栈审查档案」）
 - 旧品牌 token（`venus_` / `.venus` / `commands/venus` / `VENUS-COMPLETION` 等）的唯一代码落点是
   `src/core/legacy-migration.ts`（旧值常量与「旧新标识映射表」），**MUST NOT** 在其它生产代码中新增
   旧 token 字面量。`LEGACY_WORKFLOW_ID_MAP` 是该映射表的唯一真源：新增/改名技能后若映射目标与注册表

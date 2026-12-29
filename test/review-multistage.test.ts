@@ -6,12 +6,18 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { getReviewSkillTemplate } from '../src/core/templates/workflows/review.js';
 import { getSpecExploreSkillTemplate } from '../src/core/templates/workflows/spec-explore.js';
 import { getSpecProposeSkillTemplate } from '../src/core/templates/workflows/spec-propose.js';
 import { getSpecApplyChangeSkillTemplate } from '../src/core/templates/workflows/spec-apply.js';
 import { getWorkflowSkillTemplate } from '../src/core/templates/workflows/workflow.js';
 import { getAutoWorkflowSkillTemplate } from '../src/core/templates/workflows/auto-workflow.js';
+import { getProposalReviewSkillTemplate } from '../src/core/templates/workflows/proposal-review.js';
+import { getSpecVerifyProposalSkillTemplate } from '../src/core/templates/workflows/spec-verify-proposal.js';
+import { getProjectInitSkillTemplate } from '../src/core/templates/workflows/project-init.js';
+import { generateSkillContent } from '../src/core/command-generation/index.js';
 
 const review = getReviewSkillTemplate().instructions;
 
@@ -139,5 +145,81 @@ describe('分级阻断阈值', () => {
     it('修复循环上限 3 且禁止新开代理 / 全量重读', () => {
         expect(review).toContain('循环 ≤3');
         expect(review).toContain('MUST NOT 新开验证代理或全量重读');
+    });
+});
+
+describe('技术栈适配与阶段接入（enhance-review-stack-adaptation）', () => {
+    it('review 正文含技术栈解析与通用回退，栈检查项由 references 承载', () => {
+        expect(review).toContain('signals.languages');
+        expect(review).toContain('build[].facts');
+        expect(review).toContain('resolveReviewPlan');
+        expect(review).toContain('技术栈审查档案');
+        expect(review).toContain('未知技术栈回退通用 R1-R9');
+        expect(review).toContain('references/review-dimensions.md');
+        expect(review).not.toContain('ObjectInputStream');
+        const reference = getReviewSkillTemplate().references?.find(
+            (ref) => ref.path === 'references/review-dimensions.md',
+        );
+        expect(reference?.content).toContain('技术栈审查档案');
+        expect(reference?.content).toContain('ObjectInputStream');
+    });
+
+    it('proposal-review 清单按项目类型条件化、修正过期路径并同步 AGENTS 措辞', () => {
+        const proposalReview = getProposalReviewSkillTemplate().instructions;
+        expect(proposalReview).toContain('项目类型条件化');
+        expect(proposalReview).toContain('[legacy-web]');
+        expect(proposalReview).toContain('projectType=legacy-web');
+        expect(proposalReview).not.toContain('openspec/config.yaml');
+        expect(proposalReview).toContain('.iagent/config.yaml');
+        expect(proposalReview).toContain('不内置产品 / 内部框架预设');
+        const agents = fs.readFileSync(path.resolve('AGENTS.md'), 'utf8');
+        expect(agents).toContain('不内置产品 / 内部框架预设');
+        expect(agents).not.toContain('不内置任何框架预设');
+    });
+
+    it('探索 1.5.5 设计阶段审查含技术栈适配且不新增停点或门', () => {
+        const template = getSpecExploreSkillTemplate();
+        const explore = template.instructions;
+        const exploreFull = [explore, ...(template.references ?? []).map((ref) => ref.content)].join('\n');
+        expect(explore).toContain('设计阶段审查镜头');
+        expect(explore).toContain('不新增停点');
+        expect(exploreFull).toContain('resolveReviewPlan');
+        expect(exploreFull).toContain('signals.languages');
+        expect(exploreFull).toContain('技术栈审查档案');
+        expect(exploreFull).not.toMatch(/⛔ GATE:[^\n]*(技术栈|审查)/);
+    });
+
+    it('提案 5.1.a.1 自检覆盖全适用维度与技术栈且符合尺寸预算', () => {
+        const template = getSpecProposeSkillTemplate();
+        const propose = template.instructions;
+        expect(propose).toContain('5.1.a.1 设计阶段审查自检');
+        expect(propose).toContain('全部适用维度');
+        expect(propose).toContain('技术栈审查档案');
+        expect(propose).toContain('MUST NOT 新增用户确认门');
+        const generated = generateSkillContent(template, 'snapshot').fileContent;
+        expect(generated.split('\n').length).toBeLessThanOrEqual(500);
+        expect(generated.length).toBeLessThanOrEqual(24000);
+    });
+
+    it('验证门技术栈检测改读统一基线且符合尺寸预算', () => {
+        const template = getSpecVerifyProposalSkillTemplate();
+        const verify = template.instructions;
+        expect(verify).toContain('.iagent/scan-baseline.json');
+        expect(verify).toContain('.iagent/config.yaml');
+        expect(verify).toContain('技术栈审查档案');
+        expect((verify.match(/openspec\/config\.yaml/g) ?? []).length).toBeLessThanOrEqual(1);
+        expect(verify).not.toContain('解析 `openspec/config.yaml`');
+        const generated = generateSkillContent(template, 'snapshot').fileContent;
+        expect(generated.split('\n').length).toBeLessThanOrEqual(500);
+        expect(generated.length).toBeLessThanOrEqual(24000);
+    });
+
+    it('project-init 第 10 步含按技术栈蒸馏 review 规则', () => {
+        const init = getProjectInitSkillTemplate().instructions;
+        expect(init).toContain('审查规则（review）');
+        expect(init).toContain('review-stacks');
+        expect(init).toContain('人工域');
+        expect(init).toContain('非阻断');
+        expect(init).toContain('MUST NOT 重新序列化 YAML');
     });
 });

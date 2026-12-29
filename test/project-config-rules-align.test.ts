@@ -38,6 +38,7 @@ const BASE_CONFIG = [
     '  - coding-rules',
     '  - testing-rules',
     '  - spec',
+    '  - review',
     '',
     '# 尾部注释与未知段',
     'customSection:',
@@ -70,9 +71,11 @@ describe('alignRulesInConfig', () => {
             const result = alignRulesInConfig(root);
 
             expect(result.state).toBe('aligned');
-            expect(result.added).toEqual(['impl', 'test']);
+            expect(result.added).toEqual(['impl', 'test', 'review']);
             const written = fs.readFileSync(configPath, 'utf8');
-            expect(written).toContain(['rules:', '  - spec', '  - impl', '  - test'].join('\n'));
+            expect(written).toContain(
+                ['rules:', '  - spec', '  - impl', '  - test', '  - review'].join('\n')
+            );
             expect(written).toContain('context: |');
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
@@ -89,10 +92,12 @@ describe('alignRulesInConfig', () => {
 
             const result = alignRulesInConfig(root);
 
-            expect(result.added).toEqual(['impl', 'test']);
+            expect(result.added).toEqual(['impl', 'test', 'review']);
             const written = fs.readFileSync(configPath, 'utf8');
             // 未知条目逐字保留在原位，缺失类型追加在后
-            expect(written).toContain(['rules:', '  - custom-rule', '  - spec', '  - impl', '  - test'].join('\n'));
+            expect(written).toContain(
+                ['rules:', '  - custom-rule', '  - spec', '  - impl', '  - test', '  - review'].join('\n')
+            );
             expect(written).toContain('tools:\n  - claude');
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
@@ -107,9 +112,9 @@ describe('alignRulesInConfig', () => {
             const result = alignRulesInConfig(root);
 
             expect(result.state).toBe('aligned');
-            expect(result.added).toEqual(['impl', 'test', 'spec']);
+            expect(result.added).toEqual(['impl', 'test', 'spec', 'review']);
             const written = fs.readFileSync(configPath, 'utf8');
-            expect(written).toContain('rules:\n  - impl\n  - test\n  - spec');
+            expect(written).toContain('rules:\n  - impl\n  - test\n  - spec\n  - review');
             expect(written).toContain('# 头部注释');
             expect(written).toContain('tools:\n  - claude');
         } finally {
@@ -125,9 +130,11 @@ describe('alignRulesInConfig', () => {
 
             const result = alignRulesInConfig(root);
 
-            expect(result.added).toEqual(['test', 'spec']);
+            expect(result.added).toEqual(['test', 'spec', 'review']);
             const written = fs.readFileSync(configPath, 'utf8');
-            expect(written).toContain(['rules:', '  - impl', '  - test', '  - spec'].join('\n'));
+            expect(written).toContain(
+                ['rules:', '  - impl', '  - test', '  - spec', '  - review'].join('\n')
+            );
             expect(readProjectConfig(root)?.missingRuleFiles).toContain('impl');
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
@@ -248,9 +255,11 @@ describe('init / update 端点接入对齐（任务 7.3）', () => {
             const result = runUpdate(root, { tools: 'claude' });
 
             expect(result.ruleAlign.state).toBe('aligned');
-            expect(result.ruleAlign.added).toEqual(['impl', 'test']);
+            expect(result.ruleAlign.added).toEqual(['impl', 'test', 'review']);
             const written = fs.readFileSync(configPath, 'utf8');
-            expect(written).toContain(['rules:', '  - spec', '  - impl', '  - test'].join('\n'));
+            expect(written).toContain(
+                ['rules:', '  - spec', '  - impl', '  - test', '  - review'].join('\n')
+            );
 
             // 第二次 update：已对齐 → unchanged，字节不变
             const before = fs.readFileSync(configPath, 'utf8');
@@ -267,7 +276,7 @@ describe('YAML 块序列形态的读取与对齐口径一致（审查 C1/C2/W1�
     it('零缩进序列：读取可见且对齐为零写入（不产生重复条目）', () => {
         const root = makeRoot();
         try {
-            const configPath = writeConfig(root, ['rules:', '- impl', '- test', '- spec', 'tools:', '  - claude', ''].join('\n'));
+            const configPath = writeConfig(root, ['rules:', '- impl', '- test', '- spec', '- review', 'tools:', '  - claude', ''].join('\n'));
             const before = fs.readFileSync(configPath, 'utf8');
 
             const result = alignRulesInConfig(root);
@@ -286,10 +295,11 @@ describe('YAML 块序列形态的读取与对齐口径一致（审查 C1/C2/W1�
 
             const first = alignRulesInConfig(root);
             expect(first.state).toBe('aligned');
-            expect(first.added).toEqual(['spec']);
+            expect(first.added).toEqual(['spec', 'review']);
             const written = fs.readFileSync(configPath, 'utf8');
             expect(written.match(/- test/g)).toHaveLength(1);
             expect(written).toContain('  - spec');
+            expect(written).toContain('  - review');
 
             const second = alignRulesInConfig(root);
             expect(second.state).toBe('unchanged');
@@ -306,10 +316,11 @@ describe('YAML 块序列形态的读取与对齐口径一致（审查 C1/C2/W1�
 
             const result = alignRulesInConfig(root);
 
-            expect(result.added).toEqual(['test', 'spec']);
+            expect(result.added).toEqual(['test', 'spec', 'review']);
             const written = fs.readFileSync(configPath, 'utf8');
             expect(written.match(/- impl/g)).toHaveLength(1);
             expect(written.match(/- test/g)).toHaveLength(1);
+            expect(written.match(/- review/g)).toHaveLength(1);
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
         }
@@ -328,7 +339,9 @@ describe('YAML 块序列形态的读取与对齐口径一致（审查 C1/C2/W1�
             const written = fs.readFileSync(configPath, 'utf8');
             expect(written).toContain('# 段尾注释');
             expect(written).toContain('tools:\n  - claude');
-            expect(written).toContain(['rules:', '  - spec', '  - impl', '  - test'].join('\n'));
+            expect(written).toContain(
+                ['rules:', '  - spec', '  - impl', '  - test', '  - review'].join('\n')
+            );
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
         }

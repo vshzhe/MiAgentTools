@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:9b220f42ea46b47c7095a71ed9fe19c1e93823881a2b513bb9fa596707bc01b9"
+  generatedFingerprint: "sha256:5ec55b80ca633775997d92877ebae6ac1617399bee7c1cf3b4d6074fa9579271"
 ---
 
 初始化项目 —— 读扫描基线 → 五类语义扫描 → 逐份确认 → 落盘 → 回写 context → 蒸馏规则。
@@ -217,6 +217,7 @@ ego lite 是 web 前端项目 UI 自动操作验证（`iagent-test` 的 UI 层�
 - **文件存在但无人工域区间**：在常量块之后**追加**一对空人工域骨架区间（标记对 + `#` 指引行）并记 WARN，再把蒸馏行写入该区间 —— 不改写常量块，也 MUST NOT 要求用户先跑 `iagent update`
 - **区间内既有内容**：整合而非覆盖 —— 用户先前手写的规则行逐字保留，新增条目在其后追加或与其合并同义项
 - **测试规则**：有测试代码时蒸馏框架、命名与目录约定（如 `*Test.java` / `test/`）；无任何测试代码或测试目录时保留占位兜底行「（待补充）测试框架与既有用例保持一致」，并在汇报中注明「未发现测试代码，规则为占位」
+- **审查规则（review）**：追加到 `.iagent/rules/review.md` 的人工域区间内 —— 按扫描基线（`signals.languages` / `build[].facts`，缺失时以 `context` 关键词回退）与 `review-stacks` 同一技术栈映射确定命中的技术栈，把该栈的通用审查规则行写入人工域（如 Java：`MyBatis` 参数化与 `${}` 注入、MVC 分层、反序列化与依赖漏洞；Node：异步错误处理、原型污染与依赖审计）。无技术栈信号时 MUST NOT 编造栈规则，仅保留通用常量行；人工域逐字保留、常量域不可触碰、目标文件缺失时按 init 同源模板补建、失败记 WARN 非阻断；配置回写沿用逐行段替换，MUST NOT 重新序列化 YAML
 - **非阻断**：扫描或写入失败一律记 WARN 继续，MUST NOT 中断流程、MUST NOT 使流程以失败收场
 - **不新增委派与工具授权**：本步骤只用 Read / Glob / Grep / Write
 

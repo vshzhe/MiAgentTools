@@ -47,7 +47,7 @@
    5. **写入规则与条件派发（强制判定顺序）**：写不同文件的任务 MAY 在同一回合发起；写同一文件的任务 MUST 串行。**仅当同时满足三条件**才 MAY 按单元派发子代理：① 宿主协商声明 `delegate`；② 本批单元数 ≥ 3；③ 各单元目标文件集合两两不相交。任一不满足 / 任一子代理失败 / 宿主能力降级 → **立即回退内联**（MUST NOT 重试派发）；`apply.maxParallelSubagents` 缺省 1 时完全不派发。派发使用 Stage Envelope（路径 + 结构化字段）与四列回执 `<task id> | <status> | <output file> | <public signature>`，主 agent 串行合并回执并集中勾选。MUST NOT 把内联执行表述为委派完成，MUST NOT 把委派执行表述为独立上下文的并行代码生成
    6. **批后收束**：对照任务需求核验结果 → 由你集中更新 tasks.md（`- [ ]` → `- [x]`，仅限已确认完成的任务）→ 向 handoff 包 `## 已产出（跨单元可见）` 与 `apply-progress.md` 追加本批产出文件与公开签名
    6.5 **批后编译检查**（`compileCheck.incremental=true` 时）：复用收尾全量的同一条命令对**本批改动模块**执行检查 → 失败进入自动修复循环（与收尾全量同一重试预算）→ 耗尽即写 `fail` 证据并**暂停**（MUST NOT 继续后续批次、MUST NOT 进入 Step 9）；`incremental=false` 时跳过并说明「仅做收尾全量检查」→ 通过后进入下一批
-   6.6 **批后增量审查（强制，顺序在 6.5 编译检查之后）**：按 R1-R9 审查**本批改动文件**（增量，MUST NOT 全量重扫、MUST NOT 重跑已通过批次）；维度单一源 `src/core/templates/review-dimensions.ts`，细则 `references/review-dimensions.md`。**P0 阻断本批**：同一主上下文按 fixDiff 修复 ≤3 次，耗尽 → 暂停并报告 `文件:行`，该批任务 MUST NOT 勾选为 `[x]`、MUST NOT 进入后续批次；P1/P2 记录不阻断。结论追加到 `.openspec-tmp/pipeline-<change-name>/review-report.md`（`stage=implement` 列）。编译失败时审查延后到编译通过后，MUST NOT 叠加双重阻断、MUST NOT 因编译失败跳过审查
+   6.6 **批后增量审查（强制，顺序在 6.5 编译检查之后）**：按 R1-R9 审查**本批改动文件**（增量，MUST NOT 全量重扫、MUST NOT 重跑已通过批次），并应用命中的技术栈附加检查项；维度单一源 `src/core/templates/review-dimensions.ts`，细则 `references/review-dimensions.md`（含技术栈审查档案）。**P0 阻断本批**：同一主上下文按 fixDiff 修复 ≤3 次，耗尽 → 暂停并报告 `文件:行`，该批任务 MUST NOT 勾选为 `[x]`、MUST NOT 进入后续批次；P1/P2 记录不阻断。结论追加到 `.openspec-tmp/pipeline-<change-name>/review-report.md`（`stage=implement` 列）。编译失败时审查延后到编译通过后，MUST NOT 叠加双重阻断、MUST NOT 因编译失败跳过审查
    7. **失败任务**：由你串行重试该失败任务一次 → 若重试仍失败，暂停并向用户报告（该任务保持未勾选 `- [ ]`）
 
    **进度与读取纪律（主 agent 职责）：**

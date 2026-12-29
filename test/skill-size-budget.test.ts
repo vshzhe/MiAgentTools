@@ -179,11 +179,15 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //     spec_archive +317 / workflow +552 / auto_workflow +510 / spec_explore +215 /
         //     spec_update +256 / spec_apply -11（worktree 隔离协议接入与 worktreePath 工作根；
         //     来自 tasks 3.1-3.5 的规格依据功能新增）
+        //   - 2026-12-29 enhance-review-stack-adaptation：project_init +361（第 10 步 review 规则
+        //     蒸馏）、proposal_review +940（项目类型条件化 + 技术栈档案引用 + 措辞修订）、
+        //     review +580（步骤 2 技术栈解析）、spec_propose +229（5.1.a.1 全适用维度自检）；
+        //     均为规格依据的功能新增，R1-R9 / 阈值 / allowedTools 未变
         const FROZEN: Record<string, number> = {
             iagent_debug: 20947,
             iagent_spec_apply: 20356,
-            iagent_project_init: 21325,
-            iagent_spec_propose: 20398,
+            iagent_project_init: 21686,
+            iagent_spec_propose: 20627,
             iagent_spec_archive: 20601,
             iagent_spec_bulk_archive: 19506,
             iagent_workflow: 19721,
@@ -191,14 +195,14 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_spec_verify_proposal: 14363,
             iagent_feature_doc: 12564,
             iagent_migration: 12554,
-            iagent_proposal_review: 12021,
+            iagent_proposal_review: 12961,
             iagent_spec_verify: 11077,
             iagent_migration_check: 10560,
             iagent_requirement_doc: 10302,
             iagent_svn_commit: 9401,
             iagent_spec_explore: 9357,
             iagent_test: 10717,
-            iagent_review: 8027,
+            iagent_review: 8607,
             iagent_frontend_skill_gen: 7277,
             iagent_backend_skill_gen: 6779,
             iagent_spec_update: 5372,

@@ -11,6 +11,12 @@
  */
 
 import type { ProjectType } from '../project-type.js';
+import {
+    renderReviewStacksReference,
+    resolveReviewStacks,
+    type ReviewStackInput,
+    type ReviewStackResolution,
+} from './review-stacks.js';
 
 /** 维度 id（R1-R9；单一源） */
 export const REVIEW_DIMENSION_IDS = [
@@ -250,6 +256,8 @@ ${dimension.checks.map((check) => `  - ${check}`).join('\n')}`).join('\n\n')}
 - 每条发现 MUST 给出 \`文件:行\`（或制品章节锚点）与触发场景；无证据的发现不计级
 - \`not-applicable\` 维度跳过检查、不计入分母、MUST NOT 判为缺陷
 - 安全类发现只写 \`文件:行\`、漏洞类别、触发条件类别与修复方向，MUST NOT 写入可直接复现的攻击载荷
+
+${renderReviewStacksReference()}
 `;
 
 /** 维度适用性计划单元 */
@@ -474,6 +482,52 @@ export function resolveReviewApplicability(
     };
 }
 
+/** 审查适用性计划选项：适用性选项 + 技术栈档案输入 */
+export interface ReviewPlanOptions extends ReviewApplicabilityOptions {
+    /** 技术栈派生输入（扫描基线 signals / contextText） */
+    stackInput?: ReviewStackInput;
+}
+
+/** 审查适用性计划：维度适用性矩阵 + 技术栈审查档案合并结果 */
+export interface ReviewPlan {
+    applicability: ReviewApplicabilityPlan;
+    stacks: ReviewStackResolution;
+    /** 过滤 `not-applicable` 维度后的技术栈附加检查项 */
+    stackChecks: Partial<Record<ReviewDimensionId, string[]>>;
+    warnings: string[];
+}
+
+/**
+ * 合并审查适用性矩阵与技术栈审查档案（纯函数，D2）。
+ *
+ * `not-applicable` 维度的栈检查项不计入计划；未知项目类型 / 未知栈沿用
+ * `resolveReviewApplicability` / `resolveReviewStacks` 的回退与 WARN，不误判维度不适用。
+ */
+export function resolveReviewPlan(
+    projectType: ProjectType | null | undefined,
+    options: ReviewPlanOptions = {},
+): ReviewPlan {
+    const applicability = resolveReviewApplicability(projectType, options);
+    const stackInput: ReviewStackInput =
+        options.stackInput ??
+        (options.contextText !== undefined ? { contextText: options.contextText } : {});
+    const stacks = resolveReviewStacks(stackInput);
+    const stackChecks: Partial<Record<ReviewDimensionId, string[]>> = {};
+    for (const dimension of applicability.dimensions) {
+        if (dimension.status === 'not-applicable') continue;
+        const checks = stacks.checks[dimension.id];
+        if (checks !== undefined && checks.length > 0) {
+            stackChecks[dimension.id] = [...checks];
+        }
+    }
+    return {
+        applicability,
+        stacks,
+        stackChecks,
+        warnings: [...applicability.warnings, ...stacks.warnings],
+    };
+}
+
 /** context 关键词回退的判定 */
 function planFromContext(contextText: string, warnings: string[]): ReviewApplicabilityPlan {
     const signals = inferFromContext(contextText);
@@ -568,9 +622,10 @@ const STAGE_LABELS: Readonly<Record<ReviewStage, string>> = {
 
 /** 阶段接入位置说明（单一源） */
 const STAGE_ENTRY: Readonly<Record<ReviewStage, string>> = {
-    design: '探索 1.5.5 流程最终确认门同轮呈现 + 提案 5.1.a 压缩自检；结论并入既有容器，MUST NOT 新增用户停点',
-    implement: 'apply 批调度「批后收束」：批后编译检查通过后，仅审查本批改动文件（增量，禁止全量重扫）',
-    code: '实现验证桥之后执行 R1-R9 全量终审，保留既有变更关联检测与提案↔实现一致性检查',
+    design:
+        '探索 1.5.5 流程最终确认门同轮呈现 + 提案 5.1.a 压缩自检：读取 `.iagent/scan-baseline.json` 的 `projectType` / `signals.languages` / `build[].facts`（缺失回退 `.iagent/config.yaml` 的 `context`），按 `resolveReviewPlan()` 解析适用性 + 技术栈审查档案，按栈附加检查项检查设计面（数据库表 / 事务 / 索引、API 契约、MVC 分层、鉴权与安全设计、依赖选型）；结论并入既有容器，MUST NOT 新增用户停点',
+    implement: 'apply 批调度「批后收束」：批后编译检查通过后，仅审查本批改动文件（增量，禁止全量重扫），并应用命中的技术栈附加检查项',
+    code: '实现验证桥之后执行 R1-R9 全量终审 + 命中的技术栈附加检查项，保留既有变更关联检测与提案↔实现一致性检查',
 };
 
 /**

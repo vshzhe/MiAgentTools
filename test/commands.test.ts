@@ -443,6 +443,7 @@ describe('规则文件重建/修复流程（init / update）', () => {
             expect(readProjectConfig(root)?.missingRuleFiles).toEqual([]);
             // 缺失的管理型文件同轮重建
             expect([...result.ruleRepair.created].sort()).toEqual([
+                '.iagent/rules/review.md',
                 '.iagent/rules/spec.md',
                 '.iagent/rules/testing-rules.md',
             ]);
@@ -483,6 +484,7 @@ describe('规则文件重建/修复流程（init / update）', () => {
             expect(result.configState).toBe('exists');
             expect(result.ruleRepair.preserved).toEqual(['.iagent/rules/coding-rules.md']);
             expect([...result.ruleRepair.created].sort()).toEqual([
+                '.iagent/rules/review.md',
                 '.iagent/rules/spec.md',
                 '.iagent/rules/testing-rules.md',
             ]);
@@ -536,7 +538,7 @@ describe('规则文件重建/修复流程（init / update）', () => {
             // created 分支
             const created = execCli(root, CLI_ARGS, home);
             expect(created).toContain('配置：.iagent/ 已创建');
-            expect(created).toContain('新建 3');
+            expect(created).toContain('新建 4');
 
             // exists 无变更分支：规则文件已是最新
             const stable = execCli(root, CLI_ARGS, home);
@@ -570,11 +572,12 @@ describe('规则文件重建/修复流程（init / update）', () => {
 
             const output = execCli(root, CLI_ARGS, home);
 
-            expect(output).toContain('规则声明已对齐：新增 2 项');
+            expect(output).toContain('规则声明已对齐：新增 3 项');
             expect(output).toContain('+ impl');
             expect(output).toContain('+ test');
+            expect(output).toContain('+ review');
             const config = fs.readFileSync(path.join(root, '.iagent', 'config.yaml'), 'utf8');
-            expect(config).toContain(['rules:', '  - spec', '  - impl', '  - test'].join('\n'));
+            expect(config).toContain(['rules:', '  - spec', '  - impl', '  - test', '  - review'].join('\n'));
 
             // 再次执行：已对齐 → 不重复输出对齐行（unchanged 不产生噪声）
             const stable = execCli(root, CLI_ARGS, home);

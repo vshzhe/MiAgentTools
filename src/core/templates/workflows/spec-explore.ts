@@ -561,7 +561,9 @@ ${renderDivergenceSection()}
 
 ${renderReviewSection('design')}
 
-> 设计阶段审查结论并入既有容器（\`## Decisions\` / \`## 边界场景\` / \`## Pending\`），与流程图、需求发散**同一轮呈现**；MUST NOT 新增第二次用户停顿（门预算保持一个流程级阻塞门）。审查维度定义只在 \`src/core/templates/review-dimensions.ts\` 维护，MUST NOT 在本正文另写副本。
+> 设计阶段审查前 MUST 读取 \`.iagent/scan-baseline.json\` 的 \`projectType\`、\`signals.languages\` 与 \`build[].facts\`（缺失时读 \`.iagent/config.yaml\` 的 \`context\` 文本），按 \`resolveReviewPlan()\` 同一规则解析「审查适用性计划」（维度适用性 + 技术栈审查档案），并按 \`references/review-dimensions.md\` 的逐栈附加检查项检查适用维度的设计面（数据库表 / 事务 / 索引设计、API 契约、MVC 分层、鉴权与安全设计、依赖选型）；技术栈无法判定时回退通用 R1-R9 并记 WARN，MUST NOT 误判维度 \`not-applicable\`。
+>
+> 设计阶段审查结论并入既有容器（\`## Decisions\` / \`## 边界场景\` / \`## Pending\`），与流程图、需求发散**同一轮呈现**，不新增停点 / 不新增确认门；MUST NOT 新增第二次用户停顿（门预算保持一个流程级阻塞门）。审查维度定义只在 \`src/core/templates/review-dimensions.ts\` 维护，技术栈附加检查项只在 \`src/core/templates/review-stacks.ts\` 与 \`references/review-dimensions.md\` 维护，MUST NOT 在本正文另写副本。
 
 > **完整流程图细则**见 references/flowchart-gate.md。**仅在流程浮现时**读取全文细则。
 
