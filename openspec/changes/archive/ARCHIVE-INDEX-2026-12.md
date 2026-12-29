@@ -32,6 +32,7 @@
 | 2026-12-13 | lessons-out-of-iagent | lessons | 教训库落点由 `.iagent/lessons/`（被 gitignore）迁至 `docs/lessons/`（入库可分发）+ 一次性迁移 + 过渡期读取回退 [含测试/使用说明] |
 | 2026-12-14 | add-web-ui-verification | test | `iagent_test` 新增第三个测试层级「UI 自动操作层」（经 ego lite 的 `ego-browser` 执行页面操作并产出逐条证据，`testGate.uiVerification` 缺省关闭）+ `iagent_project_init` Step 0.5 ego lite 环境检查与安装确认门 + 依赖报告 ego lite 检测行 [含测试/使用说明] |
 | 2026-12-29 | worktree-branch-isolation | spec | 分支隔离升级为 worktree 全流程隔离：内核/CLI/模板接入，归档默认自动合并移除 [含测试/使用说明] |
+| 2026-12-29 | improve-explore-impl-detail | templates | 增强 explore/debug/update 等技能 grill-with-docs 探索分析：三层镜头与功能实现细节捕获 [含测试] |
 
 ---
 
@@ -43,7 +44,7 @@
 | doctor | 2 | doctor-orphans-and-docs-alignment (2026-12-07), doctor-docs-drift (2026-12-13) |
 | spec | 4 | simplify-spec-update (2026-12-09), divergence-spec-fix (2026-12-12), archive-docs-sync (2026-12-13), worktree-branch-isolation (2026-12-29) |
 | skills | 4 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12), project-init-skill-consistency (2026-12-13) |
-| templates | 3 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13) |
+| templates | 4 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13), improve-explore-impl-detail (2026-12-29) |
 | test | 1 | add-web-ui-verification (2026-12-14) |
 | codegraph | 1 | harden-codegraph-lock-recovery (2026-12-12) |
 | lessons | 1 | lessons-out-of-iagent (2026-12-13) |
