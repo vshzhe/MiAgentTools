@@ -140,7 +140,7 @@ describe('项目配置（.iagent/ 目录结构）', () => {
     it('解析 config：context 块 + rules 引用列表', () => {
         const parsed = parseProjectConfig(defaultConfigFileContent());
         expect(parsed.context).toContain('项目背景');
-        expect(parsed.rules).toEqual(['impl', 'test', 'spec']);
+        expect(parsed.rules).toEqual(['impl', 'test', 'spec', 'review']);
     });
 
     it('解析容忍注释与未知项', () => {
@@ -164,9 +164,10 @@ describe('项目配置（.iagent/ 目录结构）', () => {
         expect(fs.existsSync(path.join(rulesDir, 'spec.md'))).toBe(true);
         expect(fs.existsSync(path.join(rulesDir, 'impl.md'))).toBe(false);
         expect(fs.existsSync(path.join(rulesDir, 'test.md'))).toBe(false);
-        expect(result.ruleFilesCreated.length).toBe(3);
+        expect(result.ruleFilesCreated.length).toBe(4);
         expect([...result.ruleRepair.created].sort()).toEqual([
             '.iagent/rules/coding-rules.md',
+            '.iagent/rules/review.md',
             '.iagent/rules/spec.md',
             '.iagent/rules/testing-rules.md',
         ]);
@@ -283,7 +284,7 @@ describe('项目配置（.iagent/ 目录结构）', () => {
         for (const phrase of ['openspec/changes/', '允许并行起草', 'spec validate', 'change.json']) {
             expect(spec, `spec 缺蒸馏要点：${phrase}`).toContain(phrase);
         }
-        for (const type of ['impl', 'test', 'spec'] as const) {
+        for (const type of ['impl', 'test', 'spec', 'review'] as const) {
             const content = defaultRuleFileContent(type);
             expect(content.split(MANUAL_DOMAIN_MARKS.start).length - 1, `${type} 开始标记数`).toBe(1);
             expect(content.split(MANUAL_DOMAIN_MARKS.end).length - 1, `${type} 结束标记数`).toBe(1);
@@ -333,6 +334,7 @@ describe('项目配置（.iagent/ 目录结构）', () => {
             expect(result.ruleRepair.warnings.some((w) => w.includes('iagent update'))).toBe(true);
             // 其余两份照常新建
             expect([...result.ruleRepair.created].sort()).toEqual([
+                '.iagent/rules/review.md',
                 '.iagent/rules/spec.md',
                 '.iagent/rules/testing-rules.md',
             ]);

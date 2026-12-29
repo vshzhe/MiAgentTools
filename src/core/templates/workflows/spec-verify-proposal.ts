@@ -11,6 +11,7 @@ import {
     renderLessonProtocolPointer,
 } from '../lessons-protocol.js';
 import { VERIFY_THRESHOLD, renderVerifyThreshold } from '../verify-checklist.js';
+import { REVIEW_DIMENSIONS_REFERENCE, REVIEW_DIMENSIONS_REFERENCE_FULL } from '../review-dimensions.js';
 
 const CONDITIONAL_DIMENSIONS_FULL = `### Dimension 6: 交互细节完整性 [由前端关键词自动触发]
 
@@ -249,7 +250,7 @@ ${renderGateWhitelistSection()}
 - \`openspec/changes/<change-name>/proposal.md\` / \`design.md\` / \`specs/**/*.md\` —— OpenSpec Markdown 主真源
 - \`openspec/changes/<change-name>/tasks.md\` —— 结构化任务清单（specRef / 节点标注）
 - \`openspec/changes/<change-name>/exploration.md\` —— 探索结果
-- \`openspec/config.yaml\` —— 项目配置（用于技术栈检测）
+- \`.iagent/config.yaml\` 与 \`.iagent/scan-baseline.json\` —— 项目配置与扫描基线（技术栈检测的唯一来源）
 
 **存量 JSON（WARN，非阻断，仅存量 / 已归档变更）** —— 仅当 Markdown 制品缺失时：历史 \`change.json\` / \`tasks.json\` JSON 文件。
 
@@ -272,39 +273,11 @@ ${renderGateWhitelistSection()}
 
 ## 技术栈检测
 
-### 检测方法
+**唯一来源（强制）**：读取 \`.iagent/scan-baseline.json\` 的 \`projectType\`、\`signals.languages\` 与 \`signals.build[].facts\`（\`dep:<name>\`）；基线缺失时读取 \`.iagent/config.yaml\` 的 \`context\` 文本作关键词回退并记 WARN。MUST NOT 再以 \`openspec/config.yaml\` 作为当前配置路径；\`candidates\` MUST NOT 参与判定。
 
-解析 \`openspec/config.yaml\` 的 context 字段以匹配关键词：
+**画像口径**：与 \`resolveReviewStacks()\` 同一映射（确定性信号 → 技术栈档案），逐栈检查项见 \`${REVIEW_DIMENSIONS_REFERENCE}\` 的「技术栈审查档案」。
 
-| 技术栈 | 检测关键词 |
-|------------|---------------------|
-| TypeScript | "TypeScript" |
-| Java/JSP | "Java", "JSP" |
-| Python | "Python" |
-| Go | "Go", "Golang" |
-| Rust | "Rust" |
-
-### 技术栈提示
-
-若检测到技术栈 → **直接执行技术栈专项校验**（MUST NOT 就只读校验向用户提问），并在报告中说明校验项：
-> 例：「技术栈专项校验：已执行（TypeScript）」
-
-### 技术栈专项检查
-
-**TypeScript**：
-- ESM import 模式（\`import ... from ...\`）
-- 文件操作使用 \`path.join()\`
-- specs 中的跨平台路径处理
-
-**Java/JSP**：
-- 数据访问列名/字段名大小写与项目既有实现一致
-- 分页标签结构与既有页面一致
-- 浏览器兼容级别按项目声明（兼容旧浏览器时不使用其不支持的语法）
-
-**Python**：
-- import 语句顺序
-- 类型标注是否齐全
-- f-string 使用一致性
+**执行**：若检测到技术栈 → 直接按适用的技术栈检查项执行技术特定校验（MUST NOT 就只读校验向用户提问），并在报告中说明校验项（例：「技术栈专项校验：已执行（Java / MyBatis）」）；未知技术栈回退通用检查并记 WARN。
 
 ---
 
@@ -660,7 +633,7 @@ AI 自动生成具体修复建议、应用，然后重新运行验证：
 # Resolve change name
 iagent spec status --json
 
-# Read config for tech stack detection (use Read tool on openspec/config.yaml)
+# Read config for tech stack detection (use Read tool on .iagent/config.yaml + .iagent/scan-baseline.json)
 
 # If user specified change:
 iagent spec status --change "<name>" --json
@@ -679,7 +652,7 @@ ${renderLessonProtocolPointer('评分曾 FAIL 的维度经修复后转为 PASS�
 ## Guardrails
 
 - **量化评分**：每个维度都有覆盖率百分比
-- **技术栈检测**：解析 openspec/config.yaml 的 context 字段
+- **技术栈检测**：读取 \`.iagent/scan-baseline.json\` + \`.iagent/config.yaml\`（与 \`resolveReviewStacks()\` 同一映射）
 - **内联深度复查**：通过后内联运行只读深度检查（不使用专门技能）
 - **自动修复循环**：FAIL 时自动生成并应用修复、重新评分；若仍 FAIL，提供 [手动编辑]/[返回探索]/[查看差异]
 - **Markdown-first 证据**：读取 proposal.md / design.md / specs/**/*.md / tasks.md；Markdown 缺失时降级为存量 JSON 只读读取并记 WARN（非阻断）
@@ -692,6 +665,7 @@ ${renderLessonProtocolPointer('评分曾 FAIL 的维度经修复后转为 PASS�
             { path: LESSONS_PROTOCOL_REFERENCE, content: LESSONS_PROTOCOL_FULL },
             { path: 'references/conditional-dimensions.md', content: CONDITIONAL_DIMENSIONS_FULL },
             { path: 'references/impact-consistency.md', content: IMPACT_CONSISTENCY_FULL },
+            { path: REVIEW_DIMENSIONS_REFERENCE, content: REVIEW_DIMENSIONS_REFERENCE_FULL },
         ],
     };
 }

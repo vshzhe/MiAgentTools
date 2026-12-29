@@ -544,11 +544,12 @@ context: |
 
 # 引用 rules/ 目录下的规则文件（每文件一个类型，每行一条规则）
 # 列表顺序即注入顺序；删除某行即停用对应规则
-# 条目可写类型 id（impl / test / spec，canonical）或语义名（coding-rules / testing-rules），两者等价
+# 条目可写类型 id（impl / test / spec / review，canonical）或语义名（coding-rules / testing-rules），两者等价
 rules:
   - impl
   - test
   - spec
+  - review
 
 # 选择本项目要安装的 workflow（iagent init/update 据此过滤生成）
 # 未配置或为空时使用默认集（DEFAULT_WORKFLOWS 8 项：project-init + test + spec 全 6）
@@ -627,7 +628,7 @@ export const MANUAL_DOMAIN_MARKS = {
 } as const;
 
 /** 管理型类型（默认内容生成 / 缺失重建 / 常量对齐的固定作用域） */
-const MANAGED_RULE_TYPES: readonly SkillType[] = ['impl', 'test', 'spec'];
+const MANAGED_RULE_TYPES: readonly SkillType[] = ['impl', 'test', 'spec', 'review'];
 
 /** 类型 → 规则文件语义名（映射优先，映射外回退 `<type>.md`） */
 export function ruleFileNameFor(type: SkillType): string {
@@ -702,7 +703,14 @@ const RULE_CONSTANT_LINES: Readonly<Partial<Record<SkillType, readonly string[]>
         '定稿前必过就绪门：`iagent spec validate --ready`（结构 / 覆盖 / 锚点 / 能力对齐 / 影响承接五判定）',
         '终检顺序固定 partial → ready → strict → handoff 包，MUST NOT 重排',
     ],
-    review: ['（待补充）审查/检查类技能的项目约束：评审与检查走只读，不在审查阶段改码'],
+    review: [
+        '只读审查：审查阶段只报告问题，不在审查阶段修改业务代码（就地修复仅限调用方要求且只改与该阶段阈值对应的文件）',
+        '分级阻断阈值：design / implement 阶段阻断 P0；code 阶段阻断 P0 + P1；P2 全程仅记录',
+        '证据要求：每条发现 MUST 带 `文件:行`（或制品章节锚点）与触发场景；无证据的发现不计级',
+        '安全边界：MUST NOT 写入凭据值或可直接复现的攻击载荷；安全发现只写漏洞类别、触发条件类别与修复方向',
+        '审查维度单一源 `src/core/templates/review-dimensions.ts`（R1-R9）；技术栈附加检查项见 `references/review-dimensions.md` 的技术栈审查档案',
+        '未知技术栈回退通用 R1-R9 并记 WARN，MUST NOT 误判维度 `not-applicable`',
+    ],
 };
 
 /** 常量块：头注释行 → 蒸馏常量规则行 → 空行（不含人工域标记对，D-5 第 1 条） */

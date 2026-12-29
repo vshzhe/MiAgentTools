@@ -195,7 +195,7 @@ ${renderGateWhitelistSection({ variant: 'no-gate' })}
    **5.1.a 压缩自检清单（与验证清单同源的确定性可判子集，不构成用户停门）**
 
 ${renderVerifyChecklist({ variant: 'propose-selfcheck' })}
-   **5.1.a.1 设计阶段审查自检（与压缩自检同轮，不构成用户停门）**：按 R1-R9（单一源 \`src/core/templates/review-dimensions.ts\`，细则 \`references/review-dimensions.md\`）核对数据安全面（R5）敏感字段与脱敏落点、契约面（R9）破坏性变更标注；\`not-applicable\` 维度跳过。P0 就地修正后重跑（≤3），P1/P2 记录不阻断；MUST NOT 新增用户确认门。
+   **5.1.a.1 设计阶段审查自检（与压缩自检同轮，不构成用户停门）**：读取 \`.iagent/scan-baseline.json\` 的 \`projectType\` / \`signals.languages\` / \`build[].facts\`（缺失回退 \`.iagent/config.yaml\` 的 \`context\`），按 \`resolveReviewPlan()\` 同一规则解析适用性 + 技术栈审查档案，按 R1-R9（单一源 \`src/core/templates/review-dimensions.ts\`，细则 \`references/review-dimensions.md\`）对全部适用维度做设计面自检（数据库表 / 事务 / 索引、API 契约、MVC 分层、敏感字段与脱敏、安全设计、依赖选型、兼容性）；\`not-applicable\` 维度跳过；技术栈无法判定时回退通用 R1-R9 并记 WARN。P0 就地修正后重跑（≤3），P1/P2 记录不阻断；MUST NOT 新增用户确认门。
    **5.1.b 就绪门（确定性组合校验）**
    \`\`\`bash
    iagent spec validate --change "<name>" --ready

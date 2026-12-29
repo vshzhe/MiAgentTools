@@ -108,6 +108,7 @@ describe('repairRuleFiles：空操作与缺失重建', () => {
 
         expect([...report.created].sort()).toEqual([
             '.iagent/rules/coding-rules.md',
+            '.iagent/rules/review.md',
             '.iagent/rules/spec.md',
             '.iagent/rules/testing-rules.md',
         ]);
@@ -306,7 +307,11 @@ describe('repairRuleFiles：失败降级（不中断、不抛出）', () => {
 
         expect(report!.warnings.some((w) => w.includes('读取失败'))).toBe(true);
         expect(report!.aligned).not.toContain('.iagent/rules/coding-rules.md');
-        expect([...report!.created].sort()).toEqual(['.iagent/rules/spec.md', '.iagent/rules/testing-rules.md']);
+        expect([...report!.created].sort()).toEqual([
+            '.iagent/rules/review.md',
+            '.iagent/rules/spec.md',
+            '.iagent/rules/testing-rules.md',
+        ]);
     });
 
     it('写入失败（只读目标）只记 WARN 不抛出，会话继续', () => {
@@ -351,7 +356,11 @@ describe('repairRuleFiles：preservePaths（本轮迁移产出跳过对齐）', 
         expect(report.aligned).toEqual([]);
         expect(report.warnings).toEqual([]);
         expect(fs.readFileSync(rulePath(root, 'coding-rules.md'), 'utf8')).toBe(migrated);
-        expect([...report.created].sort()).toEqual(['.iagent/rules/spec.md', '.iagent/rules/testing-rules.md']);
+        expect([...report.created].sort()).toEqual([
+            '.iagent/rules/review.md',
+            '.iagent/rules/spec.md',
+            '.iagent/rules/testing-rules.md',
+        ]);
     });
 
     it('不存在或非管理型路径安全忽略（不报错、不登记 preserved）', () => {
@@ -529,10 +538,43 @@ describe('init 蒸馏验收（D-Q1 基准）', () => {
         expect(result.ruleRepair.aligned).not.toContain('.iagent/rules/coding-rules.md');
         expect(result.ruleRepair.warnings.some((w) => w.includes('未做常量对齐'))).toBe(true);
         expect(result.ruleRepair.warnings.some((w) => w.includes('iagent update'))).toBe(true);
-        // 其余两份照常新建
+        // 其余三份照常新建
         expect([...result.ruleRepair.created].sort()).toEqual([
+            '.iagent/rules/review.md',
             '.iagent/rules/spec.md',
             '.iagent/rules/testing-rules.md',
         ]);
+    });
+});
+
+describe('review 受管规则文件', () => {
+    it('默认内容含通用审查常量行与成对人工域，review 命名映射为 review.md', () => {
+        const content = defaultRuleFileContent('review');
+        expect(content).toContain('# review.md 项目规则');
+        for (const phrase of ['只读审查', 'P0', 'MUST NOT 写入凭据值', '技术栈审查档案', 'not-applicable']) {
+            expect(content, `review 默认规则缺要点：${phrase}`).toContain(phrase);
+        }
+        expect(content.split(START).length - 1).toBe(1);
+        expect(content.split(END).length - 1).toBe(1);
+        expect(ruleFileNameFor('review')).toBe('review.md');
+        expect(ruleFileTypeFor('review.md')).toBe('review');
+    });
+
+    it('update 对齐 review 常量并逐字保留人工域', () => {
+        const root = makeProject();
+        writeConfig(root);
+        writeRule(
+            root,
+            'review.md',
+            ['旧常量行', START, '自定义审查规则行', END].join('\n') + '\n'
+        );
+
+        const report = repairRuleFiles(root);
+
+        expect(report.aligned).toContain('.iagent/rules/review.md');
+        const content = fs.readFileSync(rulePath(root, 'review.md'), 'utf8');
+        expect(content).not.toContain('旧常量行');
+        expect(content).toContain('自定义审查规则行');
+        expect(content).toContain('只读审查');
     });
 });

@@ -226,7 +226,7 @@ describe('writeContextToConfig 段替换正确性与首次创建', () => {
                 '  - 技术栈：TypeScript + Node.js 20+',
             ].join('\n')
         );
-        expect(written).toContain(['rules:', '  - impl', '  - test', '  - spec'].join('\n'));
+        expect(written).toContain(['rules:', '  - impl', '  - test', '  - spec', '  - review'].join('\n'));
         expect(written).toContain('workflows:');
 
         const resolved = readProjectConfig(projectRoot);
@@ -247,11 +247,11 @@ describe('writeContextToConfig 段替换正确性与首次创建', () => {
         expect(fs.existsSync(configPath)).toBe(true);
         expect(path.relative(projectRoot, configPath).replaceAll('\\', '/')).toBe('.iagent/config.yaml');
 
-        // 默认配置的其余段保留：workflows 默认集 7 项、rules 引用默认三类
+        // 默认配置的其余段保留：workflows 默认集 7 项、rules 引用默认四类
         const resolved = readProjectConfig(projectRoot);
         expect(resolved?.context).toBe(newContext);
         expect(resolved?.workflows.length).toBe(7);
-        expect(resolved?.missingRuleFiles).toEqual(['impl', 'test', 'spec']);
+        expect(resolved?.missingRuleFiles).toEqual(['impl', 'test', 'spec', 'review']);
         expect(readWritten(projectRoot)).not.toContain('技术栈：待补充');
     });
 });

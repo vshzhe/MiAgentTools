@@ -1,0 +1,140 @@
+/**
+ * 技术栈审查档案单测（变更 enhance-review-stack-adaptation）。
+ *
+ * 覆盖：确定性派生（languages / build facts / context 回退 / 未知栈 / candidates 忽略）、
+ * 审查适用性计划合并（cli-tool 裁剪 / monorepo 并集冲突 / 未知栈不误判）、
+ * references 渲染与安全边界。
+ */
+
+import { describe, it, expect } from 'vitest';
+import {
+    REVIEW_STACK_PROFILES,
+    renderReviewStackChecks,
+    renderReviewStackMapping,
+    renderReviewStacksReference,
+    resolveReviewStacks,
+} from '../src/core/templates/review-stacks.js';
+import {
+    REVIEW_DIMENSIONS_REFERENCE_FULL,
+    resolveReviewPlan,
+} from '../src/core/templates/review-dimensions.js';
+
+const javaBaseline = {
+    signals: {
+        languages: [{ extension: '.java', count: 10 }],
+        build: [{ file: 'pom.xml', facts: ['dep:spring-boot-starter-web', 'dep:mybatis'] }],
+    },
+};
+
+describe('resolveReviewStacks 技术栈派生', () => {
+    it('Java 项目派生 Java / Spring Boot / MyBatis 技术栈档案', () => {
+        const result = resolveReviewStacks(javaBaseline);
+        const ids = result.stacks.map((stack) => stack.id);
+        expect(ids).toEqual(expect.arrayContaining(['java', 'spring-boot', 'mybatis']));
+        expect(result.checks.R3?.some((check) => check.includes('MVC'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('#{}'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('反序列化'))).toBe(true);
+    });
+
+    it('同输入两次调用结果完全一致（纯函数确定性）', () => {
+        const first = resolveReviewStacks(javaBaseline);
+        const second = resolveReviewStacks(javaBaseline);
+        expect(second).toEqual(first);
+    });
+
+    it('基线缺失时回退 context 关键词并记 WARN', () => {
+        const result = resolveReviewStacks({ contextText: 'Java Spring MySQL 项目' });
+        expect(result.stacks.map((stack) => stack.id)).toContain('java');
+        expect(result.warnings.some((warning) => warning.includes('context'))).toBe(true);
+    });
+
+    it('未知技术栈返回空档案且 warnings 非空', () => {
+        const result = resolveReviewStacks({});
+        expect(result.stacks).toEqual([]);
+        expect(result.checks).toEqual({});
+        expect(result.warnings.length).toBeGreaterThan(0);
+    });
+
+    it('candidates（jar 候选）不参与技术栈派生', () => {
+        const result = resolveReviewStacks({
+            candidates: [{ kind: 'jar', name: 'spring-core.jar', note: '候选' }],
+        });
+        expect(result.stacks).toEqual([]);
+    });
+});
+
+describe('resolveReviewPlan 审查适用性计划', () => {
+    const statusOf = (plan: ReturnType<typeof resolveReviewPlan>, id: string) =>
+        plan.applicability.dimensions.find((dimension) => dimension.id === id)?.status;
+
+    it('cli-tool 项目过滤 not-applicable 维度的栈检查项', () => {
+        const plan = resolveReviewPlan('cli-tool', {
+            stackInput: {
+                signals: {
+                    languages: [{ extension: '.ts', count: 5 }],
+                    build: [{ file: 'package.json', facts: ['has-bin'] }],
+                },
+            },
+        });
+        expect(statusOf(plan, 'R2')).toBe('not-applicable');
+        expect(statusOf(plan, 'R3')).toBe('not-applicable');
+        expect(statusOf(plan, 'R4')).toBe('not-applicable');
+        expect(plan.stackChecks.R2).toBeUndefined();
+        expect(plan.stackChecks.R3).toBeUndefined();
+        expect(plan.stackChecks.R6?.length).toBeGreaterThan(0);
+    });
+
+    it('monorepo 多栈取并集并记录适用性冲突 WARN', () => {
+        const plan = resolveReviewPlan('monorepo-multi-app', {
+            apps: ['backend-service', 'frontend-app'],
+            stackInput: {
+                signals: {
+                    languages: [
+                        { extension: '.java', count: 3 },
+                        { extension: '.vue', count: 2 },
+                    ],
+                },
+            },
+        });
+        expect(statusOf(plan, 'R2')).toBe('applicable');
+        expect(plan.stacks.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['java', 'vue']),
+        );
+        expect(plan.warnings.some((warning) => warning.includes('冲突'))).toBe(true);
+        expect(plan.stackChecks.R2?.some((check) => check.includes('v-html'))).toBe(true);
+    });
+
+    it('未知栈不误判维度 not-applicable 并记 WARN', () => {
+        const plan = resolveReviewPlan('backend-service', { stackInput: {} });
+        expect(statusOf(plan, 'R3')).toBe('applicable');
+        expect(statusOf(plan, 'R4')).toBe('applicable');
+        expect(plan.stacks.stacks).toEqual([]);
+        expect(plan.warnings.some((warning) => warning.includes('技术栈'))).toBe(true);
+    });
+});
+
+describe('技术栈检查项渲染与安全边界', () => {
+    it('references 含映射表与技术栈检查项', () => {
+        const ref = REVIEW_DIMENSIONS_REFERENCE_FULL;
+        expect(ref).toContain('技术栈审查档案');
+        expect(ref).toContain('| 栈 id | 名称 | 命中信号 | 覆盖内容 |');
+        expect(ref).toContain('java');
+        expect(ref).toContain('node-typescript');
+        expect(ref).toContain('python');
+        expect(ref).toContain('MyBatis');
+        expect(ref).toContain('R6');
+        expect(renderReviewStackMapping()).toContain('`mybatis`');
+        expect(renderReviewStackChecks()).toContain('### java Java 通用');
+        expect(renderReviewStacksReference()).toContain('安全边界');
+        expect(REVIEW_STACK_PROFILES.length).toBeGreaterThan(0);
+    });
+
+    it('渲染结果不含凭据值或可直接复现的攻击载荷样例', () => {
+        const ref = REVIEW_DIMENSIONS_REFERENCE_FULL;
+        expect(ref).not.toMatch(/password\s*=\s*['"][^'"]+['"]/i);
+        expect(ref).not.toMatch(/token\s*=\s*['"][^'"]{8,}['"]/i);
+        expect(ref).not.toContain('<script>');
+        expect(ref).not.toContain('Runtime.getRuntime().exec(');
+        expect(ref).toContain('MUST NOT 写入凭据值或可直接复现的攻击载荷');
+    });
+});

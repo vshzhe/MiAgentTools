@@ -183,11 +183,16 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //     backend_skill_gen +173 / migration +242 / workflow +117 / auto_workflow +117 /
         //     feature_doc +173 / spec_archive +612 / spec_bulk_archive +563（CodeGraph 任务后
         //     状态归还协议接入；来自 tasks 3.2-3.3 的规格依据功能新增）
+        //   - 2026-12-29 enhance-review-stack-adaptation：project_init +361（第 10 步 review 规则
+        //     蒸馏）、proposal_review +940（项目类型条件化 + 技术栈档案引用 + 措辞修订）、
+        //     review +580（步骤 2 技术栈解析）、spec_propose +229（5.1.a.1 全适用维度自检）；
+        //     均为规格依据的功能新增，R1-R9 / 阈值 / allowedTools 未变；与 codegraph-state-cleanup
+        //     合并后 project_init 实测 22419（两方改动叠加）
         const FROZEN: Record<string, number> = {
             iagent_debug: 20947,
             iagent_spec_apply: 20356,
-            iagent_project_init: 22058,
-            iagent_spec_propose: 20398,
+            iagent_project_init: 22419,
+            iagent_spec_propose: 20627,
             iagent_spec_archive: 21213,
             iagent_spec_bulk_archive: 20069,
             iagent_workflow: 19838,
@@ -195,14 +200,14 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_spec_verify_proposal: 14363,
             iagent_feature_doc: 12737,
             iagent_migration: 12796,
-            iagent_proposal_review: 12021,
+            iagent_proposal_review: 12961,
             iagent_spec_verify: 11077,
             iagent_migration_check: 10560,
             iagent_requirement_doc: 10302,
             iagent_svn_commit: 9401,
             iagent_spec_explore: 9357,
             iagent_test: 10717,
-            iagent_review: 8027,
+            iagent_review: 8607,
             iagent_frontend_skill_gen: 7450,
             iagent_backend_skill_gen: 6952,
             iagent_spec_update: 5372,

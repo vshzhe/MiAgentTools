@@ -38,6 +38,7 @@ const SKIP_DIRS = new Set([
     '.codegraph',
     '.openspec-tmp',
     '.claude',
+    '.worktrees',
     '.pi',
     '.opencode',
     'skills',

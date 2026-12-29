@@ -64,11 +64,12 @@ ${REVIEW_STAGES.map((stage) => renderReviewSection(stage)).join('\n\n')}
    - 未指定：运行 \`git diff\` / \`git diff --cached\` 审查未提交变更；工作区干净时提示用户指定范围
    - 阶段按「阶段判定规则」确定；\`implement\` 阶段只审查本批改动文件
 
-2. **解析适用性（确定性，强制）**
+2. **解析适用性与技术栈（确定性，强制）**
 
-   - 读取 \`.iagent/scan-baseline.json\` 的 \`projectType\`（v3）；缺失时读 \`.iagent/config.yaml\` 的 \`context\` 文本作为回退
-   - 按 \`resolveReviewApplicability()\` 的同一规则判定每维 \`applicable\` / \`not-applicable\` / \`conditional\`
-   - \`not-applicable\` 维度跳过检查、不计入分母、MUST NOT 判为缺陷；两者皆不可得时全部 \`conditional\` 并记 WARN
+   - 读取 \`.iagent/scan-baseline.json\` 的 \`projectType\`（v3）、\`signals.languages\` 与 \`signals.build[].facts\`（\`dep:<name>\`）；基线缺失时读 \`.iagent/config.yaml\` 的 \`context\` 文本作为回退
+   - 按 \`resolveReviewPlan()\` 的同一规则产出「审查适用性计划」：每维 \`applicable\` / \`not-applicable\` / \`conditional\` + 技术栈审查档案（语言 / 框架画像与栈附加检查项）；\`candidates\` MUST NOT 参与技术栈派生
+   - 按 \`references/review-dimensions.md\` 的「技术栈审查档案」映射表与逐栈附加检查项执行适用维度检查；未知技术栈回退通用 R1-R9 并记 WARN，MUST NOT 误判维度 \`not-applicable\`
+   - \`not-applicable\` 维度跳过检查、不计入分母、MUST NOT 判为缺陷；项目类型与 context 均不可得时全部 \`conditional\` 并记 WARN
 
 3. **变更关联检测（条件步骤，流程节点 N17）**
 
@@ -82,7 +83,7 @@ ${REVIEW_STAGES.map((stage) => renderReviewSection(stage)).join('\n\n')}
 
    - 先理解意图再挑毛病：读关联的调用方与被调方
    - 对照项目规则基线（\`.iagent/rules/*.md\`、\`CLAUDE.md\`、已有代码风格）而非个人偏好
-   - 按 R1-R9 逐维检查；\`not-applicable\` 维度跳过并记录跳过理由
+   - 按 R1-R9 逐维检查，并对命中的技术栈应用 \`references/review-dimensions.md\` 的栈附加检查项（不得在正文另写副本）；\`not-applicable\` 维度跳过并记录跳过理由
 
 5. **验证每个发现**
 

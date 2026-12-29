@@ -7,6 +7,26 @@
 
 ## [Unreleased]
 
+## [5.16.0] - 2026-12-29
+
+### Added
+
+- **技术栈审查档案单一源**（`src/core/templates/review-stacks.ts`）：由扫描基线 `signals.languages` / `build[].facts`（`.iagent/config.yaml` 的 `context` 回退）确定性派生 Java（Spring Boot/MVC、MyBatis、JPA、JSP/Struts）、Node/TS（Express/Nest、Vue/React）、Python（Django/Flask）等语言/框架画像与逐维附加检查项；`resolveReviewPlan` 合并项目类型适用性与技术栈档案，`not-applicable` 维度过滤栈检查项，未知栈回退通用 R1-R9。
+- **review 受管规则文件**：`.iagent/rules/review.md` 默认通用审查规则 + 人工域；`iagent init` 创建（受管类型由 3 类扩为 4 类）、`iagent update` 对齐；`project-init` 第 10 步按技术栈蒸馏 review 规则。
+- **设计阶段审查技术栈深化**：`spec-explore` 1.5.5 与 `spec-propose` 5.1.a.1 按适用性 + 技术栈检查设计面（不新增用户停点 / 确认门）。
+- **提案验证门技术栈检测统一**：`spec-verify-proposal` 改读 `.iagent/config.yaml` + `.iagent/scan-baseline.json`，细则下沉 `references/review-dimensions.md`。
+
+### Changed
+
+- `iagent-review` 步骤 2 同时解析适用性与技术栈画像，按 references 的栈附加检查项审查，未知栈回退通用 R1-R9 并记 WARN。
+- `iagent-proposal-review` 8 组检查清单按 `projectType` 条件化（`legacy-web` 专属项仅传统 Web 触发），修正 `openspec/config.yaml` → `.iagent/config.yaml`，接入技术栈档案引用。
+- `AGENTS.md` 与 `proposal-review` 的「不内置任何框架预设」措辞修订为「不内置产品 / 内部框架预设；通用技术栈检查项由确定性信号 + 项目实际信息驱动」。
+- 受管规则默认配置的 `rules:` 列表追加 `review`。
+
+### Documentation
+
+- 新增 `openspec/docs/adr/0008-review-stack-profile.md`；同步 `skills/` 快照与 `docs/project/modules/模块与功能点.md` 锚点。
+
 ## [5.15.0] - 2026-12-29
 
 ### Added
@@ -2550,7 +2570,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.15.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.0...HEAD
+[5.16.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.15.0...v5.16.0
 [5.15.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.14.0...v5.15.0
 [5.14.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.13.0...v5.14.0
 [5.13.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.1...v5.13.0

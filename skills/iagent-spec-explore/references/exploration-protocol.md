@@ -569,7 +569,7 @@
 
 **设计阶段审查（维度单一源 `src/core/templates/review-dimensions.ts`，细则见 `references/review-dimensions.md`）**
 
-- **接入位置**：探索 1.5.5 流程最终确认门同轮呈现 + 提案 5.1.a 压缩自检；结论并入既有容器，MUST NOT 新增用户停点
+- **接入位置**：探索 1.5.5 流程最终确认门同轮呈现 + 提案 5.1.a 压缩自检：读取 `.iagent/scan-baseline.json` 的 `projectType` / `signals.languages` / `build[].facts`（缺失回退 `.iagent/config.yaml` 的 `context`），按 `resolveReviewPlan()` 解析适用性 + 技术栈审查档案，按栈附加检查项检查设计面（数据库表 / 事务 / 索引、API 契约、MVC 分层、鉴权与安全设计、依赖选型）；结论并入既有容器，MUST NOT 新增用户停点
 - **阻断阈值**：P0（必须修复） 阻断；其余分级仅记录
 - **证据要求**：每条发现 MUST 带 `文件:行`（或制品章节锚点）与触发场景；无证据的发现不计级
 - **适用性**：`not-applicable` 维度不计入分母、不判缺陷；判定由 `resolveReviewApplicability()` 给出
@@ -586,7 +586,9 @@
 - **R8 可维护性与规范** — 命名、职责单一、重复代码、魔法值、规范符合度与文档一致性
 - **R9 兼容性** — 运行时与语言版本、浏览器与数据库方言、契约向后兼容、配置兼容
 
-> 设计阶段审查结论并入既有容器（`## Decisions` / `## 边界场景` / `## Pending`），与流程图、需求发散**同一轮呈现**；MUST NOT 新增第二次用户停顿（门预算保持一个流程级阻塞门）。审查维度定义只在 `src/core/templates/review-dimensions.ts` 维护，MUST NOT 在本正文另写副本。
+> 设计阶段审查前 MUST 读取 `.iagent/scan-baseline.json` 的 `projectType`、`signals.languages` 与 `build[].facts`（缺失时读 `.iagent/config.yaml` 的 `context` 文本），按 `resolveReviewPlan()` 同一规则解析「审查适用性计划」（维度适用性 + 技术栈审查档案），并按 `references/review-dimensions.md` 的逐栈附加检查项检查适用维度的设计面（数据库表 / 事务 / 索引设计、API 契约、MVC 分层、鉴权与安全设计、依赖选型）；技术栈无法判定时回退通用 R1-R9 并记 WARN，MUST NOT 误判维度 `not-applicable`。
+>
+> 设计阶段审查结论并入既有容器（`## Decisions` / `## 边界场景` / `## Pending`），与流程图、需求发散**同一轮呈现**，不新增停点 / 不新增确认门；MUST NOT 新增第二次用户停顿（门预算保持一个流程级阻塞门）。审查维度定义只在 `src/core/templates/review-dimensions.ts` 维护，技术栈附加检查项只在 `src/core/templates/review-stacks.ts` 与 `references/review-dimensions.md` 维护，MUST NOT 在本正文另写副本。
 
 > **完整流程图细则**见 references/flowchart-gate.md。**仅在流程浮现时**读取全文细则。
 

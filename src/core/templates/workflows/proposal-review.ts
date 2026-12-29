@@ -4,6 +4,7 @@
 import type { SkillTemplate, CommandTemplate } from '../types.js';
 import { deriveCommandContent } from '../derive-command.js';
 import { VERIFY_THRESHOLD, renderVerifyThreshold } from '../verify-checklist.js';
+import { REVIEW_DIMENSIONS_REFERENCE, REVIEW_DIMENSIONS_REFERENCE_FULL } from '../review-dimensions.js';
 
 const DETAIL_CHECKS_FULL = `## Phase 5: 特殊功能场景检查
 
@@ -478,7 +479,9 @@ iagent spec status --change "<change-name>" --json
 
 **审查维度映射**（与单一源一致的维度归属）：0.1 参数配置 / 0.2 输入输出 → R1 正确性 + R9 兼容性；0.3 数据库操作 → R4 数据库；0.4 前端交互 → R2 前端实现；0.5 错误处理 / 0.6 日志记录 → R3 后端服务；0.7 安全性 → R5 数据安全 + R6 通用安全；0.8 兼容性 → R9 兼容性。分级沿用 P0 / P1 / P2（与单一源一致：P0 正确性与可被利用的安全缺陷、P1 性能与规范与契约风险、P2 可读性）。
 
-使用以下检查清单逐一验证（8 组场景，按项目实际分层对照）：
+**项目类型条件化（强制）**：先读 \`.iagent/scan-baseline.json\` 的 \`projectType\`（缺失时按 \`.iagent/config.yaml\` 的 \`context\` 文本回退）。3.1-3.8 中标注 \`[legacy-web]\` 的检查项**仅当** \`projectType=legacy-web\` 时执行（传统 Web 页面 / 分页标签 / 隐藏字段 / EL 表达式 / refreshList 等）；其余项目类型跳过这些项，并改按 \`references/review-dimensions.md\` 的「技术栈审查档案」映射表与逐栈附加检查项执行与当前技术栈对应的检查。\`not-applicable\` 维度跳过检查、不计入分母、MUST NOT 判为缺陷。
+
+使用以下检查清单逐一验证（8 组场景，按项目实际分层对照；\`[legacy-web]\` 项按上述条件化规则执行）：
 
 ### 3.1 参数配置维度（6 场景）
 
@@ -520,10 +523,10 @@ iagent spec status --change "<change-name>" --json
 |-----|-------|---------|
 | 权限检查 | 入口层权限检查机制完整 | 缺少请求上下文参数 |
 | 表单验证 | 前端JS验证 + 后端验证 | 双重验证 |
-| 分页标签 | 分页组件完整结构 | 分页参数回传字段 |
-| 数据绑定 | 项目数据访问组件方法规范 | 列名/字段名大小写 |
+| 分页标签 \`[legacy-web]\` | 分页组件完整结构 | 分页参数回传字段 |
+| 数据绑定 \`[legacy-web]\` | 项目数据访问组件方法规范 | 列名/字段名大小写 |
 | 浏览器兼容 | 符合项目浏览器兼容要求 | （语言/框架专项见下文） |
-| 错误提示 | 错误信息展示方式 | alert或页面提示 |
+| 错误提示 \`[legacy-web]\` | 错误信息展示方式 | alert或页面提示 |
 
 ### 3.5 错误处理维度（5 项）
 
@@ -531,7 +534,7 @@ iagent spec status --change "<change-name>" --json
 |-----|-------|---------|
 | 业务异常 | 抛出项目统一业务异常类型 | 错误信息和跳转页面 |
 | 系统异常 | 抛出项目统一系统异常类型 | 异常堆栈记录 |
-| DAO异常 | 数据未找到异常处理 | try-catch + 日志 |
+| DAO异常 \`[legacy-web]\` | 数据未找到异常处理 | try-catch + 日志 |
 | 外部调用 | 超时、重试机制 | 降级方案 |
 | 异常恢复 | 可恢复异常处理 | 状态恢复 |
 
@@ -566,6 +569,8 @@ iagent spec status --change "<change-name>" --json
 | 配置兼容 | 配置项向后兼容 | 新增必填参数 |
 
 ## 语言 / 框架专项检查（按项目实际信息）
+
+**技术栈审查档案（单一源引用）**：按 \`.iagent/scan-baseline.json\` 的 \`signals.languages\` / \`build[].facts\`（缺失时 \`.iagent/config.yaml\` 的 \`context\` 回退）经 \`resolveReviewStacks()\` 同一映射确定技术栈，逐维栈附加检查项见 \`${REVIEW_DIMENSIONS_REFERENCE}\` 的「技术栈审查档案」；本技能 MUST NOT 另写栈检查项副本。
 
 **触发条件**：检测到语言/框架项目特征（如 \`pom.xml\` / \`build.gradle\`、\`web.xml\`、\`package.json\`、JSP/Vue 页面、\`.java\` / \`.ts\` 源码等）时执行本节的检查**类别**；非对应项目跳过本节。
 
@@ -618,7 +623,7 @@ iagent spec status --change "<change-name>" --json
 - **批量处理**：分批提交、记录成功/失败计数、单条失败不中断整批并记录上下文
 - 具体状态码取值、日志 API、事务写法 MUST 与项目既有实现一致
 
-> 本节**不内置任何特定框架 / 产品**（如内部自研框架、Struts、DWR、特定数据库）的硬编码模板与包名；项目实际框架细节由 \`.iagent/config.yaml\` 与既有源码提供。变更涉及的框架若未在 \`context\` 中登记，先补登再检查。
+> 本节**不内置产品 / 内部框架预设**；通用技术栈检查项由确定性信号（\`.iagent/scan-baseline.json\` 的 \`signals.languages\` / \`build[].facts\`）与项目实际信息驱动（逐维见 \`${REVIEW_DIMENSIONS_REFERENCE}\` 的技术栈审查档案），项目实际框架细节由 \`.iagent/config.yaml\` 与既有源码提供。变更涉及的框架若未在 \`context\` 中登记，先补登再检查。
 
 ## Phase 4: 实现合规性验证
 
@@ -626,7 +631,7 @@ iagent spec status --change "<change-name>" --json
 
 ### 4.1 技术栈合规检查
 
-对照 \`openspec/config.yaml\` 验证：
+对照 \`.iagent/config.yaml\` 验证：
 
 | 规范项 | 验证方法 |
 |-------|---------|
@@ -661,7 +666,7 @@ iagent spec status --change "<change-name>" --json
 
 ### 4.4 数据库操作合规检查
 
-对照 \`CLAUDE.md\` 中的 DAO 层规范验证：
+对照项目规则基线（\`.iagent/config.yaml\` 的 \`context\` / \`.iagent/rules/*.md\`）中的数据访问规范验证：
 
 | 规范项 | 验证内容 |
 |-------|---------|
@@ -819,20 +824,20 @@ iagent spec status --change "add-order-query" --json
 | 遗漏类型 | 出现频率 | 检查位置 | 标准修复 |
 |---------|---------|---------|---------|
 | **编辑场景未删除旧数据** | 高频 | update方法开头 | 先删除旧配置，再保存新配置 |
-| **分页标签结构不完整** | 高频 | 前端分页区域 | form内分页组件 + 搜索条件保持标签 |
-| **隐藏字段缺失** | 高频 | 前端表单内 | 分页参数、搜索参数回传 |
-| **数据访问组件列名大小写** | 中频 | DAO/前端数据获取 | 字段/列名大小写与既有实现一致 |
-| **权限检查缺少请求参数** | 中频 | 前端权限判断 | 权限检查方法必须包含请求上下文参数 |
-| **refreshList缺少submit** | 中频 | JS刷新函数 | form.submit() 必须调用 |
-| **EL表达式用于hidden** | 低频 | hidden字段值 | 使用服务端表达式而非EL |
+| **分页标签结构不完整** \`[legacy-web]\` | 高频 | 前端分页区域 | form内分页组件 + 搜索条件保持标签 |
+| **隐藏字段缺失** \`[legacy-web]\` | 高频 | 前端表单内 | 分页参数、搜索参数回传 |
+| **数据访问组件列名大小写** \`[legacy-web]\` | 中频 | DAO/前端数据获取 | 字段/列名大小写与既有实现一致 |
+| **权限检查缺少请求参数** \`[legacy-web]\` | 中频 | 前端权限判断 | 权限检查方法必须包含请求上下文参数 |
+| **refreshList缺少submit** \`[legacy-web]\` | 中频 | JS刷新函数 | form.submit() 必须调用 |
+| **EL表达式用于hidden** \`[legacy-web]\` | 低频 | hidden字段值 | 使用服务端表达式而非EL |
 | **批量操作未分批** | 中频 | 批量处理方法 | 每100-500条分批提交 |
 
 ## 注意事项
 
 - **必须实际阅读代码**，不要仅依赖提案描述
 - **搜索项目现有模式**，确保实现方式一致
-- **对照 config.yaml 验证**技术栈合规性
-- **对照 CLAUDE.md 验证**架构和命名规范
+- **对照 \`.iagent/config.yaml\` 验证**技术栈合规性
+- **对照项目规则基线验证**架构和命名规范
 - **发现P0遗漏立即更新** 对应 Markdown（specs/**/*.md、design.md、tasks.md）；运行 \`iagent spec validate\` 校验并重新读取文件（历史 JSON-only 变更仅只读降级，WARN）
 - **提供可直接使用的Scenario内容**，降低编辑成本`,
         allowedTools: 'Read, Write, Edit, Glob, Grep, Bash(iagent:*)',
@@ -843,6 +848,7 @@ iagent spec status --change "add-order-query" --json
         references: [
             { path: 'references/detail-checks.md', content: DETAIL_CHECKS_FULL },
             { path: 'references/report-template.md', content: REPORT_TEMPLATE_FULL },
+            { path: REVIEW_DIMENSIONS_REFERENCE, content: REVIEW_DIMENSIONS_REFERENCE_FULL },
         ],
     };
 }
