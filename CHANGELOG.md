@@ -7,6 +7,17 @@
 
 ## [Unreleased]
 
+## [5.23.0] - 2026-12-29
+
+### Changed
+
+- **grill 追问口径统一**：`spec-explore` 1.3.2 由「一次一个」改为「同批逐条列出、可逐项裁决、整批一次确认」，与 1.3.4 两批批量确认一致（仍 ≤2 批）。
+- **1.5.5 探索产物自检增强**：新增 `## 硬约束` `source: D<n>` 来源校验、`## Pending` / `### Unresolved Decisions` 未决项门呈现、功能流程图节点与 `## 功能实现细节` 证据一致性核对；`无硬约束` 为合法终态，缺项并入既有门。
+- **1.4 分析驱动跟进规则清理**：移除 `（NEW）` 标记与 `Algorithm: generateFollowUpQuestions(...)` 伪代码，改为可执行跟进问题清单并并入当前 grill 批量轮次。
+- **`spec-propose` 消费探索深度分级**：Step 0.7 只读读取 `## Analysis > ### Exploration Depth` 的 `tier` 作为提案规模与验证强度参考；缺失 WARN 按 `standard`。
+- 同步注册 `spec-propose` 冻结字符基线（+175）、`skills/` 快照与回归测试。
+
+
 ## [5.22.0] - 2026-12-29
 
 ### Added
@@ -2648,7 +2659,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.22.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.23.0...HEAD
+[5.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.22.0...v5.23.0
 [5.22.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.21.0...v5.22.0
 [5.21.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.20.0...v5.21.0
 [5.20.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.19.0...v5.20.0

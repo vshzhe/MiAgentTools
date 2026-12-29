@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:72fb315b8b77fdc0d94b333ecc9f20b59c7e8e868ee9e71e4f7fb5944dfcb48d"
+  generatedFingerprint: "sha256:a2e4cd2215288662d2f1cd00768e019833b86d7bac374b2add7dbe03f53ff096"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -91,7 +91,7 @@ metadata:
    - **跳过**：继续正常流程，记「无探索上下文」
 
 0.7. **探索内容传递给提案生成**：Decisions → proposal/design；Analysis → design；Questions →
-   specs；Codebase Findings → tasks。`exploration.md` 的 `## 功能实现细节` 段（若存在）作为只读证据来源供 specs / design / tasks 引用；缺失时记 WARN 并按「无」处理，MUST NOT 改写该段或新增确认门。
+   specs；Codebase Findings → tasks。`exploration.md` 的 `## 功能实现细节` 段（若存在）作为只读证据来源供 specs / design / tasks 引用；缺失时记 WARN 并按「无」处理，MUST NOT 改写该段或新增确认门。同时只读读取 `exploration.md` 的 `## Analysis > ### Exploration Depth` 的 `tier`（`light` / `standard` / `deep`）作为提案规模与验证强度参考；该段或 `tier` 缺失时记 WARN 并按 `standard` 处理，MUST NOT 改写该段或新增确认门。
 1. **若未提供清晰输入，询问用户想构建什么**
 
    使用 **用户提问 tool**（开放式、不预设选项）提问：

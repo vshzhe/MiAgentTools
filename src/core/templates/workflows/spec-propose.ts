@@ -81,7 +81,7 @@ ${renderGateWhitelistSection({ variant: 'no-gate' })}
    - **跳过**：继续正常流程，记「无探索上下文」
 
 0.7. **探索内容传递给提案生成**：Decisions → proposal/design；Analysis → design；Questions →
-   specs；Codebase Findings → tasks。\`exploration.md\` 的 \`## 功能实现细节\` 段（若存在）作为只读证据来源供 specs / design / tasks 引用；缺失时记 WARN 并按「无」处理，MUST NOT 改写该段或新增确认门。
+   specs；Codebase Findings → tasks。\`exploration.md\` 的 \`## 功能实现细节\` 段（若存在）作为只读证据来源供 specs / design / tasks 引用；缺失时记 WARN 并按「无」处理，MUST NOT 改写该段或新增确认门。同时只读读取 \`exploration.md\` 的 \`## Analysis > ### Exploration Depth\` 的 \`tier\`（\`light\` / \`standard\` / \`deep\`）作为提案规模与验证强度参考；该段或 \`tier\` 缺失时记 WARN 并按 \`standard\` 处理，MUST NOT 改写该段或新增确认门。
 1. **若未提供清晰输入，询问用户想构建什么**
 
    使用 **{{ASK_USER}} tool**（开放式、不预设选项）提问：
