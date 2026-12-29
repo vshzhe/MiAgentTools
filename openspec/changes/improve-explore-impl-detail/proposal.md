@@ -68,6 +68,7 @@
 - `test/grill-impl-detail.test.ts` `[新建]`: 共享镜头维度与渲染断言。
 - `test/grill-paper-trail.test.ts`、`test/template-consistency.test.ts`、`test/skill-size-budget.test.ts`、`test/spec-update-skill.test.ts`: 口径与预算回归锁同步。
 - `skills/`: 模板变更后的静态快照（`pnpm generate:skills` 生成）。
+- `package.json`、`CHANGELOG.md`、`README.md`: 版本号（5.15.0）与变更日志 / 版本示例更新（随功能提交）。
 
 ### 向后兼容
 
