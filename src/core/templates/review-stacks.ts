@@ -59,6 +59,8 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
             ],
             R2: [
                 'JSP / JSTL 输出转义：`<c:out>` 或 `fn:escapeXml`，禁止未转义输出用户输入',
+                'Thymeleaf 模板转义：优先 `th:text` / `th:attr`，禁止把用户输入交给 `th:utext` 或未转义的 `th:inline="javascript"`',
+                'FreeMarker / Velocity 模板转义：`<#escape>` / `?html` 与 `$!{}` 自动转义，禁止关闭自动转义输出用户输入',
                 '表单标签与隐藏字段回传（分页 / 搜索条件）与既有页面一致',
                 '浏览器兼容级别按项目声明执行',
             ],
@@ -68,6 +70,9 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
                 '事务生效条件：`public` 方法、同类自调用失效、传播行为 `REQUIRED` / `REQUIRES_NEW` 与回滚规则',
                 '鉴权落点：拦截器 / `Spring Security` / `Shiro` 配置与接口白名单',
                 '统一异常处理：`@ControllerAdvice` 与错误码约定；`ThreadLocal` 清理',
+                '`@Async` / `@Scheduled` 的线程池隔离、上下文传递与事务边界（同类调用不生效）',
+                '`Spring Bean` 循环依赖与初始化顺序（构造器注入 / `@Lazy`）',
+                '统一响应体与错误码约定（`@RestControllerAdvice` / `ResponseEntity`）',
             ],
             R4: [
                 'MyBatis 参数化：`#{}` 占位符，禁止 `${}` 拼接用户输入',
@@ -76,6 +81,9 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
                 'JPA / Hibernate：`N+1` 查询、懒加载与 `@Transactional` 只读事务',
                 '表结构迁移脚本（`Flyway` / `Liquibase`）与回滚方案、索引影响',
                 '数据库方言差异：`Oracle` / `MySQL` / `PostgreSQL` 分页、函数与序列',
+                '批量 DML 使用 `JDBC batch` 或 `<foreach>` 分批，控制事务大小与失败处理',
+                '索引与执行计划：新增查询核对 `EXPLAIN` 与索引命中，避免索引失效',
+                'MyBatis 一级 / 二级缓存与 `flushCache`、乐观锁 `@Version` / 条件更新',
             ],
             R5: [
                 '日志与异常堆栈不记录敏感明文（口令、证件号、手机号、令牌）',
@@ -91,11 +99,16 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
                 '弱加密：`MD5` / `DES` / `ECB` 与硬编码凭据',
                 '`Actuator` / 管理端点暴露与 CORS 配置',
                 'JSP / 模板未转义输出导致跨站脚本',
+                '`SpEL` / `OGNL` 表达式注入：`@Value`、`@PreAuthorize` 与 Struts `OGNL` 拼接用户输入',
+                '`Spring Security` 的 CSRF 配置与 Session 固定防护（`sessionFixation` / 登录后会话刷新）',
+                '模板路径 / 视图名可控导致路径穿越或模板注入',
             ],
             R7: [
                 '循环内数据库 / 远程调用与 `N+1` 查询',
                 '大集合分页 / 流式处理；字符串拼接改用 `StringBuilder`',
                 '线程池参数与异步边界；缓存击穿 / 穿透 / 雪崩',
+                '连接池配置（`HikariCP` 最大连接 / 超时）与慢 SQL 告警',
+                '大对象序列化与 `Stream.parallel` 的内存 / 线程安全风险',
             ],
             R8: [
                 '包结构与命名规范、分层依赖方向（Controller → Service → Mapper / DAO）',
@@ -128,6 +141,7 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
                 '`Actuator` 端点暴露与健康检查鉴权',
                 '`application.yml` 明文密钥与敏感配置',
                 '依赖版本管理（`dependencyManagement`）中的已知漏洞组件',
+                '`server.error.include-stacktrace` / `include-message` 生产配置不泄露内部信息',
             ],
             R9: [
                 '`Spring Boot` 版本与 JDK 兼容、自动配置变更',

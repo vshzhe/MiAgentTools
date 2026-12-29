@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+## [5.16.2] - 2026-12-29
+
+### Added
+
+- **Java 专项检查项补全**（`src/core/templates/review-stacks.ts`）：R2 新增 Thymeleaf（`th:text` / `th:utext` / `th:inline`）与 FreeMarker / Velocity 模板转义检查；R3 新增 `@Async` / `@Scheduled` 线程池与事务边界、`Spring Bean` 循环依赖、统一响应体与错误码；R4 新增批量 DML、`EXPLAIN` 执行计划与 MyBatis 缓存 / 乐观锁；R6 新增 `SpEL` / `OGNL` 表达式注入、Spring Security CSRF / 会话固定、模板路径穿越；R7 新增连接池（`HikariCP`）与并行流风险；Spring Boot R6 新增错误页堆栈信息泄露检查。
+- 新增 5 个 Java 专项检查项回归用例（122 文件 / 2637 用例全通过）；同步 references 快照与文档测试规模；版本 5.16.1 → 5.16.2。
+
 ## [5.16.1] - 2026-12-29
 
 ### Fixed
@@ -2577,7 +2584,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.1...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.2...HEAD
+[5.16.2]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.1...v5.16.2
 [5.16.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.0...v5.16.1
 [5.16.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.15.0...v5.16.0
 [5.15.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.14.0...v5.15.0

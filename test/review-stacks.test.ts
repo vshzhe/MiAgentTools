@@ -188,3 +188,47 @@ describe('Java 技术栈派生漏判回归（starter / BOM / 同族构件）', (
         expect(ids).not.toContain('jpa');
     });
 });
+
+describe('Java 专项检查项补全（模板转义 / 异步 / 执行计划 / 表达式注入等）', () => {
+    const javaBaseline = {
+        signals: {
+            languages: [{ extension: '.java', count: 9 }],
+            build: [{ file: 'pom.xml', facts: ['dep:spring-boot-starter-web'] }],
+        },
+    };
+
+    it('Java 栈 R2 覆盖 Thymeleaf 与 FreeMarker / Velocity 模板转义', () => {
+        const result = resolveReviewStacks(javaBaseline);
+        expect(result.checks.R2?.some((check) => check.includes('Thymeleaf') && check.includes('th:utext'))).toBe(true);
+        expect(result.checks.R2?.some((check) => check.includes('FreeMarker') && check.includes('<#escape>'))).toBe(true);
+    });
+
+    it('Java 栈 R3 覆盖 @Async / @Scheduled、Spring Bean 循环依赖与统一响应体', () => {
+        const result = resolveReviewStacks(javaBaseline);
+        expect(result.checks.R3?.some((check) => check.includes('@Async') && check.includes('@Scheduled'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('Spring Bean') && check.includes('@Lazy'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('@RestControllerAdvice'))).toBe(true);
+    });
+
+    it('Java 栈 R4 覆盖批量 DML、执行计划与缓存 / 乐观锁', () => {
+        const result = resolveReviewStacks(javaBaseline);
+        expect(result.checks.R4?.some((check) => check.includes('JDBC batch'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('EXPLAIN'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('flushCache') && check.includes('@Version'))).toBe(true);
+    });
+
+    it('Java 栈 R6 覆盖 SpEL / OGNL 表达式注入、CSRF / 会话固定与模板路径', () => {
+        const result = resolveReviewStacks(javaBaseline);
+        expect(result.checks.R6?.some((check) => check.includes('SpEL') && check.includes('OGNL'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('CSRF') && check.includes('sessionFixation'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('模板路径'))).toBe(true);
+    });
+
+    it('Java 栈 R7 覆盖连接池与并行流；Spring Boot R6 覆盖错误页信息泄露', () => {
+        const result = resolveReviewStacks(javaBaseline);
+        expect(result.checks.R7?.some((check) => check.includes('HikariCP'))).toBe(true);
+        expect(result.checks.R7?.some((check) => check.includes('Stream.parallel'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('include-stacktrace'))).toBe(true);
+        expect(REVIEW_DIMENSIONS_REFERENCE_FULL).toContain('th:utext');
+    });
+});
