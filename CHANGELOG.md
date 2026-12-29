@@ -7,6 +7,23 @@
 
 ## [Unreleased]
 
+## [5.14.0] - 2026-12-29
+
+### Added
+
+- **`iagent git worktree` 子命令**（`src/commands/git.ts`）：`--create` / `--remove` / `--merge`（`--branch` / `--base` / `--into` / `--json`），提供 worktree 创建复用、移除与分支合并。
+- **worktree 能力内核**（`src/core/git-capability.ts`）：`deriveWorktreePath` / `validateWorktreeName` / `createWorktree`（种子化 `.iagent/`、`openspec/` 与依赖目录链接、`.gitignore` 追加 `.worktrees/`）/ `mergeWorktreeBranch`（基分支校验、冲突不 abort）/ `removeWorktree`。
+- **worktree 分支隔离协议**（`src/core/templates/branch-isolation.ts` 与相关技能模板）：全流程 worktree 隔离；handoff `## 分支状态` 新增 `worktreePath`（`branchMode=worktree|none`，旧 `work-branch` 兼容读 + WARN）；归档默认自动合并并移除 worktree。
+
+### Changed
+
+- 分支隔离由主工作区 `git checkout -b` 改为独立 worktree `.worktrees/<name>`；主工作区未提交改动不再阻断流程；`spec-propose` / `spec-apply` / `spec-update` / `debug` / `workflow` / `auto-workflow` 接入 worktree 创建入口，`spec-explore` 独立调用不创建 worktree。
+- 同步 `AGENTS.md` 守则 10.5、`.iagent/rules/coding-rules.md`、`docs/project` 文档与 `skills/` 快照。
+
+### Removed
+
+- 归档合并确认门取消，改为默认自动合并并移除 worktree（用户显式指令优先）。
+
 ## [5.13.0] - 2026-12-14
 
 ### Added
@@ -2519,7 +2536,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.13.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.14.0...HEAD
+[5.14.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.13.0...v5.14.0
 [5.13.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.1...v5.13.0
 [5.12.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.12.0...v5.12.1
 [5.12.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.11.0...v5.12.0

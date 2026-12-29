@@ -214,17 +214,21 @@ describe('spec-update 内联修复与验证', () => {
     });
 });
 
-describe('spec-update 分支隔离与自动合并', () => {
-    it('分支准入：脏工作区三出口、不自动 stash、分支名 iagent/update-', () => {
-        expect(corpus).toContain('git status --porcelain');
+describe('spec-update worktree 准入与自动合并', () => {
+    it('worktree 准入：主工作区脏不阻断、分支名 iagent/update-', () => {
+        expect(corpus).toContain('iagent git worktree --create update-<change>');
+        expect(corpus).toContain('iagent/update-<change>');
+        expect(corpus).toContain('主工作区未提交改动不阻断');
         expect(corpus).toContain('MUST NOT 自动 `git stash`');
-        expect(body).toContain('iagent/update-<change>');
+        expect(corpus).toContain('worktreePath');
     });
 
-    it('验证 PASS 后自动合并并携带 mergeAuthorized，不写 ## 已确认门', () => {
+    it('验证 PASS 后自动合并并移除 worktree、携带 mergeAuthorized，不写 ## 已确认门', () => {
         expect(body).toContain('mergeAuthorized');
         expect(corpus).toMatch(/验证 PASS/);
         expect(corpus).toContain('MUST NOT 写 `## 已确认门`');
+        expect(corpus).toContain('iagent git worktree --merge');
+        expect(corpus).toContain('iagent git worktree --remove');
     });
 
     it('冲突不 abort、不构成验证失败、不新增停点', () => {
@@ -242,8 +246,8 @@ describe('spec-update 六步编排与结构化回执', () => {
             '2. **读取既有提案与实现**',
             '3. **偏差定位（三方比对）**',
             '4. **回写清单 → ⛔ 门 → 章节级回写**',
-            '5. **分支准入 → 内联修复 → 编译与受影响测试**',
-            '6. **修订记录 → 自动合并 → 回执**',
+            '5. **worktree 准入 → 内联修复 → 编译与受影响测试**',
+            '6. **修订记录 → 自动合并并移除 worktree → 回执**',
         ];
         const positions = steps.map((step) => body.indexOf(step));
         positions.forEach((position, index) => {

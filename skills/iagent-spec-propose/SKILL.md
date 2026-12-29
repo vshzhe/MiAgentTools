@@ -1,14 +1,14 @@
 ---
 name: iagent-spec-propose
 description: "创建变更提案。当用户要快速描述想构建的内容并一步生成包含设计、规格和任务的完整提案时使用；触发词\"提案 / propose / 创建变更 / 生成规格\"；NOT for 直接实现变更（改用 iagent-spec-apply）或一站式引导全流程（改用 iagent-workflow）。"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(iagent:*), Skill(iagent-spec-verify-proposal)
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash(iagent:*), Bash(git:*), Skill(iagent-spec-verify-proposal)
 license: MIT
 compatibility: 依赖 iagent CLI（spec 命令组）与 CodeGraph MCP（可选）。
 metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:846dd9b8edccb4eaae1830262d9b82f3ca0ab5083344a75a3db8ae7afb42ec8c"
+  generatedFingerprint: "sha256:981d0aa9f2d5d1790f97047045d15819b08251e544e87b83de5fe943053b7bf3"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -151,7 +151,7 @@ metadata:
      是否在此仓库初始化规格工作流（`iagent init` / 继续 / 取消），**MUST NOT 静默创建 `openspec/`**；
    - MUST NOT 把 `openspec/` 当作技能的副作用目录建出来（误初始化会污染业务仓库）。
 
-   **按项目侧制品协议 `.iagent/rules/spec.md` 执行制品生成。** 该文件缺失时以本章内联要点为准并记 WARN，MUST NOT 阻断生成。
+   **按项目侧制品协议 `.iagent/rules/spec.md` 执行制品生成。** 该文件缺失时以本章内联要点为准并记 WARN，MUST NOT 阻断生成。**worktree 准入（制品生成开始时，强制；细则见 `references/branch-isolation.md`）**：运行 `iagent git worktree --create <name> --branch iagent/<name> --json`（幂等；主工作区未提交改动不阻断；失败/无 Git → `branchMode=none` + WARN 照常），成功写 handoff `## 分支状态`（含 `worktreePath`，`branchMode=worktree`）并以其为流程工作根；编排流程（workflow / auto-workflow）后续 Phase 3-5 复用同一 worktree（不重复创建）。
 
 3. **获取起草期状态（初检：instructions apply）**
    ```bash

@@ -475,4 +475,13 @@ describe('补全表覆盖 git 命令（Git 能力集成）', () => {
             expect(script).toContain('--into');
         }
     });
+
+    it('Scenario: 补全覆盖 worktree 子命令', () => {
+        for (const script of [generateBashCompletion(), generatePowerShellCompletion()]) {
+            expect(script).toContain('worktree');
+            expect(script).toContain('--branch');
+            expect(script).toContain('--base');
+            expect(script).toContain('--merge');
+        }
+    });
 });

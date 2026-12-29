@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:9c39b97a6036ee7a1e8f2b766c683c8c8827a67a2a3664bf5d63fbda66b7047c"
+  generatedFingerprint: "sha256:c3864537905d2ad8ee52010bcc69343b168d523762d0ee7f516741b6aa3109ef"
 ---
 
 
@@ -72,7 +72,7 @@ Phase 1 SHALL 由主 agent 内联委派阶段 `iagent-spec-explore`（传 `mode=
 
 ## Phase 2: 提案
 
-**⚠️ Phase 1 完成后本阶段立即开始 —— 不停顿、不宣告、不向用户提问。** 下一个动作 MUST 是 Phase 2.0 预迁移验证，MUST NOT 输出「探索完成」类单独消息等待确认。
+**⚠️ Phase 1 完成后本阶段立即开始 —— 不停顿、不宣告、不向用户提问。** 下一个动作 MUST 是 Phase 2.0 预迁移验证，MUST NOT 输出「探索完成」类单独消息等待确认。**worktree 约定**：Phase 2 propose 在制品生成开始时创建 worktree（`iagent git worktree --create <change-name> --branch iagent/<change-name> --json`，见 `iagent-spec-propose` 的 worktree 准入），Phase 2 → Phase 5 全程复用同一 worktree（MUST NOT 重复创建）；worktree 建立后流程内全部读写与命令 cwd 以 handoff `## 分支状态` 的 `worktreePath` 为根，`.openspec-tmp/` 证据落在 worktree 内；无 Git / 创建失败 → `branchMode=none` + WARN 在主工作区照常。
 
 **任务跟踪**：把 Phase 2 事项加入宿主待办工具（可用时）或文字清单：
 ```
@@ -234,7 +234,7 @@ Phase 2.0 预迁移验证与影响分析完成后，探索文件迁移与全部�
 ---
 ## Phase 4: 实现（委派 iagent-spec-apply）
 
-**⚠️ Phase 3.7 交付桥确认后本阶段立即开始 —— 不停顿、不宣告、不向用户提问。** MUST NOT 再输出对该技能的调用确认询问（确认已由 3.7 交付桥承载）。
+**⚠️ Phase 3.7 交付桥确认后本阶段立即开始 —— 不停顿、不宣告、不向用户提问。** MUST NOT 再输出对该技能的调用确认询问（确认已由 3.7 交付桥承载）。**worktree 复用**：本阶段只读复用 Phase 2 创建的 worktree（`worktreePath` 取自 handoff `## 分支状态`），MUST NOT 重新创建或覆盖；apply 的 worktree 准入对同一 `<change-name>` 幂等复用同一目录与分支，后续读写与命令 cwd 以 `worktreePath` 为根。
 
 **门账本写入（U4，委派前强制）**：交付桥确认实现后**立即**把门承载 id `design-confirmation` 写入变更级 handoff 包 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md` 的 `## 已确认门` 段（Markdown 表格行 `| design-confirmation | verify |`；只追加、不改写既有条目），并在**委派前校验该段与条目存在**：
 

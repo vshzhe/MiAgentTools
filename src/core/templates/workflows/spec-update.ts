@@ -85,14 +85,14 @@ ${renderGateWhitelistSection()}
 
 4. **回写清单 → ⛔ 门 → 章节级回写** —— 先产出**回写清单**（模板见 \`references/update-protocol.md\`）并完整呈现；**⛔ GATE: 破坏性改动确认门**（归 \`destructive-change\`，不可豁免，MUST NOT 自造第 6 类门）。确认后**只改写清单命中的章节**，顺序 \`proposal.md\` → \`specs/**\` → \`design.md\` → \`tasks.md\`（只写命中者，未命中者 MUST NOT 打开写入）；MUST NOT 引入 \`change.json\` / \`tasks.json\`。拒绝 → 停在方案阶段，不改制品，无跳过出口。写前逐个读入内存快照；任一写入失败 → 用快照还原全部已改写制品、报 WARN、停在回写阶段。
 
-5. **分支准入 → 内联修复 → 编译与受影响测试** —— 分支准入见 \`references/branch-isolation.md\`：脏工作区 **⛔ 暂停**并三出口（提交 / stash / 取消），MUST NOT 自动 \`git stash\`、MUST NOT 带脏切换；干净则创建 \`iagent/update-<change>\`（幂等）；无 Git / detached HEAD → \`branchMode=none\` + WARN 照常。**内联改码**（MUST NOT 委派 \`iagent_spec_apply\`）。验证 = 项目编译命令（\`compileCheck.command\` 优先，否则按构建描述符探测，与 \`iagent-spec-apply\` 同一口径）+ 受影响测试（\`[测试]\` 任务产出 + 变更涉及文件的既有测试）。**修复涉及行为变更时 MUST 补回归测试**（\`tasks.md\` \`[测试]\` 任务 + 测试代码）；纯文档 / 注释类免补并在 \`revision.md\` 说明理由。编译 / 测试失败 → **代码改动保留**、**制品按写前快照回滚**、暂停并报告失败命令与位置；MUST NOT 自动 \`git checkout\` / \`reset --hard\` / \`stash\`。
+5. **worktree 准入 → 内联修复 → 编译与受影响测试** —— 准入见 \`references/branch-isolation.md\`：运行 \`iagent git worktree --create update-<change> --branch iagent/update-<change> --json\`（幂等；主工作区未提交改动不阻断）；成功后写 handoff \`## 分支状态\`（含 \`worktreePath\`，\`branchMode=worktree\`），后续读写与命令 cwd 以 \`worktreePath\` 为根；无 Git / 非仓库 / detached HEAD 或创建失败 → \`branchMode=none\` + WARN 在主工作区照常。**内联改码**（MUST NOT 委派 \`iagent_spec_apply\`）。验证 = 项目编译命令（\`compileCheck.command\` 优先，否则按构建描述符探测，与 \`iagent-spec-apply\` 同一口径）+ 受影响测试（\`[测试]\` 任务产出 + 变更涉及文件的既有测试）。**修复涉及行为变更时 MUST 补回归测试**（\`tasks.md\` \`[测试]\` 任务 + 测试代码）；纯文档 / 注释类免补并在 \`revision.md\` 说明理由。编译 / 测试失败 → **代码改动保留**、**制品按写前快照回滚**、暂停并报告失败命令与位置；MUST NOT 自动 \`git checkout\` / \`reset --hard\` / \`stash\`。
 
-6. **修订记录 → 自动合并 → 回执** —— 验证 PASS 后向变更目录**追加** \`revision.md\` 一条（问题现象 / 根因 / 修订点 / 影响制品 / 回归证据 / 来源；模板见 \`references/update-protocol.md\`）；MUST NOT 覆盖历史条目。\`branchMode=work-branch\` 时验证 PASS 后自动合并（见 \`references/branch-isolation.md\`；回执带 \`mergeAuthorized\` / \`mergeResult\`，MUST NOT 写 \`## 已确认门\`；冲突暂停列清单、MUST NOT abort、不构成验证失败）。收束时输出四字段回执 \`phase: spec-update\` / \`status: ok|blocked|failed|incomplete\` / \`artifact: <变更目录>/<revision.md>\` / \`nextAllowed: <下一步允许动作>\`，MUST NOT 以会话小结替代。
+6. **修订记录 → 自动合并并移除 worktree → 回执** —— 验证 PASS 后向变更目录**追加** \`revision.md\` 一条（问题现象 / 根因 / 修订点 / 影响制品 / 回归证据 / 来源；模板见 \`references/update-protocol.md\`）；MUST NOT 覆盖历史条目。\`branchMode=worktree\` 时验证 PASS 后自动合并并移除 worktree（\`iagent git worktree --merge <name> --into <baseBranch> --json\` → \`iagent git worktree --remove <name> --json\`；见 \`references/branch-isolation.md\`；回执带 \`mergeAuthorized\` / \`mergeResult\`，MUST NOT 写 \`## 已确认门\`；冲突暂停列清单、MUST NOT abort、不构成验证失败）。收束时输出四字段回执 \`phase: spec-update\` / \`status: ok|blocked|failed|incomplete\` / \`artifact: <变更目录>/<revision.md>\` / \`nextAllowed: <下一步允许动作>\`，MUST NOT 以会话小结替代。
 
 ## 参考资料
 
 - 回写清单模板、\`revision.md\` 条目模板（含回归证据） → \`Read references/update-protocol.md\`
-- 分支准入与验证后自动合并全文 → \`Read references/branch-isolation.md\`
+- worktree 准入与验证后自动合并移除全文 → \`Read references/branch-isolation.md\`
 
 ## Guardrails
 

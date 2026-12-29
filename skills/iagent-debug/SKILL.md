@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:e8d0a7e4e1e87d8c03b7a2d1511cfe01fbf0570a6d6bd5a64e5af0bf99a45e39"
+  generatedFingerprint: "sha256:5774da9c6b27ab26c77880ddbab16361bdfa23c0444feeb2748707fe3e38170d"
 ---
 
 
@@ -199,6 +199,17 @@ bug 无法用自动化测试捕获时（环境相关行为 / 时序 / 仅 UI）�
 
 ## Phase 4: 修复（方案判定 → 实施 → 回归测试）
 
+**worktree 准入（Phase 4 修复前，强制；细则见 `references/branch-isolation.md`）**
+
+**worktree 准入（Phase 4 修复前，强制）**
+
+1. 运行 `iagent git status --json` 探测 Git 可用性与仓库状态：`installed=false` / `isRepo=false` / detached HEAD → 置 `branchMode=none` 并记 WARN，在主工作区照常继续（行为与无 worktree 能力时一致）
+2. 可用 → 运行 `iagent git worktree --create <keyword> --branch iagent/debug-<keyword> --json`（幂等：`created` / `reused` 均视为就绪；已存在 worktree（中断续跑）→ 复用同一 worktree，不重置不覆盖；主工作区存在未提交改动 MUST NOT 阻断；`failed` / 非法名 → 降级 `branchMode=none` + WARN 并继续）
+3. 成功 → 把状态写入 handoff 包 `## 分支状态`（`branch` / `baseBranch` / `worktreePath` / `branchMode=worktree` / `createdAt`）；种子化 warnings 非空时记 WARN 并提示手工修复
+4. worktree 就绪后，后续所有文件读写与命令 cwd MUST 以 `worktreePath` 为根，`.openspec-tmp/` 证据落在 worktree 内
+
+**MUST NOT 在主工作区 `git checkout` 切换分支**、**MUST NOT 自动 `git stash`**、**MUST NOT 覆盖既有同名 worktree / 分支**。`branchMode=none` 时保持主工作区既有行为。
+
 按 iagent-spec-apply 的任务规范修复（归属与方案已在 2.3.5 / 2.4 收束）；修复前读取 `phases` 含 `implement`/`both` 的技能，回执记 `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`；一致性门按 implement|both 过滤（`skills-not-read` fail / `skills-incomplete` WARN）。
 
 ### 4.0 可行修复方案数量判定（回退路径条件门）
@@ -314,7 +325,7 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 
 **验证后自动合并（强制；语义见 `references/branch-isolation.md`）**
 
-   读 `## 分支状态`，`branchMode=work-branch` 才执行。授权 = Phase 7 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`，**MUST NOT 写 `## 已确认门`**（域外 id 触发 `invalid-receipt`）。`iagent git merge <branch> --into <baseBranch> --json` → 成功删分支（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
+   读 `## 分支状态`，`branchMode=worktree` 才执行（`branchMode=none` 跳过合并与移除并记日志）。授权 = Phase 7 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`，**MUST NOT 写 `## 已确认门`**（域外 id 触发 `invalid-receipt`）。`iagent git worktree --merge <name> --into <baseBranch> --json` → 成功 `iagent git worktree --remove <name> --json`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
 
 ### 7.3.5 收尾自评
 

@@ -769,3 +769,15 @@ describe('EGO_BROWSER_CLI 共享常量与两技能白名单（ego lite UI 验证
         expect(initTemplate!.instructions).toContain('ego-browser');
     });
 });
+
+describe('worktree 分支能力白名单（变更 worktree-branch-isolation）', () => {
+    it('Scenario: 白名单放行 worktree / git 命令（经 GIT_CLI 常量）', () => {
+        const names = ['iagent_spec_apply', 'iagent_spec_archive', 'iagent_spec_propose', 'iagent_debug', 'iagent_spec_update'];
+        for (const name of names) {
+            const template = getSkillTemplates().map((entry) => entry.template).find((t) => t.name === name);
+            expect(template, `缺少技能模板 ${name}`).toBeDefined();
+            const entries = template!.allowedTools.split(',').map((e) => e.trim());
+            expect(entries, `${name} 缺少 GIT_CLI`).toContain(GIT_CLI);
+        }
+    });
+});

@@ -512,6 +512,257 @@ export function deleteMergedBranch(options: {
 }
 
 
+// ── worktree 能力（变更 worktree-branch-isolation） ─────────────────────
+
+/** worktree 根目录（仓库内子目录，受 .gitignore 忽略） */
+export const WORKTREES_DIR = '.worktrees';
+
+/** 种子化：从主工作区复制的条目（含未跟踪 / 被忽略内容） */
+export const WORKTREE_SEED_COPY_ENTRIES = ['.iagent', 'openspec'] as const;
+
+/** 种子化：以目录联接 / 符号链接共享的依赖目录 */
+export const WORKTREE_SEED_LINK_ENTRIES = ['node_modules', '.venv'] as const;
+
+/** worktree 创建结果 */
+export interface CreateWorktreeResult {
+    action: 'created' | 'reused' | 'skipped' | 'failed';
+    worktreePath: string;
+    branch: string;
+    baseBranch?: string;
+    reason?: string;
+    warnings?: string[];
+}
+
+/** worktree 移除结果 */
+export interface RemoveWorktreeResult {
+    action: 'removed' | 'skipped' | 'failed';
+    branchDeleted?: boolean;
+    reason?: string;
+}
+
+/** worktree 名称校验（与分支名校验同口径，拒绝路径注入） */
+export function validateWorktreeName(name: string): string | null {
+    return validateBranchName(name);
+}
+
+/** 派生 worktree 相对路径（仓库内子目录，正斜杠归一化） */
+export function deriveWorktreePath(name: string): string {
+    return `${WORKTREES_DIR}/${name}`;
+}
+
+/** 种子化：复制条目并建立依赖目录链接；单项失败记入 warnings 而不抛错 */
+function seedWorktree(mainRoot: string, worktreeRoot: string): string[] {
+    const warnings: string[] = [];
+    for (const entry of WORKTREE_SEED_COPY_ENTRIES) {
+        const src = path.join(mainRoot, entry);
+        if (!fs.existsSync(src)) continue;
+        const dst = path.join(worktreeRoot, entry);
+        try {
+            fs.cpSync(src, dst, {
+                recursive: true,
+                force: true,
+                filter: (item) => {
+                    const base = path.basename(item);
+                    if (base === '.git' || base === WORKTREES_DIR || base === 'node_modules') {
+                        return false;
+                    }
+                    return true;
+                },
+            });
+        } catch (error) {
+            warnings.push(`种子化复制失败：${entry}（${(error as Error).message}）`);
+        }
+    }
+    for (const entry of WORKTREE_SEED_LINK_ENTRIES) {
+        const src = path.join(mainRoot, entry);
+        const dst = path.join(worktreeRoot, entry);
+        if (!fs.existsSync(src) || fs.existsSync(dst)) continue;
+        try {
+            if (!fs.statSync(src).isDirectory()) {
+                warnings.push(`依赖目录链接失败：${entry}（源不是目录）`);
+                continue;
+            }
+            fs.symlinkSync(src, dst, process.platform === 'win32' ? 'junction' : 'dir');
+        } catch (error) {
+            warnings.push(`依赖目录链接失败：${entry}（${(error as Error).message}）`);
+        }
+    }
+    return warnings;
+}
+
+/** 在主工作区 .gitignore 追加 `.worktrees/` 条目（已有则跳过；失败仅记 warning） */
+function ensureWorktreesIgnored(mainRoot: string): string[] {
+    try {
+        const gitignore = path.join(mainRoot, '.gitignore');
+        const existing = fs.existsSync(gitignore) ? fs.readFileSync(gitignore, 'utf8') : '';
+        if (/^\.worktrees\/?$/m.test(existing)) return [];
+        const prefix = existing === '' || existing.endsWith('\n') ? existing : `${existing}\n`;
+        fs.writeFileSync(gitignore, `${prefix}.worktrees/\n`, 'utf8');
+        return [];
+    } catch (error) {
+        return [`写入 .gitignore 忽略条目失败：${(error as Error).message}`];
+    }
+}
+
+/**
+ * 创建 / 复用 worktree（幂等）。
+ *
+ * - 新建：`git worktree add <path> -b <branch> <base>`
+ * - 已存在 worktree 且分支一致 → `reused`（不覆盖不重置）
+ * - 失败降级返回 `failed` + reason（不抛错）
+ * - 成功后从主工作区种子化 `.iagent/` 与 `openspec/` 并链接依赖目录，失败进 `warnings`
+ */
+export function createWorktree(options: {
+    name: string;
+    branch?: string;
+    baseBranch?: string;
+    cwd: string;
+    runner?: GitCommandRunner;
+    seed?: boolean;
+}): CreateWorktreeResult {
+    const runner = options.runner ?? defaultGitRunner;
+    const branch = options.branch ?? `iagent/${options.name}`;
+    const invalidName = validateWorktreeName(options.name);
+    if (invalidName !== null) {
+        return { action: 'failed', worktreePath: '', branch, reason: invalidName };
+    }
+    const invalidBranch = validateBranchName(branch);
+    if (invalidBranch !== null) {
+        return { action: 'failed', worktreePath: deriveWorktreePath(options.name), branch, reason: invalidBranch };
+    }
+
+    const current = currentBranch(options.cwd, runner);
+    if (current === null) {
+        return {
+            action: 'failed',
+            worktreePath: deriveWorktreePath(options.name),
+            branch,
+            reason: '无法解析当前分支（非仓库 / detached HEAD）',
+        };
+    }
+    const baseBranch = options.baseBranch ?? current;
+    const worktreePath = deriveWorktreePath(options.name);
+    const absWorktree = path.join(options.cwd, worktreePath);
+
+    if (fs.existsSync(absWorktree)) {
+        const existing = runner('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: absWorktree });
+        const existingBranch =
+            existing.status === 0 && existing.error === undefined ? `${existing.stdout ?? ''}`.trim() : '';
+        if (existingBranch !== branch) {
+            return {
+                action: 'failed',
+                worktreePath,
+                branch,
+                reason: `worktree 已存在但分支不一致：期望 ${branch}，实际 ${existingBranch || '未知'}`,
+            };
+        }
+        return { action: 'reused', worktreePath, branch, baseBranch, reason: 'worktree 已存在，复用而不覆盖' };
+    }
+
+    const branchExists = runner('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], {
+        cwd: options.cwd,
+    });
+    const addArgs =
+        branchExists.status === 0 && branchExists.error === undefined
+            ? ['worktree', 'add', worktreePath, branch]
+            : ['worktree', 'add', worktreePath, '-b', branch, baseBranch];
+    const added = runner('git', addArgs, { cwd: options.cwd });
+    if (added.status !== 0 || added.error !== undefined) {
+        return { action: 'failed', worktreePath, branch, baseBranch, reason: tailOutput(added) };
+    }
+
+    const warnings = [
+        ...(options.seed === false ? [] : seedWorktree(options.cwd, absWorktree)),
+        ...ensureWorktreesIgnored(options.cwd),
+    ];
+    return {
+        action: 'created',
+        worktreePath,
+        branch,
+        baseBranch,
+        ...(warnings.length > 0 ? { warnings } : {}),
+    };
+}
+
+/**
+ * 合并 worktree 分支回基分支。
+ *
+ * 合并前校验主工作区当前分支 === 目标分支（`into` 缺省取当前分支；不一致返回失败而不 checkout）；
+ * 冲突返回清单且 MUST NOT abort / reset --hard / stash。
+ */
+export function mergeWorktreeBranch(options: {
+    name: string;
+    branch?: string;
+    into?: string;
+    cwd: string;
+    runner?: GitCommandRunner;
+}): MergeBranchResult {
+    const runner = options.runner ?? defaultGitRunner;
+    const branch = options.branch ?? `iagent/${options.name}`;
+    const invalid = validateBranchName(branch);
+    if (invalid !== null) {
+        return { ok: false, merged: false, conflicts: [], detail: invalid };
+    }
+    const current = currentBranch(options.cwd, runner);
+    if (current === null) {
+        return { ok: false, merged: false, conflicts: [], detail: '无法解析主工作区当前分支（非仓库 / detached HEAD）' };
+    }
+    const target = options.into ?? current;
+    if (current !== target) {
+        return {
+            ok: false,
+            merged: false,
+            conflicts: [],
+            detail: `主工作区当前分支与目标分支不一致：当前 ${current}，目标 ${target}`,
+        };
+    }
+    const merge = runner('git', ['merge', '--no-ff', '--no-edit', branch], { cwd: options.cwd });
+    if (merge.status === 0 && merge.error === undefined) {
+        return { ok: true, merged: true, conflicts: [] };
+    }
+    const conflicts = runner('git', ['diff', '--name-only', '--diff-filter=U'], { cwd: options.cwd });
+    const conflictFiles =
+        conflicts.status === 0 && conflicts.error === undefined
+            ? `${conflicts.stdout ?? ''}`
+                  .split(/\r?\n/)
+                  .map((line) => line.trim())
+                  .filter((line) => line !== '')
+            : [];
+    return { ok: false, merged: false, conflicts: conflictFiles, detail: tailOutput(merge) };
+}
+
+/**
+ * 移除 worktree 并删除已合并分支（`git branch -d`，非 `-D`）。
+ *
+ * 移除失败返回 `failed` + reason 而不抛错；调用方按 WARN + 残留路径处理。
+ */
+export function removeWorktree(options: {
+    name: string;
+    branch?: string;
+    cwd: string;
+    runner?: GitCommandRunner;
+}): RemoveWorktreeResult {
+    const runner = options.runner ?? defaultGitRunner;
+    const invalid = validateWorktreeName(options.name);
+    if (invalid !== null) {
+        return { action: 'failed', reason: invalid };
+    }
+    const worktreePath = deriveWorktreePath(options.name);
+    const removed = runner('git', ['worktree', 'remove', worktreePath], { cwd: options.cwd });
+    if (removed.status !== 0 || removed.error !== undefined) {
+        return { action: 'failed', reason: tailOutput(removed) };
+    }
+    if (options.branch === undefined) {
+        return { action: 'removed', branchDeleted: false };
+    }
+    const deleted = deleteMergedBranch({ name: options.branch, cwd: options.cwd, runner });
+    return {
+        action: 'removed',
+        branchDeleted: deleted.action === 'deleted',
+        ...(deleted.action === 'deleted' ? {} : { reason: deleted.reason ?? '分支未合并，保留' }),
+    };
+}
+
 /** 截取输出尾部作为失败摘要（最多 3 行 / 300 字符） */
 function tailOutput(result: SpawnCommandResult): string {
     const raw = `${result.stderr ?? ''}`.trim() || `${result.stdout ?? ''}`.trim();

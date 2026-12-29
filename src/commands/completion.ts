@@ -98,9 +98,9 @@ const IAGENT_COMMANDS: {
     },
     {
         name: 'git',
-        description: 'Git 环境与仓库状态查询、幂等初始化、分支操作',
-        flags: ['--json', '--create', '--delete', '--base', '--into'],
-        subcommands: ['status', 'init', 'branch', 'merge'],
+        description: 'Git 环境与仓库状态查询、幂等初始化、分支与 worktree 操作',
+        flags: ['--json', '--create', '--delete', '--base', '--into', '--branch', '--merge'],
+        subcommands: ['status', 'init', 'branch', 'merge', 'worktree'],
     },
     {
         name: 'doctor',

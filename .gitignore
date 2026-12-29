@@ -39,6 +39,7 @@ openspec/changes/**/attachments/
 openspec/docs/*
 !openspec/docs/adr/
 .openspec-tmp/
+.worktrees/
 
 # ── 运行 / 发布临时产物 ─────────────────────────────────────────
 # npm pack / pnpm pack 打出的包（发布前自检用 --dry-run 不落盘）

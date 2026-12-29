@@ -175,15 +175,19 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //   - 2026-12-14 add-web-ui-verification：test +1779（1.3 层级扩为三层 + 1.4 UI 自动操作层）、
         //     project_init +1347（Step 0.5 ego lite 环境检查与安装确认门）、
         //     spec_apply +363（Step 9 测试门的 UI 层失败二分口径）；均为规格依据的功能新增
+        //   - 2026-12-29 worktree-branch-isolation：debug +948 / spec_propose +340 /
+        //     spec_archive +317 / workflow +552 / auto_workflow +510 / spec_explore +215 /
+        //     spec_update +256 / spec_apply -11（worktree 隔离协议接入与 worktreePath 工作根；
+        //     来自 tasks 3.1-3.5 的规格依据功能新增）
         const FROZEN: Record<string, number> = {
-            iagent_debug: 19999,
+            iagent_debug: 20947,
             iagent_spec_apply: 20356,
             iagent_project_init: 21325,
-            iagent_spec_propose: 20058,
-            iagent_spec_archive: 20284,
+            iagent_spec_propose: 20398,
+            iagent_spec_archive: 20601,
             iagent_spec_bulk_archive: 19506,
-            iagent_workflow: 19169,
-            iagent_auto_workflow: 17124,
+            iagent_workflow: 19721,
+            iagent_auto_workflow: 17634,
             iagent_spec_verify_proposal: 14363,
             iagent_feature_doc: 12564,
             iagent_migration: 12554,
@@ -192,12 +196,12 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_migration_check: 10560,
             iagent_requirement_doc: 10302,
             iagent_svn_commit: 9401,
-            iagent_spec_explore: 9142,
+            iagent_spec_explore: 9357,
             iagent_test: 10717,
             iagent_review: 8027,
             iagent_frontend_skill_gen: 7277,
             iagent_backend_skill_gen: 6779,
-            iagent_spec_update: 5116,
+            iagent_spec_update: 5372,
             iagent_commit: 3310,
         };
         const grown: string[] = [];

@@ -17,7 +17,7 @@ import {
     renderCodegraphLockLadder,
     renderCodegraphProbeOrder,
 } from '../codegraph-protocol.js';
-import { BRANCH_ISOLATION_FULL, renderAutoMergeSection } from '../branch-isolation.js';
+import { BRANCH_ISOLATION_FULL, renderAutoMergeSection, renderWorktreeEntry } from '../branch-isolation.js';
 import {
     LESSONS_PROTOCOL_FULL,
     LESSONS_PROTOCOL_REFERENCE,
@@ -400,6 +400,10 @@ bug 无法用自动化测试捕获时（环境相关行为 / 时序 / 仅 UI）�
 把根因证据、缺陷链路（\`## 功能流程（缺陷链路）\` Mermaid + 节点清单）与修复方案合并为**一次确认包**：**修复方案**（唯一方案须给出唯一性证据）；多方案逐项列做法/影响/建议，先选根因再确认对应方案。三出口：确认 / 修改后重呈 / | 拒绝 | **终止修复**并输出诊断报告（不改代码、**MUST NOT 自动按推断继续、MUST NOT 标记可归档**）。数据库/schema 变更的既有独立确认仍须执行。缺陷链路图规则见 \`references/flowchart-gate.md\`（执行 2.4 前 MUST 先 Read）。**「诊断 + 方案」单一确认包** 的缺陷链路段名为 \`## 功能流程图\`（缺陷链路变体），异常节点标 🔴异常、根因节点标 🟠根因。拒绝后 MUST NOT 再停一次方案确认门，未完成前 MUST NOT 修改任何代码。
 
 ## Phase 4: 修复（方案判定 → 实施 → 回归测试）
+
+**worktree 准入（Phase 4 修复前，强制；细则见 \`references/branch-isolation.md\`）**
+
+${renderWorktreeEntry('Phase 4 修复前', '<keyword>', 'iagent/debug-<keyword>')}
 
 按 iagent_spec_apply 的任务规范修复（归属与方案已在 2.3.5 / 2.4 收束）；修复前读取 \`phases\` 含 \`implement\`/\`both\` 的技能，回执记 \`skillsRead\` / \`skillsReadDimensions\` / \`skillsIncomplete\`；一致性门按 implement|both 过滤（\`skills-not-read\` fail / \`skills-incomplete\` WARN）。
 
