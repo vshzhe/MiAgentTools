@@ -125,6 +125,7 @@ const BUILD_FILE_LABELS: Record<string, string> = {
     'package.json': 'npm',
     'pyproject.toml': 'pyproject',
     'requirements.txt': 'pip',
+    'go.mod': 'go',
 };
 
 /** 路由声明文件名（精确匹配，小写比较） */
@@ -472,6 +473,37 @@ function describeBuildFacts(kind: string, absFile: string, relPath: string, sink
         facts.push('build:ant');
         return facts;
     }
+    // Go 模块（go.mod）：记录 require 依赖模块路径（粗粒度，不判断是否在用）
+    if (kind === 'go') {
+        facts.push('build:go');
+        const names = new Set<string>();
+        let inRequireBlock = false;
+        for (const raw of content.split(/\r?\n/)) {
+            const line = raw.replace(/\/\/.*$/, '').trim();
+            if (line === '') continue;
+            if (/^require\s*\($/.test(line)) {
+                inRequireBlock = true;
+                continue;
+            }
+            if (inRequireBlock && line === ')') {
+                inRequireBlock = false;
+                continue;
+            }
+            const single = /^require\s+(\S+)\s+\S+/.exec(line);
+            if (single !== null) {
+                names.add(single[1].toLowerCase());
+                continue;
+            }
+            if (inRequireBlock) {
+                const entry = /^(\S+)\s+\S+/.exec(line);
+                if (entry !== null) names.add(entry[1].toLowerCase());
+            }
+        }
+        for (const name of [...names].sort()) {
+            facts.push(`dep:${name}`);
+        }
+        return facts;
+    }
     // python 生态（pyproject.toml / requirements.txt）：记录依赖名
     // 去重排序，避免同一依赖在多行出现时产生重复事实（facts 为集合语义）
     facts.push(`build:${kind.toLowerCase()}`);
@@ -575,6 +607,8 @@ function describeBuildFile(kind: string, absFile: string, relPath: string, sink:
                 return 'Python 项目构建描述文件（pyproject.toml）';
             case 'pip':
                 return 'Python 依赖清单（requirements.txt）';
+            case 'go':
+                return 'Go 模块描述文件（go.mod）';
             default:
                 return '构建描述文件';
         }

@@ -416,3 +416,76 @@ describe('Python 技术栈档案与专项检查项补全', () => {
         );
     });
 });
+
+describe('Go 技术栈档案与专项检查项补全', () => {
+    const sig = (facts: string[]) => ({
+        signals: {
+            languages: [{ extension: '.go', count: 15 }],
+            build: [{ file: 'go.mod', facts }],
+        },
+    });
+
+    it('Go 项目命中 go 档案并覆盖 R1-R9 专项（错误处理 / 并发 / HTTP / SQL / 安全 / 兼容）', () => {
+        const result = resolveReviewStacks(sig(['dep:github.com/gin-gonic/gin', 'dep:gorm.io/gorm', 'dep:github.com/jmoiron/sqlx']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['go', 'gin', 'gorm', 'sqlx']),
+        );
+        expect(result.checks.R1?.some((check) => check.includes('errors.Is'))).toBe(true);
+        expect(result.checks.R1?.some((check) => check.includes('goroutine 泄漏'))).toBe(true);
+        expect(result.checks.R2?.some((check) => check.includes('html/template'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('ReadTimeout'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('database/sql'))).toBe(true);
+        expect(result.checks.R5?.some((check) => check.includes('json:"-"'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('os/exec'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('govulncheck'))).toBe(true);
+        expect(result.checks.R7?.some((check) => check.includes('pprof'))).toBe(true);
+        expect(result.checks.R8?.some((check) => check.includes('golangci-lint'))).toBe(true);
+        expect(result.checks.R9?.some((check) => check.includes('go.sum'))).toBe(true);
+    });
+
+    it('Gin 项目命中 gin 档案并覆盖绑定校验 / 上传 / 信任代理', () => {
+        const result = resolveReviewStacks(sig(['dep:github.com/gin-gonic/gin']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(expect.arrayContaining(['go', 'gin']));
+        expect(result.checks.R3?.some((check) => check.includes('ShouldBindJSON'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('c.FormFile'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('TrustProxies'))).toBe(true);
+    });
+
+    it('Echo / Fiber 项目命中对应档案（版本后缀路径可识别）', () => {
+        const echo = resolveReviewStacks(sig(['dep:github.com/labstack/echo/v4']));
+        expect(echo.stacks.map((stack) => stack.id)).toContain('echo');
+        expect(echo.checks.R3?.some((check) => check.includes('HTTPErrorHandler'))).toBe(true);
+        expect(echo.checks.R6?.some((check) => check.includes('echo.Debug'))).toBe(true);
+
+        const fiber = resolveReviewStacks(sig(['dep:github.com/gofiber/fiber/v2']));
+        expect(fiber.stacks.map((stack) => stack.id)).toContain('fiber');
+        expect(fiber.checks.R3?.some((check) => check.includes('BodyParser'))).toBe(true);
+        expect(fiber.checks.R7?.some((check) => check.includes('fasthttp'))).toBe(true);
+    });
+
+    it('GORM 项目命中 gorm 档案并覆盖 Raw 参数化 / 事务 / AutoMigrate', () => {
+        const result = resolveReviewStacks(sig(['dep:gorm.io/gorm', 'dep:gorm.io/driver/mysql']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(expect.arrayContaining(['go', 'gorm']));
+        expect(result.checks.R4?.some((check) => check.includes('Raw'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('Transaction'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('AutoMigrate'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('SQL 注入'))).toBe(true);
+    });
+
+    it('sqlx 项目命中 sqlx 档案并覆盖 NamedExec / StructScan / Beginx', () => {
+        const result = resolveReviewStacks(sig(['dep:github.com/jmoiron/sqlx']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(expect.arrayContaining(['go', 'sqlx']));
+        expect(result.checks.R4?.some((check) => check.includes('NamedExec'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('StructScan'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('Beginx'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('sqlx.In'))).toBe(true);
+    });
+
+    it('context 回退识别 Go / Golang 与框架关键词', () => {
+        const result = resolveReviewStacks({ contextText: 'Golang + Gin + GORM 后端服务' });
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['go', 'gin', 'gorm']),
+        );
+        expect(result.warnings.some((warning) => warning.includes('context'))).toBe(true);
+    });
+});

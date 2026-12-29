@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [5.20.0] - 2026-12-29
+
+### Added
+
+- **Go 技术栈审查档案补全**（`src/core/templates/review-stacks.ts`）：新增 `go` 通用档案（R1-R9：错误包装 / goroutine 与 channel、`html/template` 转义、HTTP 中间件 / 超时 / 优雅退出、`database/sql` 参数化 / 事务 / 连接池 / 迁移、日志与 JSON tag 脱敏、`os/exec` / SSRF / 弱加密 / `govulncheck`、pprof / 连接池、`cmd/internal/pkg` 分层与 lint、`go.mod` / 构建标签兼容）及 `gin` / `echo` / `fiber` / `gorm` / `sqlx` 框架 / ORM 档案。
+- **`go.mod` 扫描事实**（`src/core/project-scan.ts`）：识别 `go.mod` 为构建设施，解析 `require` 块 / 单行依赖为 `dep:` facts；`project-type.ts` 的 `buildKinds` 与 `SERVER_DEPS` 同步支持 Go 模块与主流框架。
+- 派生信号与 context 回退扩展：`.go` 语言、`github.com/gin-gonic/gin` / `echo` / `fiber` / `gorm.io/gorm` / `sqlx` 模块路径识别；新增 7 个回归用例（123 文件 / 2682 用例全通过）。
+- 同步 `skills/**` references 快照与 `docs/project` 文档锚点 / 测试规模。
+
 ## [5.19.0] - 2026-12-29
 
 ### Added
@@ -2616,7 +2625,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.19.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.20.0...HEAD
+[5.20.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.19.0...v5.20.0
 [5.19.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.18.0...v5.19.0
 [5.18.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.17.0...v5.18.0
 [5.17.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.2...v5.17.0

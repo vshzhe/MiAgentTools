@@ -40,6 +40,12 @@ export const REVIEW_STACK_IDS = [
     'sqlalchemy',
     'celery',
     'pydantic',
+    'go',
+    'gin',
+    'echo',
+    'fiber',
+    'gorm',
+    'sqlx',
 ] as const;
 
 export type ReviewStackId = (typeof REVIEW_STACK_IDS)[number];
@@ -778,6 +784,184 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
             ],
         },
     },
+    {
+        id: 'go',
+        label: 'Go 通用',
+        scope: '错误处理、并发安全、HTTP / 中间件、SQL 参数化、安全漏洞与版本兼容',
+        signals: ['语言扩展名 `.go`', 'Go 模块依赖（`go.mod` 中的 `gin` / `echo` / `fiber` / `gorm` 等）'],
+        checks: {
+            R1: [
+                '`err != nil` 检查与错误包装（`%w` / `errors.Is` / `errors.As`），禁止静默忽略错误',
+                'nil map / slice / interface 判定与 `switch` 类型断言',
+                'goroutine 泄漏、`sync.WaitGroup` 与 channel 关闭 / 阻塞边界',
+                '`context` 取消与超时传播（数据库 / RPC / HTTP 调用）',
+                '循环变量捕获（Go < 1.22）、`defer` 在循环内与 `recover` 边界',
+                '整数溢出、`time.Time` 时区与金额精度',
+            ],
+            R2: [
+                '`html/template` 自动转义与 `text/template` 混用边界',
+                '`template.HTML` / `template.JS` 等受信类型只用于可信内容',
+            ],
+            R3: [
+                'HTTP 框架分层：Handler → Service → Repository，中间件顺序（日志 / 鉴权 / 恢复 / CORS）',
+                '请求参数绑定与校验（`binding` / `validator` 标签）及统一错误响应',
+                '`http.Server` 超时（`ReadTimeout` / `WriteTimeout` / `IdleTimeout`）、请求体大小限制与优雅退出（`Shutdown`）',
+                '鉴权中间件 / JWT 校验、限流与 CORS 配置',
+                '`context` 传递到数据库 / 外部 HTTP 调用',
+            ],
+            R4: [
+                '`database/sql` 占位符参数化，禁止字符串拼接 SQL',
+                '`BeginTx` / `Rollback` / `defer` 事务边界与错误回滚',
+                '连接池配置（`SetMaxOpenConns` / `SetMaxIdleConns` / `SetConnMaxLifetime`）',
+                '`N+1` 查询、预加载与批量操作分批',
+                '迁移脚本（`golang-migrate` / `goose` / `atlas`）与回滚、索引影响',
+                'NoSQL（`mongo-driver`）操作符注入与查询条件类型收敛',
+            ],
+            R5: [
+                '日志字段脱敏（`zap` / `zerolog` / `log`）与错误响应不泄露敏感信息',
+                'struct JSON tag 排除敏感字段（`json:"-"`）与响应脱敏',
+                '`os.Getenv` / `viper` 密钥外部化与配置文件权限',
+                '数据权限过滤与导出脱敏',
+            ],
+            R6: [
+                '`os/exec` 命令注入（禁止 `sh -c` 拼接用户输入）与路径穿越（`filepath.Join`）',
+                'SSRF（`http.Get` / `http.Client` 用户可控 URL）与开放重定向',
+                '`text/template` 注入与 `html/template` 的 `template.HTML` 绕过',
+                '弱加密：`crypto/md5` / `des` / `math/rand` 生成令牌、硬编码凭据',
+                'JWT 校验（算法 / 密钥 / 过期）与 `gob` / 不安全 YAML 反序列化',
+                '`http.FileServer` 目录遍历 / 列表暴露与 CORS 通配',
+                '依赖漏洞（`govulncheck`）与 `unsafe` / 反射边界',
+            ],
+            R7: [
+                'goroutine / channel 泄漏与无缓冲 channel 阻塞',
+                '`defer` 在循环内累计、锁粒度过大与 `sync.Mutex` 竞争',
+                'slice / map 预分配、大 JSON 流式解码（`json.Decoder`）',
+                '`pprof` 端点暴露与数据库连接池 / 超时',
+            ],
+            R8: [
+                '`cmd/` / `internal/` / `pkg/` 分层与包命名约定',
+                '接口大小与命名、错误处理约定（禁止 `panic` 代替错误返回）',
+                '`gofmt` / `go vet` / `golangci-lint` 符合度与循环导入',
+            ],
+            R9: [
+                '`go.mod` 的 `go` 版本指令与 `go.sum` / `go mod tidy` 一致性',
+                '`//go:build` 构建标签、cgo / 跨平台兼容',
+                '模块主版本（`/v2`）与对外契约向后兼容',
+            ],
+        },
+    },
+    {
+        id: 'gin',
+        label: 'Gin',
+        scope: '路由分组、中间件、参数绑定校验与静态 / 上传安全',
+        signals: ['依赖 `github.com/gin-gonic/gin`'],
+        checks: {
+            R3: [
+                'Gin 路由分组 / 中间件顺序（`Use` / `Group`）与 `Recovery` / 日志中间件',
+                '参数绑定（`ShouldBind` / `ShouldBindJSON`）与 validator 校验、统一错误响应',
+                '鉴权中间件（JWT / Session）、CORS 配置与请求体大小限制',
+            ],
+            R4: [
+                'GORM / sqlx 调用经 Service 层封装与 context 传递',
+                '事务边界与 `N+1` 预加载（`Preload`）',
+            ],
+            R6: [
+                '`c.FormFile` 文件上传类型 / 大小校验与路径穿越',
+                '`gin.Default()` 默认中间件与 `TrustProxies` / 调试模式（`gin.SetMode`）',
+            ],
+            R7: [
+                '大响应体 / 流式输出与中间件开销',
+            ],
+            R9: [
+                'Gin 主版本与 Go 版本兼容',
+            ],
+        },
+    },
+    {
+        id: 'echo',
+        label: 'Echo',
+        scope: '路由 / 中间件、参数绑定与统一错误处理',
+        signals: ['依赖 `github.com/labstack/echo`'],
+        checks: {
+            R3: [
+                'Echo 路由 / 中间件顺序（`Use` / `Pre`）与 `Recover` / 安全中间件',
+                '`Bind` / `Validator` 参数校验与 `HTTPErrorHandler` 统一响应',
+                'JWT / BasicAuth 中间件与 CORS / 请求体限制',
+            ],
+            R4: [
+                '`echo.Context` 传递到 DB 调用与事务边界',
+            ],
+            R6: [
+                '`c.File` / 静态资源路径遍历、模板渲染转义（`c.Render`）',
+                '`echo.Debug` 生产关闭与依赖漏洞',
+            ],
+            R9: [
+                'Echo 主版本与 Go 版本兼容',
+            ],
+        },
+    },
+    {
+        id: 'fiber',
+        label: 'Fiber',
+        scope: '路由 / 中间件、请求体解析、配置与资源复用约束',
+        signals: ['依赖 `github.com/gofiber/fiber`'],
+        checks: {
+            R3: [
+                'Fiber 路由 / 中间件顺序与 `recover` / 请求 ID',
+                '`BodyParser` 参数绑定与校验及统一错误处理',
+                'JWT / session 中间件、CORS 与限流（`limiter`）',
+            ],
+            R4: [
+                '数据库访问与事务边界、`N+1` 查询',
+            ],
+            R6: [
+                '`c.SaveFile` 文件上传校验与路径穿越',
+                '`fiber.Config` 的 `BodyLimit` / `ErrorHandler` 与生产调试配置',
+            ],
+            R7: [
+                '`fasthttp` 请求复用下的不可变数据（`c.Body()` / `c.Params()` 生命周期）与大响应流',
+            ],
+            R9: [
+                'Fiber 主版本与 Go 版本兼容',
+            ],
+        },
+    },
+    {
+        id: 'gorm',
+        label: 'GORM',
+        scope: '查询参数化、预加载、事务与迁移约束',
+        signals: ['依赖 `gorm.io/gorm`'],
+        checks: {
+            R4: [
+                '`Raw` / `Exec` 参数化（`?` 占位符），禁止字符串拼接 SQL',
+                '`Preload` / `Joins` 与 `N+1` 查询、`Select` 最小字段',
+                '事务（`Transaction` / `Begin` + `Commit` / `Rollback`）、context 传播（`WithContext`）',
+                '`AutoMigrate` 生产约束、索引 / 唯一约束与软删除（`DeletedAt`）',
+            ],
+            R6: [
+                '`Raw` / `Exec` 拼接导致 SQL 注入与数据库账号最小权限',
+            ],
+            R7: [
+                '`Find` 大批量查询与 `Batch` / `FindInBatches` 分批',
+            ],
+        },
+    },
+    {
+        id: 'sqlx',
+        label: 'sqlx',
+        scope: '查询参数绑定、结构体映射与事务边界',
+        signals: ['依赖 `github.com/jmoiron/sqlx`'],
+        checks: {
+            R4: [
+                '`Get` / `Select` / `NamedExec` 参数化与 `?` / 命名参数绑定',
+                '`StructScan` 字段映射（`db` tag）与 `sql.Null*` 空值处理',
+                '`Beginx` / `Rollback` 事务边界与 context 传递',
+            ],
+            R6: [
+                '`Query` / `Exec` 字符串拼接注入与 `sqlx.In` 参数白名单',
+            ],
+        },
+    },
 ];
 
 /** 栈 id → 档案定义 */
@@ -1006,6 +1190,32 @@ function deriveFromSignals(
         push('pydantic', '依赖 `pydantic` / `pydantic-settings`');
         ensurePython('Pydantic 生态依赖');
     }
+
+    const goLang = hasAnyExtension(languages, ['.go']);
+    if (goLang) push('go', '语言扩展名 `.go`');
+    const ensureGo = (reason: string) => {
+        if (!goLang) push('go', reason);
+    };
+    if (hasAnyPrefix(deps, ['github.com/gin-gonic/gin'])) {
+        push('gin', '依赖 `github.com/gin-gonic/gin`');
+        ensureGo('Gin 生态依赖');
+    }
+    if (hasAnyPrefix(deps, ['github.com/labstack/echo'])) {
+        push('echo', '依赖 `github.com/labstack/echo`');
+        ensureGo('Echo 生态依赖');
+    }
+    if (hasAnyPrefix(deps, ['github.com/gofiber/fiber'])) {
+        push('fiber', '依赖 `github.com/gofiber/fiber`');
+        ensureGo('Fiber 生态依赖');
+    }
+    if (hasAnyPrefix(deps, ['gorm.io/gorm', 'gorm.io/driver/'])) {
+        push('gorm', '依赖 `gorm.io/gorm` / 驱动');
+        ensureGo('GORM 生态依赖');
+    }
+    if (hasAnyPrefix(deps, ['github.com/jmoiron/sqlx'])) {
+        push('sqlx', '依赖 `github.com/jmoiron/sqlx`');
+        ensureGo('sqlx 生态依赖');
+    }
     return hits;
 }
 
@@ -1052,6 +1262,14 @@ function deriveFromContext(contextText: string): { id: ReviewStackId; reason: st
         if (/(sqlalchemy|alembic|sqlmodel)/.test(text)) push('sqlalchemy', 'context 关键词（SQLAlchemy）');
         if (/celery/.test(text)) push('celery', 'context 关键词（Celery）');
         if (/pydantic/.test(text)) push('pydantic', 'context 关键词（Pydantic）');
+    }
+    if (/(\bgo\b|golang|gin|echo|fiber|gorm|sqlx)/.test(text)) {
+        push('go', 'context 关键词（Go）');
+        if (/\bgin\b/.test(text)) push('gin', 'context 关键词（Gin）');
+        if (/\becho\b/.test(text)) push('echo', 'context 关键词（Echo）');
+        if (/fiber/.test(text)) push('fiber', 'context 关键词（Fiber）');
+        if (/gorm/.test(text)) push('gorm', 'context 关键词（GORM）');
+        if (/sqlx/.test(text)) push('sqlx', 'context 关键词（sqlx）');
     }
     return hits;
 }

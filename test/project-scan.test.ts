@@ -836,3 +836,39 @@ describe('Python 依赖事实抽取（pyproject / requirements）', () => {
         expect(facts).toEqual(expect.arrayContaining(['dep:django', 'dep:uvicorn', 'dep:flask-sqlalchemy']));
     });
 });
+
+describe('Go 依赖事实抽取（go.mod）', () => {
+    it('解析 require 块与单行 require，忽略 // indirect 注释', () => {
+        const root = makeProject('gomod');
+        write(
+            root,
+            'go.mod',
+            [
+                'module example.com/demo',
+                '',
+                'go 1.22',
+                '',
+                'require (',
+                '    github.com/gin-gonic/gin v1.9.1',
+                '    gorm.io/gorm v1.25.5 // indirect',
+                ')',
+                '',
+                'require github.com/jmoiron/sqlx v1.3.5',
+            ].join('\n')
+        );
+
+        const report = scanProject(root);
+        const entry = report.signals.build.find((item) => item.file === 'go.mod');
+        const facts = entry?.facts ?? [];
+
+        expect(facts).toEqual(
+            expect.arrayContaining([
+                'build:go',
+                'dep:github.com/gin-gonic/gin',
+                'dep:gorm.io/gorm',
+                'dep:github.com/jmoiron/sqlx',
+            ])
+        );
+        expect(entry?.evidence).toContain('go.mod');
+    });
+});

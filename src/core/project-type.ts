@@ -78,7 +78,23 @@ const NODE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'];
 /** package.json facts 中的前端框架依赖名 */
 const FRONTEND_DEPS = ['react', 'react-dom', 'vue', 'next', 'nuxt', 'svelte', '@angular/core', 'solid-js', 'preact'];
 /** package.json facts 中的服务端框架依赖名 */
-const SERVER_DEPS = ['express', 'fastify', 'koa', 'nestjs', '@nestjs/core', 'hapi', 'fastapi', 'flask', 'django', 'spring', 'spring-boot'];
+const SERVER_DEPS = [
+    'express',
+    'fastify',
+    'koa',
+    'nestjs',
+    '@nestjs/core',
+    'hapi',
+    'fastapi',
+    'flask',
+    'django',
+    'spring',
+    'spring-boot',
+    'github.com/gin-gonic/gin',
+    'github.com/labstack/echo',
+    'github.com/gofiber/fiber',
+    'gorm.io/gorm',
+];
 
 /** 取语言扩展名计数映射 */
 function languageCounts(input: ProjectTypeInput): Map<string, number> {
@@ -129,6 +145,7 @@ function buildKinds(input: ProjectTypeInput): Set<string> {
         if (file.endsWith('build.gradle') || file.endsWith('build.gradle.kts') || evidence.includes('Gradle')) kinds.add('gradle');
         if (file.endsWith('build.xml') || evidence.includes('Ant')) kinds.add('ant');
         if (file.endsWith('pyproject.toml') || file.endsWith('requirements.txt')) kinds.add('python');
+        if (file.endsWith('go.mod') || evidence.includes('Go')) kinds.add('go');
     }
     return kinds;
 }
