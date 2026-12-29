@@ -202,6 +202,11 @@
 
 ## Analysis (optional - if analysis run)
 
+### Exploration Depth
+- tier: <light | standard | deep>
+- reason: <分级依据>
+- evidence: <文件:行 / [推断]>
+
 ### Security Findings
 <Security vulnerabilities from Semgrep>
 
@@ -452,6 +457,13 @@
 - CodeGraph 与 Glob/Grep 都失败时，系统 MUST 告警但不阻塞
 - 继续之前 MUST 把扫描结果写入探索文件
 
+**分析结果复用与查询纪律（共享规则，参见 `src/core/templates/explore-analysis.ts`）**：
+
+- 1.2.1 基础扫描的一次 `codegraph_explore` 广查询结果 SHALL 写入 `## Codebase Findings` 并供 1.2.3 深度分析与 1.4 分析复用；
+- 1.2.3 / 1.4 默认复用已有结果，仅对未覆盖缺口发起增量查询；**同一符号 MUST NOT 在 1.2.1 / 1.2.3 / 1.4 重复发起 CodeGraph 查询**；
+- 复用范围与跳过 / 降级（`skipped-busy` / `skipped-lock` / `skipped-unavailable` / WARN）SHALL 在 exploration.md 留痕；
+- CodeGraph 不可用 / busy / 锁冲突时仍按既有探测、锁阶梯与 busy 阶梯出口降级，复用规则 MUST NOT 阻塞降级或重复排队。
+
 ### 1.2.1.5 多项目 CodeGraph 扫描（条件触发 — 检测到其他项目路径时执行）
 
 > 完整细则见 `references/multi-project-scan.md`；检测到其他项目路径时 MUST 先 `Read` 该文件。
@@ -461,9 +473,9 @@
 **目的**：判断是否触发深度分析（`codegraph_explore` + `codegraph_impact`）。
 
 **判定逻辑**：
-1. **分析用户输入关键词**中的修改意图：
-   - "modify"、"update"、"change"、"edit"、"refactor"、"enhance"、"优化"、"修改"、"重构" → 触发深度分析
-   - "add"、"create"、"new"、"introduce"、"implement"、"新增"、"添加" → 可跳过深度分析
+1. **分析用户输入关键词**中的修改意图（共享关键词源 `src/core/templates/explore-analysis.ts`，中英文双写）：
+   - 修改意图（modify、update、change、edit、refactor、enhance、优化、修改、调整、增强、重构、改进）→ 触发深度分析
+   - 新增意图（add、create、new、introduce、implement、新增、添加、增加、引入、实现）→ 可跳过深度分析
 
 2. **与 CodeGraph 发现结果交叉核对**：
    - 基础扫描找到相关既有符号 → 很可能是修改既有代码
@@ -486,11 +498,24 @@
    - Scope: <affected symbols/files>
    ```
 
+### 1.2.2.5 探索深度分级（强制检查点）
+
+**⚠️ 强制：delegated 模式在 1.2.2 判定后执行确定性探索深度分级，结论写入探索文件 `## Analysis > ### Exploration Depth`（`tier` / `reason` / `evidence`）并随探索回执携带 `depthTier`。**
+
+| 强度 | 判定依据（按序命中） | 行为差异 |
+| :--- | :--- | :--- |
+| 深度（deep） | 命中 Depth.Deep 关键词；影响范围跨模块；或「修改既有代码 + 命中既有符号」 | 1.2.3 深度分析、1.3.4.5 实现细节镜头与 1.4.5 实现深潜全部强化执行 |
+| 标准（standard） | 输入含糊；新增/修改意图未知；命中既有符号；其他证据不足 | 执行 1.2.1 基础扫描 + 常规 1.2.3 / 1.4 分析（复用 1.2.1 结果，仅缺口增量） |
+| 轻量（light） | 纯新增功能且基础扫描未命中既有符号；或纯文档 / 纯配置 / 概念探讨且未命中关键词类目 | 复用既有结论，跳过重复深潜；1.2.3 / 1.4.5 可跳过并在 `## Exploration Depth` 记录「跳过原因」；未命中类目时显式记「无」 |
+
+**硬约束**：轻量路径 MUST NOT 跳过规则 / 技能基线、纸迹校验与 1.5.5 流程最终确认门；分级证据不足 MUST 取标准或深度保守侧；存量探索文件无分级声明时记 WARN 并按「标准」处理（MUST NOT 回溯迁移旧文件或静默降级为轻量）。
+
 ### 1.2.3 CodeGraph 深度分析（条件触发 — 基于触发器）
 
 **触发**：1.2.2 检测到修改意图，或检测到 Scope.Modify 关键词时。
 
 触发后执行深度分析（**可选增强，按 CodeGraph 统一出口处理**）：
+- **复用优先**：默认复用 1.2.1 的广查询结果，仅对未覆盖缺口做增量查询；同一符号 MUST NOT 重复查询（共享规则见 `src/core/templates/explore-analysis.ts`）。
 1. `codegraph_explore` — 对具体符号做深度探索（**与第 2 步合并为一次广查询**：核心符号合并进同一查询，MUST NOT 拆成多次串行调用）
 2. `codegraph_impact` — 分析受影响符号的影响半径（**仅宿主暴露时**；缺失或 busy 耗尽即记 `skipped-busy` / `skipped-unavailable`，影响半径改由 Grep 引用计数估算并标注「估算」，MUST NOT 据此阻塞探索）
 3. 把结果写入 exploration.md 的 `## Implementation Deep-Dive` 段；被跳过的步骤 MUST 在该段留痕
@@ -504,7 +529,7 @@
 
 基础扫描（以及触发时的深度分析）之后：
 1. 用发现的所有文件与符号更新 `## Codebase Findings` 段
-2. 用架构与业务流发现更新 `## Analysis` 段
+2. 用架构与业务流发现更新 `## Analysis` 段（含 `### Exploration Depth` 分级结论）
 3. 用识别出的符号更新 `## Pending > For Phase 2 Impact Analysis`
 4. 若执行了 1.2.1.5 多项目扫描，把其结果并入 Codebase Findings 段的 `### Other Project Findings` 下
 5. 记录："CodeGraph 扫描完成 — 发现 <N> 个文件、<M> 个符号"
@@ -560,6 +585,14 @@
 3. `## 架构决策` 有 ADR 记录，或段内写有固定字面量 `无 ADR` 并已复核 ADR 三条件
 
 **实现细节完整性核对（1.5.5 前置，强制）**：同步核对探索产物 `## 功能实现细节` 段：按功能点清单逐项确认实现要素与证据位置（`文件:行` 或 `[新建]`/`[推断]`/`[待确认]`）齐备；维度不适用时须有显式「无」。缺项 MUST 并入本节流程最终确认门呈现（给出「补写 / 显式声明无」两种处置），MUST NOT 新增阻塞确认门或单独用户停顿；存量探索文件无该段时记 WARN 并按「无」处理，MUST NOT 阻断或回溯迁移。
+
+**探索产物自检（1.5.5 前置，强制；与纸迹三项校验、实现细节完整性核对同轮）**：
+
+1. **结构**：`## Decisions` 每条非空决策带稳定编号 `D<n>`（存量无 id 时记 WARN 并提示补写 / 显式声明无）；
+2. **证据锚点**：关键结论带 `文件:行`（或 类.方法）证据，或标 `[新建]` / `[推断]` / `[待确认]`；无法追溯证据且未标注者计缺项；
+3. **术语同步**：`## 术语表` 中的术语已同步到 `openspec/CONTEXT.md`（同名定义不一致须已显式裁决）。
+
+缺项 MUST **并入既有流程最终确认门呈现**（逐条列出并给出「补写 / 显式声明无」处置），MUST NOT 新增阻塞确认门或单独用户停顿；自检通过时 `paperTrailStatus` 记 `complete`，缺项记 `incomplete`（既有纸迹三项校验与实现细节完整性核对语义保持不变）。
 
 - 三项「显式『无』」MUST 使用上述固定字面量写在对应段落内；散文式免责表述 MUST NOT 被视为显式声明
 - 同时把已确认决策中的不可改写片段（顺序保证 / 否定式需求 / 数值型默认值）逐条写入 `## 硬约束` 段：每行一条，带 `source: D<n>`；确无此类片段时写入固定字面量 `无硬约束`；该段 MUST NOT 留空，MUST NOT 由 propose 从散文反向猜测
@@ -696,7 +729,7 @@
 
 ### 1.8 结构化回执与续跑（delegated 模式）
 
-探索收束后 SHALL 输出结构化回执（`phase` / `status` / 产物位置 / `nextAllowed` / `failure` / `flowBaselineConfirmed` / `paperTrailStatus`）。其中 `paperTrailStatus` 取值 `complete` / `incomplete` / `skipped`；无探索文件时为 `skipped` 并记 WARN，MUST NOT 凭猜测补写。回执是**中间状态**：当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合；若编排器为独立子代理上下文，则回执返回父级后由父级继续。MUST NOT 自行进入提案或实现。
+探索收束后 SHALL 输出结构化回执（`phase` / `status` / 产物位置 / `nextAllowed` / `failure` / `flowBaselineConfirmed` / `paperTrailStatus` / `depthTier`）。其中 `depthTier` 取值 `light` / `standard` / `deep`；`paperTrailStatus` 取值 `complete` / `incomplete` / `skipped`；无探索文件时为 `skipped` 并记 WARN，MUST NOT 凭猜测补写。回执是**中间状态**：当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合；若编排器为独立子代理上下文，则回执返回父级后由父级继续。MUST NOT 自行进入提案或实现。
 
 ---
 

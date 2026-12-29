@@ -572,3 +572,59 @@ describe('实现细节探索镜头集成（improve-explore-impl-detail）', () =
         expect(body).toContain('缺失时记 WARN 并按「无」处理');
     });
 });
+
+describe('探索分析关键词与深度分级集成（improve-explore-analysis）', () => {
+    it('分级证据不足 / 存量文件无声明时取保守侧与 WARN 兼容', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('证据不足 MUST 取标准或深度保守侧');
+        expect(text).toContain('存量探索文件无分级声明时记 WARN 并按「标准」处理');
+    });
+
+    it('CodeGraph 不可用 / busy / 锁冲突时既有降级出口保留并被复用规则放行', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('skipped-busy');
+        expect(text).toContain('锁冲突');
+        expect(text).toContain('MUST NOT 阻塞降级');
+        expect(text).toContain('复用规则 MUST NOT 阻塞降级或重复排队');
+    });
+
+    it('不新增术语停点，总确认轮次不超过 2 批', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('MUST NOT 为单个术语新增独立确认停顿');
+        expect(text).toContain('用户确认轮次总数仍 ≤2 批');
+        expect(text).toContain('批量轮数受 ≤2 批规则约束');
+    });
+
+    it('纯文档与概念探讨降级为轻量且显式记录「无」', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('纯文档 / 纯配置 / 概念探讨且未命中关键词类目');
+        expect(text).toContain('未命中类目时显式记「无」');
+    });
+
+    it('门白名单 5 类与 grill ≤2 批不变，既有回归锁断言语义保留', () => {
+        expect(GATE_WHITELIST).toHaveLength(5);
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('流程最终确认门');
+        expect(text).toContain('至多 2 个用户确认轮次');
+        expect(text).toContain('收敛深度不限');
+    });
+
+    it('下游承接兼容：新增内容仅位于既有 Analysis 容器，spec-propose 不依赖新子节', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('### Exploration Depth');
+        expect(text).toContain('## Analysis');
+        const propose = corpusOf('iagent_spec_propose');
+        expect(propose).not.toContain('Exploration Depth');
+        expect(propose).toContain('## 功能实现细节');
+    });
+
+    it('关键词规则单一源：模板引用共享模块且不含旧英文单表', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('关键词表单一源');
+        expect(text).toContain('中英文双写');
+        expect(text).toContain('中英文关键词等价命中');
+        expect(text).toContain('安全', );
+        expect(text).toContain('登录');
+        expect(text).not.toContain('| Scope.Modify | modify, update, change, edit, refactor, enhance |');
+    });
+});

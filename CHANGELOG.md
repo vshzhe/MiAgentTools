@@ -7,6 +7,19 @@
 
 ## [Unreleased]
 
+## [5.19.0] - 2026-12-29
+
+### Added
+
+- **共享探索分析规则模块**（`src/core/templates/explore-analysis.ts`）：中英文关键词表（Layer 1/2/3）、`resolveExploreDepthTier` 探索深度分级纯函数、查询复用与 1.5.5 产物自检渲染函数。
+- **探索深度分级**（轻量 / 标准 / 深度）：分级结论写入 `## Analysis > ### Exploration Depth`，探索回执携带 `depthTier`；证据不足取标准/深度保守侧，存量探索文件无声明 WARN 按标准。
+- **1.5.5 探索产物自检增强**：在纸迹三项校验与实现细节完整性核对基础上补充 Decisions `D<n>` / 关键结论 `文件:行` 证据锚点 / 术语同步自检，并入既有流程最终确认门。
+
+### Changed
+
+- `spec-explore` 的 1.2.2 与 1.4 统一引用共享中英文关键词源；1.2.3 / 1.4 复用 1.2.1 广查询结果，同一符号不重复查询；1.3.3 术语精确化并入当前 grill 批量轮次随批确认，确认后立即写入 `CONTEXT.md`。
+- 主 SKILL 尺寸不变（规则全部下沉 references）；刷新 `skills/` 快照。
+
 ## [5.18.0] - 2026-12-29
 
 ### Added
@@ -2607,7 +2620,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.18.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.19.0...HEAD
+[5.19.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.18.0...v5.19.0
 [5.18.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.17.0...v5.18.0
 [5.17.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.2...v5.17.0
 [5.16.2]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.1...v5.16.2
