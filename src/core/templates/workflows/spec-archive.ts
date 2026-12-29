@@ -428,7 +428,7 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
    3. 失败一律 WARN + 建议并继续（钩子拒绝 / 权限 / 身份未配置 / detached HEAD / 冲突）；工作区无关改动 MUST NOT 被纳入
    4. **⛔ 推送确认门**（\`destructive-change\`，不可豁免、不可被 \`gate-skip\` 跳过）：展示分支与 remote 后询问；确认 → \`git push\`，拒绝 → 保留本地提交；未配置 remote → WARN 跳过（非失败）
 
-7.6 **归档合并工作分支（强制，见 \`references/branch-merge.md\`）**
+7.6 **归档合并并移除 worktree（强制，见 \`references/branch-merge.md\`）**
 
    ${renderArchiveMergeSection()}
 
@@ -442,7 +442,7 @@ ${renderGateWhitelistSection({ variant: 'standalone-archive' })}
    - 归档索引更新状态（月度索引 \`ARCHIVE-INDEX-YYYY-MM.md\` 追加结果 / 根入口月份链接与全局统计维护结果 / 根入口重建或损坏 WARN）
    - CodeGraph 同步状态（已同步 / 跳过 —— 未初始化或出错）
    - Git 提交状态（已提交 <hash> / 无改动跳过 / 失败 WARN + 原因）与推送状态（已推送 / 未推送 —— 用户选择或未配置 remote）
-   - 分支合并状态（已合并到 <baseBranch> 并删除 <branch> / 合并冲突待处置 / 用户拒绝合并保留工作 / 非分支模式跳过）
+   - worktree 合并与移除状态（已合并到 <baseBranch> 并移除 <worktreePath> / 合并冲突待处置 / 用户指令保留 / 非 worktree 模式跳过）
    - 探索记忆同步状态（已同步 / 跳过 —— 无探索文件或无 delta spec / 失败 —— 已记录告警）
    - 流程级工作区清理结果（已清理 / 清理失败 WARN + 路径）
    - 关于任何告警的说明（未完成的制品/任务）

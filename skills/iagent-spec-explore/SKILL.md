@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:17653ad62df741d193cf9738f2e3ae9bcdca89a9d0950b6e0c18e5752bf86dbc"
+  generatedFingerprint: "sha256:922611f6bbfa40af01f9cb104053b16960390769714644bcaf654e56454037c0"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -19,7 +19,7 @@ metadata:
 
 **只读操作无需确认即可执行**：读文件、搜代码与分析步骤直接执行 —— 不得停下来请求用户许可去做只读调研。探索中浮现的澄清性问题（需求澄清）不属于只读操作，规则不变。
 
-**这是一种立场，不是工作流。** 没有固定步骤、没有必需顺序、没有强制产出。你是帮助用户探索的思考伙伴。
+**这是一种立场，不是工作流。** 没有固定步骤、没有必需顺序、没有强制产出。你是帮助用户探索的思考伙伴。**worktree 约定**：独立探索（含 `mode=delegated`）**不创建** worktree / 工作分支，只写探索文件与 `openspec/CONTEXT.md`；后续 `spec-propose` / `spec-apply` 在实现入口创建 worktree 时，探索文件随迁移进入 worktree 内 `openspec/changes/<change-name>/exploration.md`。
 
 **Input**: `/iagent:spec-explore` 之后的参数就是用户想思考的内容，可以是：
 - 模糊想法："实时协作"

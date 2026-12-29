@@ -23,7 +23,7 @@ src/
 │   ├── show.ts                       iagent show（模糊匹配 + 详情）
 │   ├── completion.ts                 iagent completion（bash/pwsh 补全脚本生成与安装）
 │   ├── skills.ts                     iagent skills（项目技能枚举 + 完整性校验）
-│   ├── git.ts                        iagent git（status / init / branch / merge）
+│   ├── git.ts                        iagent git（status / init / branch / merge / worktree）
 │   ├── rules.ts                      iagent rules（项目规则源枚举）
 │   ├── lessons.ts                    iagent lessons（教训库：add / list / verify）
 │   ├── onboarding.ts                 init 后的引导提示
@@ -35,7 +35,7 @@ src/
 │   ├── config.ts                     常量中心：SKILL_PREFIX、9 类 SKILL_TYPES、AI_TOOLS
 │   ├── project-config.ts             .iagent/ 配置读写（config.yaml + rules/）
 │   ├── rule-selection.ts             规则三层归类内核（always/phase/on-demand + 技能阶段/范围筛选，纯函数）
-│   ├── git-capability.ts             Git 能力内核（检测只读 / 执行注入 runner：安装、init、精确暂存提交、推送、分支创建/合并/删除）
+│   ├── git-capability.ts             Git 能力内核（检测只读 / 执行注入 runner：安装、init、精确暂存提交、推送、分支创建/合并/删除、worktree 创建/合并/移除与种子化）
 │   ├── templates/
 │   │   ├── types.ts                 SkillTemplate / CommandTemplate 接口
 │   │   ├── registry.ts              模板注册表 + deriveCommandId 派生规则 + 指令白名单回填
@@ -117,7 +117,7 @@ src/
 │   └── legacy-migration.ts          旧装机一次性迁移（旧标识常量 + 映射表的唯一落点）
 └── utils/file-system.ts             文件系统工具
 
-test/                                vitest（119 个测试文件 + setup）
+test/                                vitest（120 个测试文件 + setup）
 test/setup-home-sandbox.ts           vitest setupFiles：把主目录沙箱到临时目录
 skills/                              静态快照（勿手编，pnpm generate:skills 生成）
 scripts/generate-skills.mjs          快照生成脚本
@@ -228,14 +228,20 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
     ② 推送前 MUST 经推送确认门（`destructive-change`，不可豁免、MUST NOT 被 `gate-skip` 跳过）；
     ③ 提交失败 MUST NOT 阻断归档。除该窄通道外任何调用方 MUST NOT 自动 `git commit`。
     Git 相关白名单条目统一走 `tool-whitelist.ts` 的 `GIT_CLI`（`Bash(git:*)`），MUST NOT 逐模板手写。
-10.5 **分支隔离与合并门**：实现期写操作落在工作分支 `iagent/<change-name>`（分支协议单一源
-    `src/core/templates/branch-isolation.ts`）。三条硬约束：① 分支准入前 MUST 检查
-    `git status --porcelain`，脏工作区暂停并三出口，MUST NOT 自动 `git stash`、MUST NOT 带脏切换；
-    ② 合并门归 `destructive-change`（不可豁免、MUST NOT 被 `gate-skip` 跳过），归档路径必经，
-    debug / spec-update 在验证 PASS 后自动合并并以回执 `mergeAuthorized` 表达（MUST NOT 写
-    `## 已确认门`）；③ 合并冲突 MUST NOT `git merge --abort` / `reset --hard` / 丢弃产出，
-    合并失败 MUST NOT 回滚归档。无 Git / 非仓库 / detached HEAD → `branchMode=none` + WARN，
-    实现与归档照常。分支状态写入 handoff 包并列节 `## 分支状态`（四字段，apply 写、其余只读）。
+10.5 **worktree 分支隔离与合并**：实现期写操作落在独立 worktree `.worktrees/<name>` 与工作分支
+    `iagent/<change-name>`（协议单一源 `src/core/templates/branch-isolation.ts`；内核
+    `src/core/git-capability.ts` 的 `createWorktree` / `mergeWorktreeBranch` / `removeWorktree`）。
+    硬约束：① worktree 在各流程实现入口创建（`workflow` / `auto-workflow` Phase 2 propose 起点、
+    `debug` Phase 4 前、`spec-update` 第 5 步前、独立 `spec-propose` / `spec-apply` 对应入口），
+    同一流程跨阶段复用同一 `worktreePath`，流程内读写与命令 cwd 以 `worktreePath` 为根；主工作区
+    存在未提交改动 MUST NOT 阻断；`spec-explore` 独立调用不创建 worktree；② 归档默认自动合并并移除
+    worktree（不再设合并确认门），用户显式指令优先；debug / spec-update 验证 PASS 后自动合并移除并以
+    回执 `mergeAuthorized` 表达（MUST NOT 写 `## 已确认门`）；合并前校验主工作区当前分支 = `baseBranch`；
+    ③ 合并冲突 / 分支漂移 MUST NOT 自动 `git stash` / `git merge --abort` / `reset --hard` / 强制
+    `git checkout` / 丢弃产出，合并失败 MUST NOT 回滚归档。无 Git / 非仓库 / detached HEAD / 创建失败 →
+    `branchMode=none` + WARN 在主工作区照常。分支状态写入 handoff 包并列节 `## 分支状态`
+    （五字段 `branch` / `baseBranch` / `worktreePath` / `branchMode` / `createdAt`，首个创建者写、
+    其余只读；旧 `work-branch` 仅兼容读 + WARN）。
 10.6 **影响面推理与就绪门第 5 判定**：五维（直接 / 间接 / 契约 / 同类 / 非功能）是**推理镜头**，
     不再是独立制品 —— 探索 MUST NOT 产出 `## 需求发散` 段或独立检查点编号，结论分别落入
     `## Decisions` / `## 边界场景` / proposal `### Impact Analysis`（单一源

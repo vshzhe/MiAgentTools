@@ -23,6 +23,9 @@ import {
     createWorkBranch,
     mergeWorkBranch,
     deleteMergedBranch,
+    createWorktree,
+    mergeWorktreeBranch,
+    removeWorktree,
     type GitCommandRunner,
 } from '../core/git-capability.js';
 
@@ -55,6 +58,17 @@ export interface GitMergeOutput {
     merged: boolean;
     conflicts: string[];
     detail?: string;
+}
+
+/** worktree 输出结构（创建 / 复用 / 移除 / 跳过 / 失败的统一形态） */
+export interface GitWorktreeOutput {
+    action: 'created' | 'reused' | 'removed' | 'skipped' | 'failed';
+    worktreePath?: string;
+    branch?: string;
+    baseBranch?: string;
+    branchDeleted?: boolean;
+    reason?: string;
+    warnings?: string[];
 }
 
 /**
@@ -152,6 +166,76 @@ export function runGitMerge(
     });
 }
 
+/**
+ * 执行 worktree 创建 / 移除 / 合并（可注入 runner 以便测试）。
+ */
+export function runGitWorktree(
+    projectRoot: string,
+    options: {
+        create?: string;
+        remove?: string;
+        merge?: string;
+        branch?: string;
+        base?: string;
+        into?: string;
+        runner?: GitCommandRunner;
+    } = {},
+): GitWorktreeOutput {
+    const runner = options.runner ?? defaultGitRunner;
+    const cwd = path.resolve(projectRoot);
+    if (options.create !== undefined) {
+        const result = createWorktree({
+            name: options.create,
+            ...(options.branch === undefined ? {} : { branch: options.branch }),
+            ...(options.base === undefined ? {} : { baseBranch: options.base }),
+            cwd,
+            runner,
+        });
+        return {
+            action: result.action,
+            worktreePath: result.worktreePath,
+            branch: result.branch,
+            ...(result.baseBranch === undefined ? {} : { baseBranch: result.baseBranch }),
+            ...(result.reason === undefined ? {} : { reason: result.reason }),
+            ...(result.warnings === undefined ? {} : { warnings: result.warnings }),
+        };
+    }
+    if (options.remove !== undefined) {
+        const result = removeWorktree({
+            name: options.remove,
+            branch: options.branch ?? `iagent/${options.remove}`,
+            cwd,
+            runner,
+        });
+        return {
+            action: result.action,
+            worktreePath: `.worktrees/${options.remove}`,
+            branch: options.branch ?? `iagent/${options.remove}`,
+            ...(result.branchDeleted === undefined ? {} : { branchDeleted: result.branchDeleted }),
+            ...(result.reason === undefined ? {} : { reason: result.reason }),
+        };
+    }
+    if (options.merge !== undefined) {
+        return { action: 'skipped', reason: '--merge 请使用 runGitWorktreeMerge' };
+    }
+    return { action: 'skipped', reason: '未指定 --create / --remove / --merge' };
+}
+
+/** 执行 worktree 合并（独立输出与 merge 同形） */
+export function runGitWorktreeMerge(
+    projectRoot: string,
+    name: string,
+    options: { branch?: string; into?: string; runner?: GitCommandRunner } = {},
+): GitMergeOutput {
+    return mergeWorktreeBranch({
+        name,
+        ...(options.branch === undefined ? {} : { branch: options.branch }),
+        ...(options.into === undefined ? {} : { into: options.into }),
+        cwd: path.resolve(projectRoot),
+        runner: options.runner ?? defaultGitRunner,
+    });
+}
+
 /** 构造 git 子命令组 */
 export function buildGitCommand(): Command {
     const git = new Command('git')
@@ -237,6 +321,61 @@ export function buildGitCommand(): Command {
                 process.exitCode = 1;
             }
         });
+
+    git.command('worktree')
+        .description('worktree 创建 / 移除 / 合并（隔离流程工作目录）')
+        .option('--create <name>', '创建并进入 .worktrees/<name>（幂等，已存在则复用）')
+        .option('--remove <name>', '移除 worktree 并删除已合并分支')
+        .option('--merge <name>', '合并 worktree 分支回目标分支（先校验主工作区当前分支）')
+        .option('--branch <branch>', '指定工作分支名（缺省 iagent/<name>）')
+        .option('--base <branch>', '指定基分支（缺省当前分支）')
+        .option('--into <branch>', 'merge 的目标分支（缺省当前分支）')
+        .option('--json', '以 JSON 输出（供程序处理）')
+        .action(
+            (options: {
+                create?: string;
+                remove?: string;
+                merge?: string;
+                branch?: string;
+                base?: string;
+                into?: string;
+                json?: boolean;
+            }) => {
+                if (options.merge !== undefined) {
+                    const output = runGitWorktreeMerge(process.cwd(), options.merge, options);
+                    if (options.json === true) {
+                        console.log(JSON.stringify(output, null, 2));
+                    } else if (output.ok) {
+                        console.log(`已合并 worktree 分支 ${options.merge}（--no-ff）`);
+                    } else if (output.conflicts.length > 0) {
+                        console.log('合并冲突（未 abort，请手工处置）：');
+                        for (const file of output.conflicts) console.log(`  - ${file}`);
+                    } else {
+                        console.log(`合并失败：${output.detail ?? '未知原因'}`);
+                    }
+                    if (!output.ok) process.exitCode = 1;
+                    return;
+                }
+                const output = runGitWorktree(process.cwd(), options);
+                if (options.json === true) {
+                    console.log(JSON.stringify(output, null, 2));
+                } else {
+                    const text =
+                        output.action === 'created'
+                            ? `worktree 已创建：${output.worktreePath ?? ''}（分支 ${output.branch ?? '?'}，基分支 ${output.baseBranch ?? '?'}）`
+                            : output.action === 'reused'
+                              ? `worktree 已存在，已复用：${output.worktreePath ?? ''}（${output.reason ?? ''}）`
+                              : output.action === 'removed'
+                                ? `worktree 已移除：${output.worktreePath ?? ''}`
+                                : `已跳过：${output.reason ?? ''}`;
+                    console.log(text);
+                    if (output.warnings !== undefined && output.warnings.length > 0) {
+                        for (const warning of output.warnings) console.log(`WARN: ${warning}`);
+                    }
+                }
+                if (output.action === 'failed') process.exitCode = 1;
+            },
+        );
 
     return git;
 }

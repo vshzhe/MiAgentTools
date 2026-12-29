@@ -153,15 +153,17 @@ describe('commit.ts 约束收窄', () => {
     });
 });
 
-describe('归档收尾合并工作分支（变更 git-branch-isolation）', () => {
+describe('归档收尾合并并移除 worktree（变更 worktree-branch-isolation）', () => {
     const archiveText = fullText(getSpecArchiveChangeSkillTemplate());
 
-    it('Scenario: 合并门与推送门同一步呈现', () => {
-        expect(archiveText).toContain('合并门');
-        expect(archiveText).toContain('与推送一次确认');
+    it('Scenario: 归档默认自动合并并移除 worktree（不再设合并门）', () => {
+        expect(archiveText).toContain('归档合并并移除 worktree');
+        expect(archiveText).toContain('默认自动合并');
+        expect(archiveText).toContain('iagent git worktree --merge');
+        expect(archiveText).toContain('iagent git worktree --remove');
         // 位置：归档自动提交之后、摘要之前
         const submit = archiveText.indexOf('7.5 **归档自动提交');
-        const merge = archiveText.indexOf('归档合并工作分支');
+        const merge = archiveText.indexOf('归档合并并移除 worktree');
         const summary = archiveText.indexOf('8. **展示摘要');
         expect(merge).toBeGreaterThan(submit);
         expect(summary).toBeGreaterThan(merge);
@@ -171,17 +173,19 @@ describe('归档收尾合并工作分支（变更 git-branch-isolation）', () =
         expect(archiveText).toContain('合并失败 MUST NOT 回滚归档');
     });
 
-    it('Scenario: 非分支模式跳过合并', () => {
+    it('Scenario: 非 worktree 模式跳过合并与移除（旧值兼容读）', () => {
         expect(archiveText).toContain(BRANCH_STATE_SECTION);
-        expect(archiveText).toMatch(/缺失或 `branchMode≠work-branch` → 跳过记日志/);
+        expect(archiveText).toMatch(/branchMode≠worktree` → 跳过合并与移除并记日志/);
+        expect(archiveText).toContain('旧 `work-branch` 记 WARN 后跳过');
     });
 
-    it('合并门不可被 gate-skip 跳过（与推送门一致）', () => {
-        expect(archiveText).toContain('不可被 `gate-skip` 跳过');
+    it('用户指令优先（拒绝合并保留 worktree 与分支）', () => {
+        expect(archiveText).toContain('用户显式指令优先');
+        expect(archiveText).toContain('保留 worktree 与分支');
         expect(GATE_SKIP_IDS as readonly string[]).not.toContain('merge-confirmation');
     });
 
-    it('合并摘要含合并状态行', () => {
-        expect(archiveText).toContain('分支合并状态');
+    it('合并摘要含 worktree 合并与移除状态行', () => {
+        expect(archiveText).toContain('worktree 合并与移除状态');
     });
 });

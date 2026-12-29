@@ -433,7 +433,7 @@ ${renderDelegationModeContract()}
    - **门承载参数覆盖**：\`${renderGateSkipOption(GATE_SKIP_IDS)}\`（兼容写法 \`${LEGACY_AUTO_MODE_PARAM}=true\`）时整道门被跳过 —— 不展示蓝图，直接进入 Step 6。未设置该参数或其为 false 时**不能**跳过本门（唯一例外：Step 5.5 第 2 级的账本兜底通道命中 —— 段内声明 \`design-confirmation\` 且与回执 \`confirmedGates\` 一致 → 跳过并记 WARN「使用了门账本兜底通道」；不一致 / 过期 → 视为未确认，本门照常执行）。
    - 本门**不能**跳过 —— 未经显式确认不得继续（除非主通道参数或账本兜底通道生效）
 
-   **分支准入（强制；细则见 \`references/branch-isolation.md\`）**
+   **worktree 准入（强制；细则见 \`references/branch-isolation.md\`）**
 
    ${renderBranchStateSection()}
 
@@ -522,7 +522,7 @@ ${renderDelegationModeContract()}
    - 清理失败（文件被占用、权限不足）：记录 WARN 并给出工作区路径，MUST NOT 阻断流程
 
 10.5 **提案制品精确暂存（收尾提示，不提交）** ⚠️ 强制
-   - **分支模式分叉**：\`branchMode=work-branch\` 时本步升级为「精确提交到工作分支」（见 Step 5.5 后的「实现期提交」段与 \`references/branch-isolation.md\`）；\`branchMode=none\` 时保持下述只暂存语义
+   - **worktree 模式分叉**：\`branchMode=worktree\` 时本步升级为「精确提交到 worktree 内工作分支」（见 Step 5.5 后的「worktree 准入」与「实现期提交」段及 \`references/branch-isolation.md\`，cwd=\`worktreePath\`）；\`branchMode=none\` 时保持下述只暂存语义
    - 目标变更名：本次执行的 \`<change-name>\`（无父流程时取唯一活跃变更；多活跃变更时以本次 change-name 为准）
    - 固定清单（逐条精确暂存，逐条校验前缀 \`openspec/changes/<change-name>/\`）：\`proposal.md\` / \`design.md\` / \`tasks.md\` / \`exploration.md\` / \`.openspec.yaml\` / \`specs/**/*.md\`
    - **排除**：\`attachments/**\` 与 \`需求文档.md\`

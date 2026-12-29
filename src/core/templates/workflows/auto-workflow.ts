@@ -53,7 +53,7 @@ Phase 1 SHALL 由主 agent 内联委派阶段 \`iagent_spec_explore\`（传 \`${
 
 ## Phase 2: Proposal
 
-**⚠️ 自动执行：本阶段在 Phase 1 完成后立即开始 —— 不停顿、不宣告、不向用户提问。若你刚完成 Phase 1，下一个动作 MUST 是 Phase 2 的 2.0 步（影响分析）。禁止输出单独的「探索完成」消息 —— 直接继续进入 Phase 2 的工具调用。若你在到达此点之前结束了回复，立即从 Phase 2 继续。**
+**⚠️ 自动执行：本阶段在 Phase 1 完成后立即开始 —— 不停顿、不宣告、不向用户提问。若你刚完成 Phase 1，下一个动作 MUST 是 Phase 2 的 2.0 步（影响分析）。禁止输出单独的「探索完成」消息 —— 直接继续进入 Phase 2 的工具调用。若你在到达此点之前结束了回复，立即从 Phase 2 继续。** **worktree 约定**：Phase 2 propose 在制品生成开始时创建 worktree（\`iagent git worktree --create <change-name> --branch iagent/<change-name> --json\`），Phase 2 → Phase 5 全程复用同一 worktree（MUST NOT 重复创建）；worktree 建立后流程内全部读写与命令 cwd 以 handoff \`## 分支状态\` 的 \`worktreePath\` 为根，\`.openspec-tmp/\` 证据落在 worktree 内；无 Git / 创建失败 → \`branchMode=none\` + WARN 在主工作区照常。
 
 ### 2.0 影响分析（自动执行，五维扩面）
 
@@ -114,7 +114,7 @@ Phase 2 的探索文件迁移与全部制品生成 SHALL 由主 agent 内联执�
 ---
 ## Phase 4: Auto-Apply
 
-**Phase 4 在 Phase 3 内联验证 PASS（D1-D10 + B1-B7）后自动执行。无用户确认门 —— 实现以 \`${renderGateSkipOption(GATE_SKIP_IDS)}\`（兼容写法 \`${LEGACY_AUTO_MODE_PARAM}=true\`）运行，仅跳过设计确认门。**
+**Phase 4 在 Phase 3 内联验证 PASS（D1-D10 + B1-B7）后自动执行。无用户确认门 —— 实现以 \`${renderGateSkipOption(GATE_SKIP_IDS)}\`（兼容写法 \`${LEGACY_AUTO_MODE_PARAM}=true\`）运行，仅跳过设计确认门。** **worktree 复用**：本阶段只读复用 Phase 2 创建的 worktree（\`worktreePath\` 取自 handoff \`## 分支状态\`），MUST NOT 重建；apply 的 worktree 准入对同一 \`<change-name>\` 幂等复用同一目录与分支，后续读写与命令 cwd 以 \`worktreePath\` 为根。
 
 **handoff 包（阶段入口）**：Phase 4 起始只读复用 \`.openspec-tmp/pipeline-<change-name>/handoff-pack.md\`（MUST NOT 重新蒸馏 proposal/specs/design 重产整包）；指纹不一致 → 重建并记 WARN；收尾时只向 \`## 阶段结论\` 追加一行（phase=apply）；MUST NOT 另立包格式。子代理 MUST 先读该包，再按需增量读取制品。
 
