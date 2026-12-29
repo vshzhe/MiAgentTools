@@ -34,6 +34,7 @@
 | 2026-12-29 | worktree-branch-isolation | spec | 分支隔离升级为 worktree 全流程隔离：内核/CLI/模板接入，归档默认自动合并移除 [含测试/使用说明] |
 | 2026-12-29 | codegraph-state-cleanup | codegraph | CodeGraph 任务后状态归还与陈旧锁产物清理 [含测试/使用说明] |
 | 2026-12-29 | enhance-review-stack-adaptation | templates | 审查能力接入技术栈审查档案与设计阶段深化：栈附加检查项 / review 规则基线 / 探索与提案设计审查按适用性与技术栈适配 [含测试/使用说明] |
+| 2026-12-29 | improve-explore-impl-detail | templates | 增强 explore/debug/update 等技能 grill-with-docs 探索分析：三层镜头与功能实现细节捕获 [含测试] |
 
 ---
 
@@ -45,7 +46,7 @@
 | doctor | 2 | doctor-orphans-and-docs-alignment (2026-12-07), doctor-docs-drift (2026-12-13) |
 | spec | 4 | simplify-spec-update (2026-12-09), divergence-spec-fix (2026-12-12), archive-docs-sync (2026-12-13), worktree-branch-isolation (2026-12-29) |
 | skills | 4 | skill-distill-coverage (2026-12-10), skill-divergence-integrate (2026-12-10), add-skill-distill-selfcheck (2026-12-12), project-init-skill-consistency (2026-12-13) |
-| templates | 4 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13), enhance-review-stack-adaptation (2026-12-29) |
+| templates | 5 | add-lesson-capture (2026-12-10), upgrade-review-multistage-dimensions (2026-12-12), skill-size-budget-relax (2026-12-13), enhance-review-stack-adaptation (2026-12-29), improve-explore-impl-detail (2026-12-29) |
 | test | 1 | add-web-ui-verification (2026-12-14) |
 | codegraph | 2 | harden-codegraph-lock-recovery (2026-12-12), codegraph-state-cleanup (2026-12-29) |
 | lessons | 1 | lessons-out-of-iagent (2026-12-13) |

@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:0a49572c1966738c9dcd355a438029f29afc2958483fb439ba8eda6efd51fb40"
+  generatedFingerprint: "sha256:2eecbebe5837205306adb46fa5ee9a42db1a3a84ce9fcf6946b91fb672940935"
 ---
 
 
@@ -59,7 +59,7 @@ Phase 1 SHALL 由主 agent 内联委派阶段 `iagent-spec-explore`（传 `mode=
 
 **退出守卫**：被委派的 `iagent-spec-explore` 完成后 MUST NOT 自行进入提案或实现；阶段完成判定与推进主权归编排器。
 
-**纸迹衔接口径（探索→提案）**：`exploration.md` 是**唯一过桥载体**——Phase 2 委派 MUST 传 `explorationFile`，MUST NOT 以父级对话摘要、回执正文或临时记忆替代。探索回执的 `flowBaselineConfirmed` / `paperTrailStatus` 原样记录并透传（MUST NOT 改写；字段缺失时 MUST NOT 静默补默认值）。**父级复核纸迹自证**：收到 `paperTrailStatus=complete` 时至少核对一次 `exploration.md` 的 Decisions / 术语表 / ADR 三项（存在或有显式「无」字面量），核对不一致记 WARN 并按实际值透传，MUST NOT 静默采信子级自证。**唯一停点不变**：纸迹校验在流程最终确认门之内完成，MUST NOT 在 Phase 2 追加第二次用户停顿，MUST NOT 因 `paperTrailStatus=incomplete` 自动阻断全自动管线（由流程门内的用户处置决定）。handoff 包 `## 硬约束` 为并列节，只读复用。
+**纸迹衔接口径（探索→提案）**：`exploration.md` 是**唯一过桥载体**——Phase 2 委派 MUST 传 `explorationFile`，MUST NOT 以父级对话摘要、回执正文或临时记忆替代。探索回执的 `flowBaselineConfirmed` / `paperTrailStatus` 原样记录并透传（MUST NOT 改写；字段缺失时 MUST NOT 静默补默认值）。`exploration.md` 的 `## 功能实现细节` 段（若存在）随过桥载体原样透传，缺失时记 WARN 按「无」处理、不阻断。**父级复核纸迹自证**：收到 `paperTrailStatus=complete` 时至少核对一次 `exploration.md` 的 Decisions / 术语表 / ADR 三项（存在或有显式「无」字面量），核对不一致记 WARN 并按实际值透传，MUST NOT 静默采信子级自证。**唯一停点不变**：纸迹校验在流程最终确认门之内完成，MUST NOT 在 Phase 2 追加第二次用户停顿，MUST NOT 因 `paperTrailStatus=incomplete` 自动阻断全自动管线（由流程门内的用户处置决定）。handoff 包 `## 硬约束` 为并列节，只读复用。
 
 ## Phase 2: Proposal
 

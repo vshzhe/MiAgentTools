@@ -290,3 +290,20 @@ describe('spec-update 零依赖与零委派面', () => {
         expect(resolved.injected).toEqual([]);
     });
 });
+
+describe('spec-update 偏差定位实现细节镜头（improve-explore-impl-detail）', () => {
+    it('Step 3 引用共享镜头并将命中项落入回写清单 / revision.md', () => {
+        expect(body).toContain('共享实现细节探索镜头');
+        expect(corpus).toContain('业务维度');
+        expect(corpus).toContain('逻辑维度');
+        expect(corpus).toContain('功能实现细节');
+        expect(corpus).toContain('实现细节命中');
+        expect(corpus).toContain('实现细节：<业务 / 逻辑 / 功能实现细节命中项；无则「无」>');
+    });
+
+    it('镜头不适用显式记「无」且保持六步内联零委派、不新增确认门', () => {
+        expect(body).toContain('不适用维度显式记「无」');
+        expect(corpus).toContain('六步内联、零委派、不新建制品；不新增确认门');
+        expect(corpus).toContain('偏差无结论时走既有三出口');
+    });
+});

@@ -188,15 +188,19 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //     review +580（步骤 2 技术栈解析）、spec_propose +229（5.1.a.1 全适用维度自检）；
         //     均为规格依据的功能新增，R1-R9 / 阈值 / allowedTools 未变；与 codegraph-state-cleanup
         //     合并后 project_init 实测 22419（两方改动叠加）
+        //   - 2026-12-29 improve-explore-impl-detail：auto_workflow +68（Phase 1 实现细节透传口径）、
+        //     spec_propose +111（最小只读消费指针）、spec_update +151（Step 3 共享镜头指针）；
+        //     来自 tasks 5.1/5.2/5.3 与 4.1 的规格依据功能新增，细则下沉 references 后主文件最小增量；
+        //     与 enhance-review-stack-adaptation 合并后 auto_workflow 实测 17817、spec_propose 20738
         const FROZEN: Record<string, number> = {
             iagent_debug: 20947,
             iagent_spec_apply: 20356,
             iagent_project_init: 22419,
-            iagent_spec_propose: 20627,
+            iagent_spec_propose: 20738,
             iagent_spec_archive: 21213,
             iagent_spec_bulk_archive: 20069,
             iagent_workflow: 19838,
-            iagent_auto_workflow: 17749,
+            iagent_auto_workflow: 17817,
             iagent_spec_verify_proposal: 14363,
             iagent_feature_doc: 12737,
             iagent_migration: 12796,
@@ -210,7 +214,7 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_review: 8607,
             iagent_frontend_skill_gen: 7450,
             iagent_backend_skill_gen: 6952,
-            iagent_spec_update: 5372,
+            iagent_spec_update: 5523,
             iagent_commit: 3310,
         };
         const grown: string[] = [];
@@ -231,5 +235,28 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         expect(entry).toBeDefined();
         const lines = generateSkillContent(entry!.template, 'snapshot').fileContent.split('\n').length;
         expect(lines).toBeLessThanOrEqual(250);
+    });
+});
+
+describe('实现细节探索镜头下沉与预算（improve-explore-impl-detail）', () => {
+    const skills = getSkillTemplates();
+
+    it('三层镜头细则下沉 references 按需读取，主文件不膨胀', () => {
+        const explore = skills.find((s) => s.template.name === 'iagent_spec_explore')!.template;
+        expect(explore.instructions).not.toContain('1.3.4.5 实现细节探索镜头');
+        const exploreRefs = new Map((explore.references ?? []).map((ref) => [ref.path, ref.content]));
+        expect(exploreRefs.get('references/grill-playbook.md')).toContain('1.3.4.5 实现细节探索镜头');
+        expect(exploreRefs.get('references/exploration-protocol.md')).toContain('## 功能实现细节');
+        expect(exploreRefs.get('references/deep-analysis.md')).toContain('1.3.4.5 共享镜头');
+
+        const debug = skills.find((s) => s.template.name === 'iagent_debug')!.template;
+        expect(debug.instructions).not.toContain('三层维度追问清单');
+        const debugRefs = new Map((debug.references ?? []).map((ref) => [ref.path, ref.content]));
+        expect(debugRefs.get('references/grill-discipline.md')).toContain('业务维度');
+
+        const update = skills.find((s) => s.template.name === 'iagent_spec_update')!.template;
+        expect(update.instructions).not.toContain('三层维度追问清单');
+        const updateRefs = new Map((update.references ?? []).map((ref) => [ref.path, ref.content]));
+        expect(updateRefs.get('references/update-protocol.md')).toContain('实现细节探索镜头');
     });
 });

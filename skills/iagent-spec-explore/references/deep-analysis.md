@@ -2,6 +2,8 @@
 
 在 grill-with-docs 追问之前或期间**扫描用户输入中的关键词**。
 
+> **实现细节探索镜头**：1.4 / 1.4.5 的架构与业务分析以 `references/grill-playbook.md` 的 1.3.4.5 共享镜头（业务维度 / 逻辑维度 / 功能实现细节）为补充视角；维度定义只在 `src/core/templates/grill-impl-detail.ts` 维护，MUST NOT 在本文件另写副本。
+
 #### 关键词检测规则
 
 **Layer 1: 类目关键词**（触发分析类目）

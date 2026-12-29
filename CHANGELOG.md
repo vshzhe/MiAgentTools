@@ -7,6 +7,20 @@
 
 ## [Unreleased]
 
+## [5.17.0] - 2026-12-29
+
+### Added
+
+- **共享实现细节探索镜头**（`src/core/templates/grill-impl-detail.ts`）：业务维度 / 逻辑维度 / 功能实现细节三层清单与渲染器，作为 `spec-explore` / `debug` / `spec-update` 的单一源引用。
+- **探索产物 `## 功能实现细节` 段**：按功能点逐项捕获触发入口、输入输出、核心处理、失败处理、边界与并发等 11 类要素；1.5.5 前置完整性核对并入既有流程最终确认门（不新增阻塞门 / 确认轮次）。
+- **`spec-propose` 最小只读消费指针**：生成 specs / design / tasks 时读取 `## 功能实现细节` 作为证据来源；缺失 WARN 按「无」处理。
+
+### Changed
+
+- `spec-explore` grill-with-docs 追问在既有两批确认内叠加三层镜头；`debug` §2.3 与 `spec-update` Step 3 接入同一镜头；`workflow` / `auto-workflow` 纸迹衔接口径透传 `## 功能实现细节` 段。
+- 既有回归锁保持原断言语义；字符冻结基线按规格依据登记更新，并刷新 `skills/` 快照。
+
+
 ## [5.16.2] - 2026-12-29
 
 ### Added
@@ -2584,7 +2598,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.2...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.17.0...HEAD
+[5.17.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.2...v5.17.0
 [5.16.2]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.1...v5.16.2
 [5.16.1]: https://github.com/vshzhe/MiAgentTools/compare/v5.16.0...v5.16.1
 [5.16.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.15.0...v5.16.0

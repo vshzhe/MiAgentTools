@@ -50,6 +50,7 @@ src/
 │   │   ├── verify-checklist.ts     验证清单单一源（D1-D10 + B1-B7 + 压缩自检变体，五技能共同引用）
 │   │   ├── branch-isolation.ts     分支隔离协议单一源（分支状态段 / 准入 / 实现期提交 / 归档合并 / 自动合并 / 非目标）
 │   │   ├── divergence.ts           影响面推理镜头单一源（五维定义 / 结论落点 / 承接锚点）
+│   │   ├── grill-impl-detail.ts     实现细节探索镜头单一源（业务 / 逻辑 / 功能实现细节三层 + 渲染函数）
 │   │   ├── rule-loading-protocol.ts 规则三层加载细则单一源（always/phase/on-demand 共用正文）
 │   │   ├── review-dimensions.ts    审查维度单一源（R1-R9 + P0/P1/P2 分级 + 三阶段阈值 + 适用性判定）
 │   │   ├── lessons-protocol.ts     教训协议单一源（写侧捕获 / 加载指针 / 收尾指针）
@@ -118,7 +119,7 @@ src/
 │   └── legacy-migration.ts          旧装机一次性迁移（旧标识常量 + 映射表的唯一落点）
 └── utils/file-system.ts             文件系统工具
 
-test/                                vitest（122 个测试文件 + setup）
+test/                                vitest（123 个测试文件 + setup）
 test/setup-home-sandbox.ts           vitest setupFiles：把主目录沙箱到临时目录
 skills/                              静态快照（勿手编，pnpm generate:skills 生成）
 scripts/generate-skills.mjs          快照生成脚本

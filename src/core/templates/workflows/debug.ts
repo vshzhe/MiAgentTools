@@ -25,6 +25,7 @@ import {
     renderLessonProtocolPointer,
 } from '../lessons-protocol.js';
 import { deriveCommandContent } from '../derive-command.js';
+import { renderImplDetailLensSection } from '../grill-impl-detail.js';
 
 /** 提示词校验门全文（写入 references/prompt-gate.md，AI 在 Gate 触发时按需读取） */
 const PROMPT_GATE_BUG_FULL = buildPromptGateBlock(BUG_DIMENSIONS);
@@ -168,6 +169,10 @@ const GRILL_DISCIPLINE_FULL = `### 2.3 排查期间的 grill-with-docs 纪律
 - **ADR 三条件判定**：仅当（1）难以逆转、（2）脱离上下文令人意外、（3）是真实权衡的结果，三条件**同时**满足时才写 \`openspec/docs/adr/\`；不满足时不产出（正常态），MUST NOT 为凑纸迹而写
 - **边界场景构造**：对每个已确认的根因决策 MUST 构造 ≥1 边界场景（网络故障 / 超时 / 非法输入 / 并发访问），并写入诊断记录（可选同步探索文件边界场景段）；MUST NOT 只保留在对话中
 - **实时更新记录**：每次问答交换后都更新诊断记录（根因假设、证据、边界场景）—— 不得在末尾批量补写
+
+${renderImplDetailLensSection()}
+
+**缺陷场景约束**：排查期镜头结论写入诊断记录并随 2.4 诊断包消费；缺陷链路仍只覆盖前置条件 → 触发 → 异常 → 根因，MUST NOT 展开被测功能完整业务流程；不新增确认门；不适用维度显式记「无」，不虚构。
 `;
 
 /** 规则基线 / 测试证据 / 一致性门细则（写入 references/gates-and-rules.md，主文件保留指针以守 500 行预算） */

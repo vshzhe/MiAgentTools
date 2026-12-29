@@ -301,3 +301,70 @@ describe('7. spec-bulk-archive a.5 / a.6（N16）', () => {
         expect(a6).not.toContain('需求文档：缺失');
     });
 });
+
+describe('8. 实现细节探索镜头（improve-explore-impl-detail）', () => {
+    it('批量 1 追问包含业务 / 逻辑 / 实现细节镜头且不新增确认轮次', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('业务维度');
+        expect(text).toContain('逻辑维度');
+        expect(text).toContain('功能实现细节');
+        expect(text).toContain('MUST NOT 触发第三个用户确认轮次');
+        expect(text).toContain('1.3.4.5');
+    });
+
+    it('功能实现细节段落盘并带证据 / 标记', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('## 功能实现细节');
+        expect(text).toContain('功能点 / 操作节点');
+        expect(text).toContain('证据位置');
+        expect(text).toContain('[新建]');
+        expect(text).toContain('[推断]');
+        expect(text).toContain('[待确认]');
+    });
+
+    it('完整性核对缺项并入既有流程最终确认门（不新增阻塞门）', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('实现细节完整性核对');
+        expect(text).toContain('并入本节流程最终确认门呈现');
+        expect(text).toContain('补写 / 显式声明无');
+        expect(text).toContain('MUST NOT 新增阻塞确认门或单独用户停顿');
+    });
+
+    it('信息不足入 Pending / 用户提前结束记 user-shortened 不阻断', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('user-shortened');
+        expect(text).toContain('`[待确认]` / `[推断]`');
+        expect(text).toContain('## Pending');
+        expect(text).toContain('不阻断流程最终确认门');
+    });
+
+    it('新建功能无既有代码时标注预期产物且不编造文件:行', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('新建功能无既有代码');
+        expect(text).toContain('MUST NOT 编造 `文件:行`');
+        expect(text).toContain('`[新建]` / `[推断]`');
+    });
+
+    it('用户拒绝流程最终确认门时记录未确认状态且不新增阻塞门', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('记未确认状态');
+        expect(text).toContain('不得陷入等待死锁');
+        expect(text).toContain('MUST NOT 新增阻塞确认门');
+    });
+
+    it('debug §2.3 接入共享镜头并写入诊断记录', () => {
+        const text = corpus(DEBUG);
+        expect(text).toContain('业务维度');
+        expect(text).toContain('逻辑维度');
+        expect(text).toContain('功能实现细节');
+        expect(text).toContain('诊断记录');
+        expect(text).toContain('2.4 诊断包');
+    });
+
+    it('debug 缺陷链路边界不变且不新增确认门', () => {
+        const text = corpus(DEBUG);
+        expect(text).toContain('缺陷链路仍只覆盖前置条件 → 触发 → 异常 → 根因');
+        expect(text).toContain('不新增确认门');
+        expect(text).toContain('显式记「无」');
+    });
+});
