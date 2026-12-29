@@ -489,3 +489,73 @@ describe('Go 技术栈档案与专项检查项补全', () => {
         expect(result.warnings.some((warning) => warning.includes('context'))).toBe(true);
     });
 });
+
+describe('Rust 技术栈档案与专项检查项补全', () => {
+    const sig = (facts: string[]) => ({
+        signals: {
+            languages: [{ extension: '.rs', count: 15 }],
+            build: [{ file: 'Cargo.toml', facts }],
+        },
+    });
+
+    it('Rust 项目命中 rust 档案并覆盖 R1-R9 专项', () => {
+        const result = resolveReviewStacks(sig(['dep:axum', 'dep:sqlx', 'dep:sea-orm']));
+        expect(result.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['rust', 'axum', 'rust-sqlx', 'sea-orm']),
+        );
+        expect(result.checks.R1?.some((check) => check.includes('unwrap()'))).toBe(true);
+        expect(result.checks.R1?.some((check) => check.includes('transmute'))).toBe(true);
+        expect(result.checks.R2?.some((check) => check.includes('askama'))).toBe(true);
+        expect(result.checks.R3?.some((check) => check.includes('tower'))).toBe(true);
+        expect(result.checks.R4?.some((check) => check.includes('query!'))).toBe(true);
+        expect(result.checks.R5?.some((check) => check.includes('skip_serializing'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('cargo audit'))).toBe(true);
+        expect(result.checks.R6?.some((check) => check.includes('zip slip'))).toBe(true);
+        expect(result.checks.R7?.some((check) => check.includes('tokio::select!'))).toBe(true);
+        expect(result.checks.R8?.some((check) => check.includes('clippy'))).toBe(true);
+        expect(result.checks.R9?.some((check) => check.includes('rust-version'))).toBe(true);
+    });
+
+    it('Axum / Actix Web / Diesel / SeaORM 项目命中对应档案', () => {
+        const axum = resolveReviewStacks(sig(['dep:axum']));
+        expect(axum.stacks.map((stack) => stack.id)).toEqual(expect.arrayContaining(['rust', 'axum']));
+        expect(axum.checks.R3?.some((check) => check.includes('route_layer'))).toBe(true);
+        expect(axum.checks.R6?.some((check) => check.includes('serve_dir'))).toBe(true);
+
+        const actix = resolveReviewStacks(sig(['dep:actix-web']));
+        expect(actix.stacks.map((stack) => stack.id)).toContain('actix-web');
+        expect(actix.checks.R3?.some((check) => check.includes('ResponseError'))).toBe(true);
+        expect(actix.checks.R6?.some((check) => check.includes('NamedFile'))).toBe(true);
+
+        const diesel = resolveReviewStacks(sig(['dep:diesel']));
+        expect(diesel.stacks.map((stack) => stack.id)).toEqual(expect.arrayContaining(['rust', 'diesel']));
+        expect(diesel.checks.R4?.some((check) => check.includes('sql_query'))).toBe(true);
+
+        const seaOrm = resolveReviewStacks(sig(['dep:sea-orm']));
+        expect(seaOrm.stacks.map((stack) => stack.id)).toEqual(expect.arrayContaining(['rust', 'sea-orm']));
+        expect(seaOrm.checks.R4?.some((check) => check.includes('find_with_related'))).toBe(true);
+        expect(seaOrm.checks.R4?.some((check) => check.includes('insert_many'))).toBe(true);
+    });
+
+    it('Cargo 的 sqlx 命中 rust-sqlx 而不误命中 Go 的 sqlx 档案', () => {
+        const result = resolveReviewStacks(sig(['dep:sqlx']));
+        const ids = result.stacks.map((stack) => stack.id);
+        expect(ids).toEqual(expect.arrayContaining(['rust', 'rust-sqlx']));
+        expect(ids).not.toContain('sqlx');
+        expect(ids).not.toContain('go');
+    });
+
+    it('context 回退区分 Rust SQLx 与 Go SQLx（修复跨语言误匹配）', () => {
+        const rust = resolveReviewStacks({ contextText: 'Rust + Axum + SQLx 后端服务' });
+        expect(rust.stacks.map((stack) => stack.id)).toEqual(
+            expect.arrayContaining(['rust', 'axum', 'rust-sqlx']),
+        );
+        expect(rust.stacks.map((stack) => stack.id)).not.toContain('go');
+        expect(rust.stacks.map((stack) => stack.id)).not.toContain('sqlx');
+
+        const go = resolveReviewStacks({ contextText: 'Go + SQLx 后端服务' });
+        expect(go.stacks.map((stack) => stack.id)).toEqual(expect.arrayContaining(['go', 'sqlx']));
+        expect(go.stacks.map((stack) => stack.id)).not.toContain('rust');
+        expect(go.stacks.map((stack) => stack.id)).not.toContain('rust-sqlx');
+    });
+});

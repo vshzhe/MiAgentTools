@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [5.22.0] - 2026-12-29
+
+### Added
+
+- **Rust 技术栈审查档案补全**（`src/core/templates/review-stacks.ts`）：新增 `rust` 通用档案（R1-R9：`unwrap` / `expect` panic 路径、`Result` / `thiserror`、`unsafe` / FFI、`tokio::select!` 取消与 `spawn_blocking`、`askama` / `tera` 模板转义、`tower` 中间件 / `IntoResponse` / `TimeoutLayer`、`sqlx` 参数化与事务、`serde` 脱敏、`Command` / 路径穿越 / SSRF / `cargo audit` / zip slip、async 阻塞与连接池、`clippy` / `rustfmt`、MSRV / edition / `Cargo.lock`）及 `axum` / `actix-web` / `rust-sqlx` / `diesel` / `sea-orm` 档案。
+- **`Cargo.toml` 扫描事实**（`src/core/project-scan.ts`）：识别 `Cargo.toml` 并解析 `dependencies` / `dev-dependencies` / `build-dependencies` / `workspace.dependencies` / target 依赖为 `dep:` facts（下划线归一化）；`project-type.ts` 的 `buildKinds` 与 `SERVER_DEPS` 同步支持 Cargo 与 Rust 框架。
+- 派生信号与 context 回退扩展：`.rs` 语言、`axum` / `actix-web` / `sqlx` / `diesel` / `sea-orm` 依赖识别；修复 Go context 的 `sqlx` 跨语言误匹配（Rust SQLx 与 Go sqlx 分离）；新增 5 个回归用例（124 文件 / 2714 用例全通过）。
+- 同步 `skills/**` references 快照与 `docs/project` 文档锚点 / 测试规模。
+
 ## [5.21.0] - 2026-12-29
 
 ### Added
@@ -2639,7 +2648,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.21.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.22.0...HEAD
+[5.22.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.21.0...v5.22.0
 [5.21.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.20.0...v5.21.0
 [5.20.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.19.0...v5.20.0
 [5.19.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.18.0...v5.19.0

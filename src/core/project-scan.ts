@@ -126,6 +126,7 @@ const BUILD_FILE_LABELS: Record<string, string> = {
     'pyproject.toml': 'pyproject',
     'requirements.txt': 'pip',
     'go.mod': 'go',
+    'cargo.toml': 'cargo',
 };
 
 /** 路由声明文件名（精确匹配，小写比较） */
@@ -504,6 +505,36 @@ function describeBuildFacts(kind: string, absFile: string, relPath: string, sink
         }
         return facts;
     }
+    // Rust（Cargo.toml）：记录 dependencies / dev-dependencies / build-dependencies / workspace 依赖名
+    if (kind === 'cargo') {
+        facts.push('build:cargo');
+        const names = new Set<string>();
+        let inDependenciesSection = false;
+        for (const raw of content.split(/\r?\n/)) {
+            const line = raw.replace(/#.*$/, '').trim();
+            if (line === '') continue;
+            const sectionMatch = /^\[([^\]]+)\]/.exec(line);
+            if (sectionMatch !== null) {
+                const section = sectionMatch[1].trim().toLowerCase();
+                inDependenciesSection =
+                    section === 'dependencies' ||
+                    section === 'dev-dependencies' ||
+                    section === 'build-dependencies' ||
+                    section === 'workspace.dependencies' ||
+                    /^target\..+\.(?:dev-|build-)?dependencies$/.test(section);
+                continue;
+            }
+            if (!inDependenciesSection) continue;
+            const key = /^([A-Za-z][A-Za-z0-9_-]*)\s*=/.exec(line);
+            if (key !== null) {
+                names.add(key[1].toLowerCase().replace(/_/g, '-'));
+            }
+        }
+        for (const name of [...names].sort()) {
+            facts.push(`dep:${name}`);
+        }
+        return facts;
+    }
     // python 生态（pyproject.toml / requirements.txt）：记录依赖名
     // 去重排序，避免同一依赖在多行出现时产生重复事实（facts 为集合语义）
     facts.push(`build:${kind.toLowerCase()}`);
@@ -609,6 +640,8 @@ function describeBuildFile(kind: string, absFile: string, relPath: string, sink:
                 return 'Python 依赖清单（requirements.txt）';
             case 'go':
                 return 'Go 模块描述文件（go.mod）';
+            case 'cargo':
+                return 'Rust 构建描述文件（Cargo.toml）';
             default:
                 return '构建描述文件';
         }

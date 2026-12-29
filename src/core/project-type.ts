@@ -94,6 +94,13 @@ const SERVER_DEPS = [
     'github.com/labstack/echo',
     'github.com/gofiber/fiber',
     'gorm.io/gorm',
+    'axum',
+    'actix-web',
+    'rocket',
+    'warp',
+    'sqlx',
+    'diesel',
+    'sea-orm',
 ];
 
 /** 取语言扩展名计数映射 */
@@ -146,6 +153,7 @@ function buildKinds(input: ProjectTypeInput): Set<string> {
         if (file.endsWith('build.xml') || evidence.includes('Ant')) kinds.add('ant');
         if (file.endsWith('pyproject.toml') || file.endsWith('requirements.txt')) kinds.add('python');
         if (file.endsWith('go.mod') || evidence.includes('Go')) kinds.add('go');
+        if (file.endsWith('cargo.toml') || evidence.includes('Rust')) kinds.add('cargo');
     }
     return kinds;
 }

@@ -872,3 +872,49 @@ describe('Go 依赖事实抽取（go.mod）', () => {
         expect(entry?.evidence).toContain('go.mod');
     });
 });
+
+describe('Rust 依赖事实抽取（Cargo.toml）', () => {
+    it('解析 dependencies / dev-dependencies / workspace / target 依赖并归一化下划线', () => {
+        const root = makeProject('cargo');
+        write(
+            root,
+            'Cargo.toml',
+            [
+                '[package]',
+                'name = "demo"',
+                'edition = "2021"',
+                '',
+                '[dependencies]',
+                'axum = "0.7"',
+                'sqlx = { version = "0.7", features = ["runtime-tokio"] }',
+                'sea_orm = "0.12"',
+                '',
+                '[dev-dependencies]',
+                'tokio = { version = "1", features = ["full"] }',
+                '',
+                '[workspace.dependencies]',
+                'diesel = "2.2"',
+                '',
+                "[target.'cfg(unix)'.dependencies]",
+                'libc = "0.2"',
+            ].join('\n')
+        );
+
+        const report = scanProject(root);
+        const entry = report.signals.build.find((item) => item.file === 'Cargo.toml');
+        const facts = entry?.facts ?? [];
+
+        expect(facts).toEqual(
+            expect.arrayContaining([
+                'build:cargo',
+                'dep:axum',
+                'dep:sqlx',
+                'dep:sea-orm',
+                'dep:tokio',
+                'dep:diesel',
+                'dep:libc',
+            ])
+        );
+        expect(entry?.evidence).toContain('Cargo.toml');
+    });
+});

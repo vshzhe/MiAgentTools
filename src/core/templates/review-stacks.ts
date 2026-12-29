@@ -46,6 +46,12 @@ export const REVIEW_STACK_IDS = [
     'fiber',
     'gorm',
     'sqlx',
+    'rust',
+    'axum',
+    'actix-web',
+    'rust-sqlx',
+    'diesel',
+    'sea-orm',
 ] as const;
 
 export type ReviewStackId = (typeof REVIEW_STACK_IDS)[number];
@@ -962,6 +968,174 @@ export const REVIEW_STACK_PROFILES: readonly ReviewStackProfile[] = [
             ],
         },
     },
+    {
+        id: 'rust',
+        label: 'Rust 通用',
+        scope: '错误处理、panic / unsafe、async 运行时、Web / 数据库、安全漏洞与版本兼容',
+        signals: ['语言扩展名 `.rs`', 'Cargo 依赖（`Cargo.toml` 中的 `axum` / `actix-web` / `sqlx` / `diesel` 等）'],
+        checks: {
+            R1: [
+                '`unwrap()` / `expect()` panic 路径，外部输入与不可恢复错误改用 `Result` / `?` 传播',
+                '`Result` / `Option` 组合（`match` / `if let` / `?`）与 `thiserror` / `anyhow` 错误体系',
+                '整数溢出与 `checked_*` / `saturating_*`，索引与切片越界',
+                '`Mutex` / `RwLock` 毒化处理、`RefCell` 借用冲突',
+                'async 取消安全（`tokio::select!`、持锁跨 `.await`）与 `spawn_blocking` 边界',
+                '`unsafe` 块、`transmute`、裸指针与 FFI 边界的内存安全',
+            ],
+            R2: [
+                'Rust 服务端模板（`askama` / `tera` 自动转义、`| safe` / `Escaper`）与 HTML 输出转义',
+                'WASM / 前端框架（`Leptos` / `Yew`）输出转义与依赖安全（若适用）',
+            ],
+            R3: [
+                'Web 框架分层：Router / Handler → Service → Repository，中间件（`tower`）顺序',
+                '请求提取器（Extractor）与校验（`validator` / 手动校验）及统一错误响应（`IntoResponse`）',
+                '请求体大小限制（`DefaultBodyLimit`）、超时（`TimeoutLayer`）与优雅退出（`with_graceful_shutdown`）',
+                '鉴权中间件 / JWT 校验、CORS（`tower-http`）与限流',
+                'async 处理函数内阻塞 I/O（同步文件 / 同步 DB 未用 `spawn_blocking`）',
+            ],
+            R4: [
+                'SQL 参数化：`sqlx::query` / `query!` 占位符，禁止 `format!` 拼接 SQL',
+                '事务边界（`begin` / `commit` / 回滚守卫）与连接池（`Pool` 最大连接 / 获取超时）',
+                '`N+1` 查询与批处理、`diesel` / `sea-orm` 查询构造器与原始 SQL（`sql_query`）',
+                '迁移脚本（`sqlx migrate` / diesel / sea-orm migration）与回滚、索引影响',
+                'NoSQL（`mongodb` 驱动）操作符注入与查询条件类型收敛',
+            ],
+            R5: [
+                '`serde` 输出排除敏感字段（`#[serde(skip_serializing)]` / `skip`）与响应脱敏',
+                '日志（`tracing` / `log`）字段脱敏，错误响应不泄露内部细节',
+                '`dotenvy` / `config` 密钥外部化与环境变量校验',
+                '文件权限与数据权限过滤、导出脱敏',
+            ],
+            R6: [
+                '`std::process::Command` 命令注入（禁止 `sh -c` 拼接用户输入）与 `Path::join` 路径穿越',
+                'SSRF（`reqwest` 用户可控 URL）与开放重定向',
+                '模板注入（`tera` / `askama`）与不安全反序列化（`bincode` / `serde_yaml` 外部输入）',
+                '弱加密：`md5` / `sha1` crate、非加密 `rand` 生成令牌与硬编码凭据',
+                'JWT 校验（算法 / 密钥 / 过期）与 zip slip（`zip` 解压路径校验）',
+                '依赖漏洞（`cargo audit` / RUSTSEC）与供应链（`cargo deny`）',
+                '`unsafe` / FFI 边界越权与 `http` 静态目录遍历',
+            ],
+            R7: [
+                'async 运行时阻塞调用（`std::fs` / 同步 DB / 同步 HTTP）与 `tokio::select!` 取消',
+                '无界 channel、连接池耗尽与 `Arc<Mutex>` 锁争用',
+                '`clone()` 大对象、`Vec` / `String` 预分配与 `serde_json` 大负载',
+                '`pprof` / 调试端点暴露与超时配置',
+            ],
+            R8: [
+                'Cargo workspace / crate 边界、模块职责与命名规范',
+                '`clippy` / `rustfmt` 符合度与 `unwrap` 约定',
+                '错误体系（`thiserror` / `anyhow`）、feature flag 与死代码',
+            ],
+            R9: [
+                '`Cargo.toml` 的 `rust-version`（MSRV）与 edition（2018 / 2021 / 2024）',
+                '`Cargo.lock` 一致性与可选依赖 / feature flag 兼容',
+                'semver（`0.x`）主版本、`no_std` / 跨平台 target 与 FFI ABI 兼容',
+            ],
+        },
+    },
+    {
+        id: 'axum',
+        label: 'Axum',
+        scope: 'Router / 提取器、tower 中间件、状态共享与静态资源安全',
+        signals: ['依赖 `axum`'],
+        checks: {
+            R3: [
+                'Router 分层与 `layer` / `route_layer` 中间件顺序',
+                '`Json` / `Query` / `Path` 提取器与校验、统一错误（`IntoResponse`）',
+                '鉴权中间件（`middleware::from_fn_with_state`）、CORS 与限流',
+                '`DefaultBodyLimit` / `TimeoutLayer` 与 `with_graceful_shutdown`',
+            ],
+            R4: [
+                '`Extension` / `State` 传递与数据库连接池、`sqlx` / `sea-orm` 事务边界',
+            ],
+            R6: [
+                '`serve_dir` 静态目录遍历与上传（`Multipart`）类型 / 大小校验',
+            ],
+            R7: [
+                '长耗时处理阻塞 runtime、连接池与超时',
+            ],
+            R9: [
+                'axum / tower / hyper 主版本兼容',
+            ],
+        },
+    },
+    {
+        id: 'actix-web',
+        label: 'Actix 接口',
+        scope: 'App / 中间件、提取器校验、共享状态与静态文件服务',
+        signals: ['依赖 `actix-web`'],
+        checks: {
+            R3: [
+                'App / Scope / 中间件顺序（`wrap`）与 `AppConfig` 限制',
+                '`web::Json` / `web::Query` 提取器校验与 `ResponseError` 统一响应',
+                '鉴权中间件、CORS 与限流',
+            ],
+            R4: [
+                '`web::Data` 共享状态与数据库事务边界',
+            ],
+            R6: [
+                '`NamedFile` / `Files` 静态目录遍历与上传校验',
+                '`actix_web::HttpServer` 超时与优雅关闭',
+            ],
+            R9: [
+                'actix-web / tokio 主版本兼容',
+            ],
+        },
+    },
+    {
+        id: 'rust-sqlx',
+        label: 'SQLx（Rust）',
+        scope: '编译期查询检查、事务、连接池与迁移',
+        signals: ['依赖 `sqlx`'],
+        checks: {
+            R4: [
+                '编译期检查 `query!` / `query_as!` 优先，`query(&format!(...))` 禁止拼接用户输入',
+                '`begin` / `commit` 事务与回滚、`PgPool` / `MySqlPool` 最大连接与获取超时',
+                '`fetch_all` / `fetch_one` 与 `N+1`、批量写入分批',
+                '迁移（`sqlx migrate`）与回滚、索引影响',
+            ],
+            R6: [
+                '`query` / `query_as` 动态 SQL 拼接注入与数据库账号最小权限',
+            ],
+            R7: [
+                '大结果集 `fetch` 流式处理与连接池耗尽',
+            ],
+        },
+    },
+    {
+        id: 'diesel',
+        label: 'Diesel',
+        scope: '查询构造器、事务、连接池与 schema 迁移',
+        signals: ['依赖 `diesel`'],
+        checks: {
+            R4: [
+                '查询构造器（`filter` / `select`）优先，`sql_query` 原始 SQL 参数化与禁止拼接',
+                '事务（`conn.transaction`）边界与回滚、连接池（`r2d2`）配置',
+                '`join` / `belonging_to` 与 `N+1`、批处理 `insert` / `update`',
+                '迁移（`diesel migration`）与回滚、索引与 schema 一致性',
+            ],
+            R6: [
+                '`sql_query` 拼接 SQL 注入与 `Queryable` 字段映射校验',
+            ],
+        },
+    },
+    {
+        id: 'sea-orm',
+        label: 'SeaORM',
+        scope: '实体查询、事务、关联加载与迁移',
+        signals: ['依赖 `sea-orm`'],
+        checks: {
+            R4: [
+                'Entity / ActiveModel 与查询构造器（`Entity::find` / `filter`），`Statement` 原始 SQL 参数化',
+                '事务（`db.transaction`）边界与回滚、连接池配置',
+                '`find_with_related` / `load_one` 与 `N+1`、批量 `insert_many` 分批',
+                '迁移（`sea-orm-migration`）与回滚、索引影响',
+            ],
+            R6: [
+                '原始 SQL `Statement::from_sql_and_values` 参数化与注入边界',
+            ],
+        },
+    },
 ];
 
 /** 栈 id → 档案定义 */
@@ -1216,6 +1390,32 @@ function deriveFromSignals(
         push('sqlx', '依赖 `github.com/jmoiron/sqlx`');
         ensureGo('sqlx 生态依赖');
     }
+
+    const rustLang = hasAnyExtension(languages, ['.rs']);
+    if (rustLang) push('rust', '语言扩展名 `.rs`');
+    const ensureRust = (reason: string) => {
+        if (!rustLang) push('rust', reason);
+    };
+    if (hasAny(deps, ['axum'])) {
+        push('axum', '依赖 `axum`');
+        ensureRust('Axum 生态依赖');
+    }
+    if (hasAnyPrefix(deps, ['actix-web'])) {
+        push('actix-web', '依赖 `actix-web`');
+        ensureRust('Actix Web 生态依赖');
+    }
+    if (hasAny(deps, ['sqlx'])) {
+        push('rust-sqlx', '依赖 `sqlx`');
+        ensureRust('SQLx 生态依赖');
+    }
+    if (hasAnyPrefix(deps, ['diesel'])) {
+        push('diesel', '依赖 `diesel`');
+        ensureRust('Diesel 生态依赖');
+    }
+    if (hasAnyPrefix(deps, ['sea-orm'])) {
+        push('sea-orm', '依赖 `sea-orm`');
+        ensureRust('SeaORM 生态依赖');
+    }
     return hits;
 }
 
@@ -1263,13 +1463,21 @@ function deriveFromContext(contextText: string): { id: ReviewStackId; reason: st
         if (/celery/.test(text)) push('celery', 'context 关键词（Celery）');
         if (/pydantic/.test(text)) push('pydantic', 'context 关键词（Pydantic）');
     }
-    if (/(\bgo\b|golang|gin|echo|fiber|gorm|sqlx)/.test(text)) {
+    if (/(\bgo\b|golang|\bgin\b|\becho\b|fiber|gorm)/.test(text)) {
         push('go', 'context 关键词（Go）');
         if (/\bgin\b/.test(text)) push('gin', 'context 关键词（Gin）');
         if (/\becho\b/.test(text)) push('echo', 'context 关键词（Echo）');
         if (/fiber/.test(text)) push('fiber', 'context 关键词（Fiber）');
         if (/gorm/.test(text)) push('gorm', 'context 关键词（GORM）');
         if (/sqlx/.test(text)) push('sqlx', 'context 关键词（sqlx）');
+    }
+    if (/(\brust\b|rustlang|cargo|axum|actix|rocket|warp|diesel|sea-orm)/.test(text)) {
+        push('rust', 'context 关键词（Rust）');
+        if (/axum/.test(text)) push('axum', 'context 关键词（Axum）');
+        if (/actix/.test(text)) push('actix-web', 'context 关键词（Actix Web）');
+        if (/sqlx/.test(text)) push('rust-sqlx', 'context 关键词（Rust SQLx）');
+        if (/diesel/.test(text)) push('diesel', 'context 关键词（Diesel）');
+        if (/sea-orm|sea_orm/.test(text)) push('sea-orm', 'context 关键词（SeaORM）');
     }
     return hits;
 }
