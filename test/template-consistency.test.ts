@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getSkillTemplates, getCommandTemplates } from '../src/core/templates/index.js';
+import { GATE_WHITELIST } from '../src/core/host-orchestration/protocol.js';
 
 const WORKFLOWS_DIR = path.join(process.cwd(), 'src', 'core', 'templates', 'workflows');
 const PROMPT_GATE_FILE = path.join(process.cwd(), 'src', 'core', 'templates', 'prompt-gate.ts');
@@ -506,5 +507,68 @@ describe('提示词简化：简化不得放松的约束清单', () => {
             expect(tools, name).not.toContain('Skill(*)');
             expect(tools, name).not.toContain('Bash(*)');
         }
+    });
+});
+
+function corpusOf(name: string): string {
+    const entry = skills.find((s) => s.template.name === name);
+    if (!entry) {
+        throw new Error(`技能模板缺失: ${name}`);
+    }
+    return [
+        entry.template.instructions,
+        ...(entry.template.references ?? []).map((ref) => ref.content),
+    ].join('\n');
+}
+
+describe('实现细节探索镜头集成（improve-explore-impl-detail）', () => {
+    it('维度不适用时显式记「无」且不虚构', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('维度不适用时显式记「无」不虚构');
+        expect(text).toContain('纯文档 / 纯配置 / 概念探讨');
+    });
+
+    it('存量探索文件无功能实现细节段时 WARN 按「无」处理', () => {
+        const text = corpusOf('iagent_spec_explore');
+        expect(text).toContain('存量探索文件无该段时记 WARN');
+        expect(text).toContain('按「无」处理');
+        expect(text).toContain('MUST NOT 阻断或回溯迁移');
+    });
+
+    it('workflow / auto-workflow 原样透传功能实现细节段', () => {
+        const workflow = corpusOf('iagent_workflow');
+        expect(workflow).toContain('## 功能实现细节');
+        expect(workflow).toContain('原样透传');
+        expect(workflow).toContain('缺失时记 WARN 按「无」处理');
+        const auto = skillBody('iagent_auto_workflow');
+        expect(auto).toContain('## 功能实现细节');
+        expect(auto).toContain('原样透传');
+        expect(auto).toContain('缺失时记 WARN 按「无」处理');
+    });
+
+    it('门白名单 / 门预算 / 停点不因透传新增', () => {
+        expect(GATE_WHITELIST).toHaveLength(5);
+        expect(GATE_WHITELIST.map((entry) => entry.id)).toEqual([
+            'requirement-clarification',
+            'flow-final-confirmation',
+            'implementation-bridge',
+            'archive-confirmation',
+            'destructive-change',
+        ]);
+        const auto = skillBody('iagent_auto_workflow');
+        expect(auto).toContain('实现 + 测试桥');
+        expect(auto).toContain('归档确认门');
+    });
+
+    it('spec-propose 只读消费功能实现细节段且不改写 / 不新增门', () => {
+        const body = skillBody('iagent_spec_propose');
+        expect(body).toContain('## 功能实现细节');
+        expect(body).toContain('只读证据来源');
+        expect(body).toContain('MUST NOT 改写该段或新增确认门');
+    });
+
+    it('spec-propose 缺失功能实现细节段时 WARN 按「无」处理', () => {
+        const body = skillBody('iagent_spec_propose');
+        expect(body).toContain('缺失时记 WARN 并按「无」处理');
     });
 });

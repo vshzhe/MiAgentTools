@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:a3d6d457cd331f55b2cd591265a85364ab5e2cbe087d2000f64931ace00b013e"
+  generatedFingerprint: "sha256:815d18176a8bf29a948f235944ea1ca0a775c23d0e7b76c6032fc656ef201c4b"
 ---
 
 **修订已实现的变更（既有提案的增量修订通道）。** 读取既有提案与实现 → 偏差定位 → 章节级回写 → 内联修复与验证 → 追写修订记录。**不新建变更、不复制提案、不生成新提案。**
@@ -50,7 +50,7 @@ metadata:
 
 2. **读取既有提案与实现** —— 读 `proposal.md` / `specs/**/spec.md` / `design.md`（存在时）/ `tasks.md` / `exploration.md`（存在时），用 CodeGraph 与 `Read` / `Grep` 定位变更涉及的符号。MUST NOT 复制变更目录、MUST NOT 新建变更。每条结论带 `文件:行` 或章节锚点；无证据的条目 MUST NOT 计入结论。
 
-3. **偏差定位（三方比对）** —— 「既有提案 ↔ 实际实现 ↔ 用户现象」。得出高置信偏差 → 进入第 4 步。**无结论 → 暂停并给三出口**：① 补充证据后继续 ② 改用 `/iagent:debug` ③ 返回。MUST NOT 委派 debug、MUST NOT 改写任何制品、MUST NOT 生成回写清单，MUST NOT 表述为「已委派 debug」。
+3. **偏差定位（三方比对）** —— 「既有提案 ↔ 实际实现 ↔ 用户现象」。按 `references/update-protocol.md` 的共享实现细节探索镜头（业务 / 逻辑 / 功能实现细节，单一源 `src/core/templates/grill-impl-detail.ts`）补充检查；命中项写入回写清单与 `revision.md`，不适用维度显式记「无」。得出高置信偏差 → 进入第 4 步。**无结论 → 暂停并给三出口**：① 补充证据后继续 ② 改用 `/iagent:debug` ③ 返回。MUST NOT 委派 debug、MUST NOT 改写任何制品、MUST NOT 生成回写清单，MUST NOT 表述为「已委派 debug」。
 
 4. **回写清单 → ⛔ 门 → 章节级回写** —— 先产出**回写清单**（模板见 `references/update-protocol.md`）并完整呈现；**⛔ GATE: 破坏性改动确认门**（归 `destructive-change`，不可豁免，MUST NOT 自造第 6 类门）。确认后**只改写清单命中的章节**，顺序 `proposal.md` → `specs/**` → `design.md` → `tasks.md`（只写命中者，未命中者 MUST NOT 打开写入）；MUST NOT 引入 `change.json` / `tasks.json`。拒绝 → 停在方案阶段，不改制品，无跳过出口。写前逐个读入内存快照；任一写入失败 → 用快照还原全部已改写制品、报 WARN、停在回写阶段。
 

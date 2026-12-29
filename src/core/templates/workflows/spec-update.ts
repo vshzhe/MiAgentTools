@@ -13,6 +13,7 @@ import { deriveCommandContent } from '../derive-command.js';
 import { CODEGRAPH_CLI, CODEGRAPH_MCP } from '../tool-whitelist.js';
 import { GATE_PROTOCOL_PREAMBLE, renderGateWhitelistSection } from '../prompt-gate.js';
 import { BRANCH_ISOLATION_FULL } from '../branch-isolation.js';
+import { renderImplDetailLensSection } from '../grill-impl-detail.js';
 
 /** 参考资料正文：回写清单模板 + revision.md 条目模板（主文件按需加载） */
 const UPDATE_PROTOCOL_FULL = `# 修订协议参考（spec-update）
@@ -25,6 +26,7 @@ const UPDATE_PROTOCOL_FULL = `# 修订协议参考（spec-update）
 - 目标变更：<变更名>
 - 问题现象：<用户观察到的现象>
 - 偏差结论：<制品声明 vs 实现事实的差异；每条带 文件:行 或章节锚点>
+- 实现细节命中：<业务 / 逻辑 / 功能实现细节命中项；无则「无」>
 - 影响面：<受影响制品章节 / 代码范围>
 
 | 制品 | 命中章节 / Requirement / 任务组 | 改写内容 | 改写原因 |
@@ -47,6 +49,7 @@ const UPDATE_PROTOCOL_FULL = `# 修订协议参考（spec-update）
 
 - 问题现象：<现象>
 - 根因：<偏差结论>
+- 实现细节：<业务 / 逻辑 / 功能实现细节命中项；无则「无」>
 - 修订点：<改哪些制品的哪些章节>
 - 影响制品：<制品清单>
 - 回归证据：<编译命令 → PASS|FAIL> / <受影响测试文件 → PASS|FAIL>
@@ -55,6 +58,13 @@ const UPDATE_PROTOCOL_FULL = `# 修订协议参考（spec-update）
 
 - 「回归证据」是修复前后表现的唯一承载位（替代已移除的 capability-comparison.md）
 - 纯文档 / 注释类改动未补测试时，在「回归证据」行注明理由
+
+## 3. 实现细节探索镜头（偏差定位补充检查）
+
+${renderImplDetailLensSection()}
+
+- 偏差定位（Step 3）引用上述共享镜头作为补充检查；命中项写入回写清单的「实现细节命中」与 \`revision.md\` 的「实现细节」字段。
+- 本技能保持六步内联、零委派、不新建制品；不新增确认门；偏差无结论时走既有三出口。
 `;
 
 /**
@@ -81,7 +91,7 @@ ${renderGateWhitelistSection()}
 
 2. **读取既有提案与实现** —— 读 \`proposal.md\` / \`specs/**/spec.md\` / \`design.md\`（存在时）/ \`tasks.md\` / \`exploration.md\`（存在时），用 CodeGraph 与 \`Read\` / \`Grep\` 定位变更涉及的符号。MUST NOT 复制变更目录、MUST NOT 新建变更。每条结论带 \`文件:行\` 或章节锚点；无证据的条目 MUST NOT 计入结论。
 
-3. **偏差定位（三方比对）** —— 「既有提案 ↔ 实际实现 ↔ 用户现象」。得出高置信偏差 → 进入第 4 步。**无结论 → 暂停并给三出口**：① 补充证据后继续 ② 改用 \`/iagent:debug\` ③ 返回。MUST NOT 委派 debug、MUST NOT 改写任何制品、MUST NOT 生成回写清单，MUST NOT 表述为「已委派 debug」。
+3. **偏差定位（三方比对）** —— 「既有提案 ↔ 实际实现 ↔ 用户现象」。按 \`references/update-protocol.md\` 的共享实现细节探索镜头（业务 / 逻辑 / 功能实现细节，单一源 \`src/core/templates/grill-impl-detail.ts\`）补充检查；命中项写入回写清单与 \`revision.md\`，不适用维度显式记「无」。得出高置信偏差 → 进入第 4 步。**无结论 → 暂停并给三出口**：① 补充证据后继续 ② 改用 \`/iagent:debug\` ③ 返回。MUST NOT 委派 debug、MUST NOT 改写任何制品、MUST NOT 生成回写清单，MUST NOT 表述为「已委派 debug」。
 
 4. **回写清单 → ⛔ 门 → 章节级回写** —— 先产出**回写清单**（模板见 \`references/update-protocol.md\`）并完整呈现；**⛔ GATE: 破坏性改动确认门**（归 \`destructive-change\`，不可豁免，MUST NOT 自造第 6 类门）。确认后**只改写清单命中的章节**，顺序 \`proposal.md\` → \`specs/**\` → \`design.md\` → \`tasks.md\`（只写命中者，未命中者 MUST NOT 打开写入）；MUST NOT 引入 \`change.json\` / \`tasks.json\`。拒绝 → 停在方案阶段，不改制品，无跳过出口。写前逐个读入内存快照；任一写入失败 → 用快照还原全部已改写制品、报 WARN、停在回写阶段。
 

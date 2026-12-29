@@ -7,6 +7,7 @@ import { buildPromptGateBlock, buildPromptGateCompact, GATE_PROTOCOL_PREAMBLE, r
 import { buildFlowchartBlock, buildFlowchartCompact, REQUIREMENT_FLOW_COLUMNS } from '../flowchart-gate.js';
 import { DYNAMIC_RULE_LOADING_FULL } from '../rule-loading-protocol.js';
 import { DIVERGENCE_ANALYSIS_FULL, renderDivergenceSection } from '../divergence.js';
+import { IMPL_DETAIL_LENS_FULL, renderImplDetailSectionTemplate } from '../grill-impl-detail.js';
 import { REVIEW_DIMENSIONS_REFERENCE, REVIEW_DIMENSIONS_REFERENCE_FULL, renderReviewSection } from '../review-dimensions.js';
 import { CODEGRAPH_CLI, CODEGRAPH_MCP } from '../tool-whitelist.js';
 import {
@@ -229,6 +230,8 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
 
 > 确认后的流程图 = **流程基准**（独立于提案自身的交叉验证锚点）；未经用户确认的流程图 MUST NOT 作为提案的生成锚点。
 > 提案 / 验证阶段发现遗漏节点 MUST 回到 1.5.5 更新并重新确认，MUST NOT 在 tasks.md 中静默补节点。
+
+${renderImplDetailSectionTemplate()}
 
 ## Analysis (optional - if analysis run)
 
@@ -540,6 +543,8 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
 2. \`## 术语表\` 非空，或段内写有固定字面量 \`无新术语\`
 3. \`## 架构决策\` 有 ADR 记录，或段内写有固定字面量 \`无 ADR\` 并已复核 ADR 三条件
 
+**实现细节完整性核对（1.5.5 前置，强制）**：同步核对探索产物 \`## 功能实现细节\` 段：按功能点清单逐项确认实现要素与证据位置（\`文件:行\` 或 \`[新建]\`/\`[推断]\`/\`[待确认]\`）齐备；维度不适用时须有显式「无」。缺项 MUST 并入本节流程最终确认门呈现（给出「补写 / 显式声明无」两种处置），MUST NOT 新增阻塞确认门或单独用户停顿；存量探索文件无该段时记 WARN 并按「无」处理，MUST NOT 阻断或回溯迁移。
+
 - 三项「显式『无』」MUST 使用上述固定字面量写在对应段落内；散文式免责表述 MUST NOT 被视为显式声明
 - 同时把已确认决策中的不可改写片段（顺序保证 / 否定式需求 / 数值型默认值）逐条写入 \`## 硬约束\` 段：每行一条，带 \`source: D<n>\`；确无此类片段时写入固定字面量 \`无硬约束\`；该段 MUST NOT 留空，MUST NOT 由 propose 从散文反向猜测
 - 校验结论 MUST **并入既有的流程最终确认门呈现**（缺失项逐条列出并给出「补写 / 显式声明无」两种处置）；MUST NOT 新增阻塞确认门，MUST NOT 改变门白名单与门预算，MUST NOT 单独形成一次用户停顿
@@ -775,6 +780,8 @@ const GRILL_PLAYBOOK_FULL = `### 1.3 Grill-With-Docs 追问
 
 应用 5 级深度模型，配**两轮批量确认**（批量 1 为 L1-L3，批量 2 为 L4-L5）。每轮**每行一条**列出待确认项并附 AI 建议，然后等待用户对整批确认。这样既保留五个维度，又把 grill 控制在**≤2 次用户停顿**。
 
+${IMPL_DETAIL_LENS_FULL}
+
 **批量 1 — L1-L3（意图 / 方案 / 异常）**:
 - 逐条列出（每条一行，附 AI 建议）：
   - L1 意图（做什么？）: <提案>
@@ -809,6 +816,8 @@ const GRILL_PLAYBOOK_FULL = `### 1.3 Grill-With-Docs 追问
 const DEEP_ANALYSIS_FULL = `### 1.4 关键词检测与分析
 
 在 grill-with-docs 追问之前或期间**扫描用户输入中的关键词**。
+
+> **实现细节探索镜头**：1.4 / 1.4.5 的架构与业务分析以 \`references/grill-playbook.md\` 的 1.3.4.5 共享镜头（业务维度 / 逻辑维度 / 功能实现细节）为补充视角；维度定义只在 \`src/core/templates/grill-impl-detail.ts\` 维护，MUST NOT 在本文件另写副本。
 
 #### 关键词检测规则
 
