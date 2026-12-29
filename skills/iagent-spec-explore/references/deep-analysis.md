@@ -6,46 +6,56 @@
 
 #### 关键词检测规则
 
+> 关键词表单一源：`src/core/templates/explore-analysis.ts`（与 1.2.2 共用，中英文双写；MUST NOT 在本文件另写副本）。
+
 **Layer 1: 类目关键词**（触发分析类目）
 
-| 类目 | 关键词 |
+| 标识 | 关键词 |
 |----------|----------|
-| Security | security, authentication, auth, login, password, token, session, vulnerability, xss, sql injection, csrf, sanitization, validation, sanitize, escape |
-| Architecture | architecture, refactor, restructure, migrate, move, rename, extract, merge, split, component, module, service, api, endpoint, route, call chain, dependency, integration |
-| Business | business, workflow, process, flow, state, transition, rule, logic, validation, trigger, event, handler, step, procedure |
-| Impact | impact, change, modify, update, delete, remove, add, replace, rename, signature, parameter, return type, breaking |
+| Security | security, authentication, auth, login, password, token, session, vulnerability, xss, sql injection, csrf, sanitization, validation, sanitize, escape, 安全, 认证, 鉴权, 登录, 密码, 令牌, 会话, 漏洞, 注入, 校验, 转义, 脱敏 |
+| Architecture | architecture, refactor, restructure, migrate, move, rename, extract, merge, split, component, module, service, api, endpoint, route, call chain, dependency, integration, 架构, 重构, 迁移, 拆分, 合并, 组件, 模块, 服务, 接口, 路由, 调用链, 依赖, 集成 |
+| Business | business, workflow, process, flow, state, transition, rule, logic, validation, trigger, event, handler, step, procedure, 业务, 流程, 状态, 流转, 规则, 逻辑, 校验, 触发, 事件, 处理, 步骤 |
+| Impact | impact, change, modify, update, delete, remove, add, replace, rename, signature, parameter, return type, breaking, 影响, 变更, 修改, 更新, 删除, 移除, 新增, 替换, 重命名, 签名, 参数, 返回, 破坏 |
 
 **Layer 2: 子类目关键词**（细化分析类型）
 
-| 子类目 | 关键词 |
-|--------------|----------|
-| Security.InputValidation | input, validate, sanitize, escape, user input, form, request, parameter |
-| Security.Authentication | login, signin, authenticate, password, token, jwt, oauth, session |
-| Security.DataFlow | data flow, track, trace, source, sink, propagate, tainted |
-| Architecture.CallChain | call chain, caller, callee, invocation, dependency, reference, import |
-| Architecture.DataFlow | data flow, model, entity, dto, vo, database, query, dao, mapper |
-| Architecture.API | api, endpoint, route, handler, controller, request, response |
-| Business.StateTransition | state, transition, status, change, trigger, event, condition |
-| Business.Validation | validate, rule, check, constraint, requirement, condition |
+| 标识 | 关键词 |
+|----------|----------|
+| Security.InputValidation | input, validate, sanitize, escape, user input, form, request, parameter, 输入, 校验, 转义, 参数 |
+| Security.Authentication | login, signin, authenticate, password, token, jwt, oauth, session, 登录, 认证, 密码, 令牌, 会话 |
+| Security.DataFlow | data flow, track, trace, source, sink, propagate, tainted, 数据流, 追踪, 溯源 |
+| Architecture.CallChain | call chain, caller, callee, invocation, dependency, reference, import, 调用链, 调用方, 被调, 依赖, 引用 |
+| Architecture.DataFlow | data flow, model, entity, dto, vo, database, query, dao, mapper, 数据流, 模型, 实体, 数据库, 查询 |
+| Architecture.API | api, endpoint, route, handler, controller, request, response, 接口, 端点, 路由, 处理器, 控制器, 请求, 响应 |
+| Business.StateTransition | state, transition, status, change, trigger, event, condition, 状态, 流转, 触发, 事件, 条件 |
+| Business.Validation | validate, rule, check, constraint, requirement, condition, 校验, 规则, 约束, 需求, 条件 |
 
 **Layer 3: 上下文修饰关键词**（调整分析范围）
 
-| 修饰符 | 关键词 |
+| 标识 | 关键词 |
 |----------|----------|
-| Scope.Modify | modify, update, change, edit, refactor, enhance |
-| Scope.Add | add, create, new, introduce, implement |
-| Scope.Remove | remove, delete, drop, deprecate |
-| Depth.Deep | deep, comprehensive, thorough, full, complete |
-| Depth.Targeted | targeted, specific, particular, focused |
+| Scope.Modify | modify, update, change, edit, refactor, enhance, 优化, 修改, 调整, 增强, 重构, 改进 |
+| Scope.Add | add, create, new, introduce, implement, 新增, 添加, 增加, 引入, 实现 |
+| Scope.Remove | remove, delete, drop, deprecate, 删除, 移除, 废弃 |
+| Depth.Deep | deep, comprehensive, thorough, full, complete, 深入, 全面, 彻底, 完整, 深度 |
+| Depth.Targeted | targeted, specific, particular, focused, 定向, 特定, 聚焦 |
 
 #### 检测逻辑
 
-```
+```text
 1. Exact match priority: Check exact keyword match first
 2. Substring match: If no exact match, check substring presence
 3. Case-insensitive: Match regardless of case
 4. Multi-category: Allow multiple categories detected simultaneously
+5. 中英文关键词等价命中（如「优化」≡ modify、「登录」≡ login）
 ```
+
+**分析结果复用与查询纪律（共享规则，参见 `src/core/templates/explore-analysis.ts`）**：
+
+- 1.2.1 基础扫描的一次 `codegraph_explore` 广查询结果 SHALL 写入 `## Codebase Findings` 并供 1.2.3 深度分析与 1.4 分析复用；
+- 1.2.3 / 1.4 默认复用已有结果，仅对未覆盖缺口发起增量查询；**同一符号 MUST NOT 在 1.2.1 / 1.2.3 / 1.4 重复发起 CodeGraph 查询**；
+- 复用范围与跳过 / 降级（`skipped-busy` / `skipped-lock` / `skipped-unavailable` / WARN）SHALL 在 exploration.md 留痕；
+- CodeGraph 不可用 / busy / 锁冲突时仍按既有探测、锁阶梯与 busy 阶梯出口降级，复用规则 MUST NOT 阻塞降级或重复排队。
 
 #### 分析自动执行
 
@@ -173,7 +183,7 @@ AI: "Security analysis found XSS vulnerability in sanitizeInput() at user-utils.
 
 ### 1.4.5 实现深潜分析（NEW）
 
-**触发**：分层触发机制检测到 Scope.Modify、Scope.Add + 触及既有代码，或 Depth.Deep 关键词时。
+**触发**：由 1.2.2.5 探索深度分级（深度路径强制执行；标准路径按 Scope.Modify / Scope.Add + 触及既有代码判定；轻量路径跳过并记录原因）或 Depth.Deep 关键词触发。
 
 **目的**：超越表层分析（"谁调用谁"），在动手改动前理解代码**为什么**这样设计。
 

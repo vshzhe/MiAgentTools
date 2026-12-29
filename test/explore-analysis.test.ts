@@ -1,0 +1,187 @@
+/**
+ * 探索分析共享规则单一源回归锁（变更 improve-explore-analysis）。
+ *
+ * 覆盖：中英文关键词统一、探索深度分级纯函数、查询复用与产物自检渲染，
+ * 以及共享规则在 spec-explore references 中的注入。
+ */
+
+import { describe, it, expect } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { getSkillTemplates } from '../src/core/templates/index.js';
+import {
+    EXPLORE_DEPTH_TIERS,
+    EXPLORE_KEYWORD_CATEGORIES,
+    EXPLORE_KEYWORD_MODIFIERS,
+    EXPLORE_KEYWORD_SUB_CATEGORIES,
+    matchExploreKeywords,
+    renderAnalysisReuseRules,
+    renderExploreDepthTierSection,
+    renderExploreIntentRules,
+    renderExploreKeywordRules,
+    renderExploreSelfCheckRules,
+    resolveExploreDepthTier,
+} from '../src/core/templates/explore-analysis.js';
+
+function exploreCorpus(): string {
+    const entry = getSkillTemplates().find((item) => item.template.name === 'iagent_spec_explore');
+    if (!entry) {
+        throw new Error('iagent_spec_explore 模板缺失');
+    }
+    return [
+        entry.template.instructions,
+        ...(entry.template.references ?? []).map((ref) => ref.content),
+    ].join('\n');
+}
+
+describe('探索分析关键词单一源与中英文覆盖', () => {
+    it('关键词表来自共享单一源且模板不另写第二份清单副本', () => {
+        const workflowsDir = path.join(process.cwd(), 'src', 'core', 'templates', 'workflows');
+        const source = fs.readFileSync(path.join(workflowsDir, 'spec-explore.ts'), 'utf8');
+        expect(source).toContain('explore-analysis.js');
+        expect(source).toContain('renderExploreKeywordRules()');
+        expect(source).toContain('renderExploreIntentRules()');
+        expect(source).not.toContain('| Scope.Modify | modify, update, change, edit, refactor, enhance |');
+
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('关键词表单一源');
+        expect(corpus).toContain('中英文双写');
+        for (const group of [
+            ...EXPLORE_KEYWORD_CATEGORIES,
+            ...EXPLORE_KEYWORD_SUB_CATEGORIES,
+            ...EXPLORE_KEYWORD_MODIFIERS,
+        ]) {
+            expect(corpus, `缺少关键词组 ${group.id}`).toContain(group.id);
+        }
+    });
+
+    it('中文关键词命中 1.4 类目 / 修饰词并与英文结果一致', () => {
+        const zh = matchExploreKeywords('修改登录业务逻辑');
+        const en = matchExploreKeywords('update login business logic');
+        expect(zh.categories).toContain('Security');
+        expect(zh.categories).toContain('Business');
+        expect(zh.modifiers).toContain('Scope.Modify');
+        expect(zh.categories).toEqual(en.categories);
+        expect(zh.subCategories).toEqual(en.subCategories);
+        expect(zh.modifiers).toEqual(en.modifiers);
+
+        const zhDeep = matchExploreKeywords('深入优化探索分析');
+        expect(zhDeep.modifiers).toContain('Depth.Deep');
+        expect(zhDeep.modifiers).toContain('Scope.Modify');
+        const zhAdd = matchExploreKeywords('新增导出功能');
+        expect(zhAdd.modifiers).toContain('Scope.Add');
+    });
+
+    it('既有英文关键词命中行为保留', () => {
+        const en = matchExploreKeywords('modify security login');
+        expect(en.categories).toEqual(['Security', 'Impact']);
+        expect(en.subCategories).toEqual(['Security.Authentication']);
+        expect(en.modifiers).toEqual(['Scope.Modify']);
+
+        const add = matchExploreKeywords('add create new user profile');
+        expect(add.categories).toContain('Impact');
+        expect(add.modifiers).toEqual(['Scope.Add']);
+        expect(matchExploreKeywords('unrelated text')).toEqual({ categories: [], subCategories: [], modifiers: [] });
+    });
+
+    it('渲染函数输出三类关键词与检测逻辑（中英文等价命中说明）', () => {
+        const text = renderExploreKeywordRules();
+        expect(text).toContain('Layer 1');
+        expect(text).toContain('Layer 2');
+        expect(text).toContain('Layer 3');
+        expect(text).toContain('中英文关键词等价命中');
+        expect(renderExploreIntentRules()).toContain('修改意图');
+        expect(renderExploreIntentRules()).toContain('新增意图');
+        expect(renderExploreIntentRules()).toContain('优化');
+    });
+});
+
+describe('探索深度分级与查询复用', () => {
+    it('resolveExploreDepthTier 按确定性规则分级并给出依据', () => {
+        expect(EXPLORE_DEPTH_TIERS).toEqual(['light', 'standard', 'deep']);
+        expect(resolveExploreDepthTier({ clarity: 'clear', intent: 'add', symbolHits: 0 })).toEqual({
+            tier: 'light',
+            reason: '纯新增功能且无既有符号命中',
+        });
+        expect(resolveExploreDepthTier({ clarity: 'clear', intent: 'modify', symbolHits: 3 }).tier).toBe('deep');
+        expect(resolveExploreDepthTier({ clarity: 'clear', intent: 'add', symbolHits: 0, deepKeyword: true }).tier).toBe('deep');
+        expect(resolveExploreDepthTier({ clarity: 'clear', intent: 'add', symbolHits: 0, impactScope: 'cross-module' }).tier).toBe('deep');
+        expect(resolveExploreDepthTier({ clarity: 'clear', intent: 'add', symbolHits: 1 }).tier).toBe('standard');
+        expect(resolveExploreDepthTier({ clarity: 'ambiguous', intent: 'add', symbolHits: 0 }).tier).toBe('standard');
+        expect(resolveExploreDepthTier({ clarity: 'clear', intent: 'unknown', symbolHits: 0 }).tier).toBe('standard');
+    });
+
+    it('协议包含 1.2.2.5 深度分级章节与 Exploration Depth 容器', () => {
+        const section = renderExploreDepthTierSection();
+        expect(section).toContain('### 1.2.2.5 探索深度分级');
+        expect(section).toContain('## Analysis > ### Exploration Depth');
+        expect(section).toContain('轻量（light）');
+        expect(section).toContain('标准（standard）');
+        expect(section).toContain('深度（deep）');
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('### Exploration Depth');
+        expect(corpus).toContain('探索深度分级（强制检查点）');
+    });
+
+    it('分级证据不足取保守侧，存量无声明 WARN 按标准处理', () => {
+        const ambiguous = resolveExploreDepthTier({ clarity: 'ambiguous', intent: 'add', symbolHits: 0 });
+        expect(ambiguous.tier).toBe('standard');
+        const unknown = resolveExploreDepthTier({ clarity: 'clear', intent: 'unknown', symbolHits: 0 });
+        expect(unknown.reason).toContain('保守侧');
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('存量探索文件无分级声明时记 WARN 并按「标准」处理');
+        expect(corpus).toContain('证据不足 MUST 取标准或深度保守侧');
+    });
+
+    it('查询复用规则：同一符号不重复查询且保留降级出口', () => {
+        const text = renderAnalysisReuseRules();
+        expect(text).toContain('1.2.1');
+        expect(text).toContain('同一符号 MUST NOT 在 1.2.1 / 1.2.3 / 1.4 重复发起 CodeGraph 查询');
+        expect(text).toContain('仅对未覆盖缺口发起增量查询');
+        expect(text).toContain('skipped-busy');
+        expect(text).toContain('MUST NOT 阻塞降级');
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('分析结果复用与查询纪律');
+        expect(corpus).toContain('复用优先');
+    });
+
+    it('探索回执携带 depthTier 且既有回执字段保留', () => {
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('`depthTier`');
+        expect(corpus).toContain('`light` / `standard` / `deep`');
+        expect(corpus).toContain('flowBaselineConfirmed');
+        expect(corpus).toContain('paperTrailStatus');
+    });
+
+    it('新建功能无既有代码不强制深度路径且不编造文件:行', () => {
+        const decision = resolveExploreDepthTier({ clarity: 'clear', intent: 'add', symbolHits: 0 });
+        expect(decision.tier).toBe('light');
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('纯新增功能且基础扫描未命中既有符号');
+        expect(corpus).toContain('MUST NOT 编造 `文件:行`');
+    });
+});
+
+describe('探索产物自检与术语批量确认', () => {
+    it('自检规则包含结构 / 证据锚点 / 术语同步且不新增阻塞门', () => {
+        const text = renderExploreSelfCheckRules();
+        expect(text).toContain('探索产物自检');
+        expect(text).toContain('D<n>');
+        expect(text).toContain('文件:行');
+        expect(text).toContain('术语同步');
+        expect(text).toContain('MUST NOT 新增阻塞确认门');
+        expect(text).toContain('paperTrailStatus');
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('探索产物自检（1.5.5 前置');
+        expect(corpus).toContain('实现细节完整性核对');
+        expect(corpus).toContain('纸迹三项校验');
+    });
+
+    it('术语精确化并入当前 grill 批量轮次，确认后立即写入 CONTEXT.md', () => {
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('术语精确化（批量确认 —— 并入当前 grill 批量轮次）');
+        expect(corpus).toContain('并入当前 grill 批量轮次随批确认');
+        expect(corpus).toContain('MUST NOT 为单个术语新增独立确认停顿');
+        expect(corpus).toContain('用户确认后**立即写入 `openspec/CONTEXT.md`**');
+    });
+});

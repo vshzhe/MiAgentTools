@@ -368,3 +368,61 @@ describe('8. 实现细节探索镜头（improve-explore-impl-detail）', () => {
         expect(text).toContain('显式记「无」');
     });
 });
+
+describe('9. 探索分析优化：深度分级 / 查询复用 / 术语批量 / 产物自检（improve-explore-analysis）', () => {
+    it('协议包含 1.2.2.5 深度分级章节与 Exploration Depth 容器', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('### 1.2.2.5 探索深度分级');
+        expect(text).toContain('## Analysis > ### Exploration Depth');
+        expect(text).toContain('轻量（light）');
+        expect(text).toContain('标准（standard）');
+        expect(text).toContain('深度（deep）');
+        expect(text).toContain('### Exploration Depth');
+    });
+
+    it('1.2.3 / 1.4 复用 1.2.1 结果且同一符号不重复查询', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('复用优先');
+        expect(text).toContain('同一符号 MUST NOT 在 1.2.1 / 1.2.3 / 1.4 重复发起 CodeGraph 查询');
+        expect(text).toContain('仅对未覆盖缺口发起增量查询');
+    });
+
+    it('探索回执携带 depthTier 且既有回执字段保留', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('`depthTier`');
+        expect(text).toContain('`light` / `standard` / `deep`');
+        expect(text).toContain('flowBaselineConfirmed');
+        expect(text).toContain('paperTrailStatus');
+    });
+
+    it('术语建议随批确认且确认后立即写入 CONTEXT.md 与 exploration 术语表', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('术语精确化（批量确认 —— 并入当前 grill 批量轮次）');
+        expect(text).toContain('并入当前 grill 批量轮次随批确认');
+        expect(text).toContain('用户确认后**立即写入 `openspec/CONTEXT.md`**');
+        expect(text).toContain('MUST 同时同步到 exploration.md 术语表');
+    });
+
+    it('1.5.5 产物自检缺项并入既有流程最终确认门且不新增阻塞门', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('探索产物自检（1.5.5 前置');
+        expect(text).toContain('并入既有流程最终确认门呈现');
+        expect(text).toContain('MUST NOT 新增阻塞确认门或单独用户停顿');
+        expect(text).toContain('补写 / 显式声明无');
+    });
+
+    it('产物自检通过时 paperTrailStatus=complete 且既有纸迹 / 实现细节校验语义不变', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('自检通过时 `paperTrailStatus` 记 `complete`');
+        expect(text).toContain('既有纸迹三项校验与实现细节完整性核对语义保持不变');
+        expect(text).toContain('## 功能实现细节');
+        expect(text).toContain('无 ADR');
+    });
+
+    it('用户提前结束或拒绝确认时记录状态且不阻断、不死锁', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('user-shortened');
+        expect(text).toContain('记未确认状态');
+        expect(text).toContain('不得陷入等待死锁');
+    });
+});

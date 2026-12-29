@@ -8,6 +8,13 @@ import { buildFlowchartBlock, buildFlowchartCompact, REQUIREMENT_FLOW_COLUMNS } 
 import { DYNAMIC_RULE_LOADING_FULL } from '../rule-loading-protocol.js';
 import { DIVERGENCE_ANALYSIS_FULL, renderDivergenceSection } from '../divergence.js';
 import { IMPL_DETAIL_LENS_FULL, renderImplDetailSectionTemplate } from '../grill-impl-detail.js';
+import {
+    renderAnalysisReuseRules,
+    renderExploreDepthTierSection,
+    renderExploreKeywordRules,
+    renderExploreIntentRules,
+    renderExploreSelfCheckRules,
+} from '../explore-analysis.js';
 import { REVIEW_DIMENSIONS_REFERENCE, REVIEW_DIMENSIONS_REFERENCE_FULL, renderReviewSection } from '../review-dimensions.js';
 import { CODEGRAPH_CLI, CODEGRAPH_MCP } from '../tool-whitelist.js';
 import {
@@ -236,6 +243,11 @@ ${renderImplDetailSectionTemplate()}
 
 ## Analysis (optional - if analysis run)
 
+### Exploration Depth
+- tier: <light | standard | deep>
+- reason: <分级依据>
+- evidence: <文件:行 / [推断]>
+
 ### Security Findings
 <Security vulnerabilities from Semgrep>
 
@@ -443,6 +455,8 @@ ${renderImplDetailSectionTemplate()}
 - CodeGraph 与 Glob/Grep 都失败时，系统 MUST 告警但不阻塞
 - 继续之前 MUST 把扫描结果写入探索文件
 
+${renderAnalysisReuseRules()}
+
 ### 1.2.1.5 多项目 CodeGraph 扫描（条件触发 — 检测到其他项目路径时执行）
 
 > 完整细则见 \`references/multi-project-scan.md\`；检测到其他项目路径时 MUST 先 \`Read\` 该文件。
@@ -452,9 +466,7 @@ ${renderImplDetailSectionTemplate()}
 **目的**：判断是否触发深度分析（\`codegraph_explore\` + \`codegraph_impact\`）。
 
 **判定逻辑**：
-1. **分析用户输入关键词**中的修改意图：
-   - "modify"、"update"、"change"、"edit"、"refactor"、"enhance"、"优化"、"修改"、"重构" → 触发深度分析
-   - "add"、"create"、"new"、"introduce"、"implement"、"新增"、"添加" → 可跳过深度分析
+${renderExploreIntentRules()}
 
 2. **与 CodeGraph 发现结果交叉核对**：
    - 基础扫描找到相关既有符号 → 很可能是修改既有代码
@@ -477,11 +489,14 @@ ${renderImplDetailSectionTemplate()}
    - Scope: <affected symbols/files>
    \`\`\`
 
+${renderExploreDepthTierSection()}
+
 ### 1.2.3 CodeGraph 深度分析（条件触发 — 基于触发器）
 
 **触发**：1.2.2 检测到修改意图，或检测到 Scope.Modify 关键词时。
 
 触发后执行深度分析（**可选增强，按 CodeGraph 统一出口处理**）：
+- **复用优先**：默认复用 1.2.1 的广查询结果，仅对未覆盖缺口做增量查询；同一符号 MUST NOT 重复查询（共享规则见 \`src/core/templates/explore-analysis.ts\`）。
 1. \`codegraph_explore\` — 对具体符号做深度探索（**与第 2 步合并为一次广查询**：核心符号合并进同一查询，MUST NOT 拆成多次串行调用）
 2. \`codegraph_impact\` — 分析受影响符号的影响半径（**仅宿主暴露时**；缺失或 busy 耗尽即记 \`skipped-busy\` / \`skipped-unavailable\`，影响半径改由 Grep 引用计数估算并标注「估算」，MUST NOT 据此阻塞探索）
 3. 把结果写入 exploration.md 的 \`## Implementation Deep-Dive\` 段；被跳过的步骤 MUST 在该段留痕
@@ -495,7 +510,7 @@ ${renderImplDetailSectionTemplate()}
 
 基础扫描（以及触发时的深度分析）之后：
 1. 用发现的所有文件与符号更新 \`## Codebase Findings\` 段
-2. 用架构与业务流发现更新 \`## Analysis\` 段
+2. 用架构与业务流发现更新 \`## Analysis\` 段（含 \`### Exploration Depth\` 分级结论）
 3. 用识别出的符号更新 \`## Pending > For Phase 2 Impact Analysis\`
 4. 若执行了 1.2.1.5 多项目扫描，把其结果并入 Codebase Findings 段的 \`### Other Project Findings\` 下
 5. 记录："CodeGraph 扫描完成 — 发现 <N> 个文件、<M> 个符号"
@@ -548,6 +563,8 @@ ${renderImplDetailSectionTemplate()}
 3. \`## 架构决策\` 有 ADR 记录，或段内写有固定字面量 \`无 ADR\` 并已复核 ADR 三条件
 
 **实现细节完整性核对（1.5.5 前置，强制）**：同步核对探索产物 \`## 功能实现细节\` 段：按功能点清单逐项确认实现要素与证据位置（\`文件:行\` 或 \`[新建]\`/\`[推断]\`/\`[待确认]\`）齐备；维度不适用时须有显式「无」。缺项 MUST 并入本节流程最终确认门呈现（给出「补写 / 显式声明无」两种处置），MUST NOT 新增阻塞确认门或单独用户停顿；存量探索文件无该段时记 WARN 并按「无」处理，MUST NOT 阻断或回溯迁移。
+
+${renderExploreSelfCheckRules()}
 
 - 三项「显式『无』」MUST 使用上述固定字面量写在对应段落内；散文式免责表述 MUST NOT 被视为显式声明
 - 同时把已确认决策中的不可改写片段（顺序保证 / 否定式需求 / 数值型默认值）逐条写入 \`## 硬约束\` 段：每行一条，带 \`source: D<n>\`；确无此类片段时写入固定字面量 \`无硬约束\`；该段 MUST NOT 留空，MUST NOT 由 propose 从散文反向猜测
@@ -667,7 +684,7 @@ ${renderReviewSection('design')}
 
 ### 1.8 结构化回执与续跑（delegated 模式）
 
-探索收束后 SHALL 输出结构化回执（\`phase\` / \`status\` / 产物位置 / \`nextAllowed\` / \`failure\` / \`flowBaselineConfirmed\` / \`paperTrailStatus\`）。其中 \`paperTrailStatus\` 取值 \`complete\` / \`incomplete\` / \`skipped\`；无探索文件时为 \`skipped\` 并记 WARN，MUST NOT 凭猜测补写。回执是**中间状态**：当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合；若编排器为独立子代理上下文，则回执返回父级后由父级继续。MUST NOT 自行进入提案或实现。
+探索收束后 SHALL 输出结构化回执（\`phase\` / \`status\` / 产物位置 / \`nextAllowed\` / \`failure\` / \`flowBaselineConfirmed\` / \`paperTrailStatus\` / \`depthTier\`）。其中 \`depthTier\` 取值 \`light\` / \`standard\` / \`deep\`；\`paperTrailStatus\` 取值 \`complete\` / \`incomplete\` / \`skipped\`；无探索文件时为 \`skipped\` 并记 WARN，MUST NOT 凭猜测补写。回执是**中间状态**：当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合；若编排器为独立子代理上下文，则回执返回父级后由父级继续。MUST NOT 自行进入提案或实现。
 
 ---
 
@@ -754,11 +771,12 @@ const GRILL_PLAYBOOK_FULL = `### 1.3 Grill-With-Docs 追问
 
 #### 1.3.3 领域建模集成
 
-**术语精确化（强制 —— 每轮交流都执行）**：
-每次出现含糊或含义过载的术语时，立即：
+**术语精确化（批量确认 —— 并入当前 grill 批量轮次）**：
+每次出现含糊或含义过载的术语时：
 1. 提出精确的规范术语："我的建议：用 '<term>' —— 定义：<one-sentence>"
-2. 等待用户确认
-3. 确认后**立即写入 \`openspec/CONTEXT.md\`**（不批量、不延后）：
+2. **并入当前 grill 批量轮次随批确认**：按「每行一个术语」列入该批次（术语 + 建议定义 + \`_Avoid_\`），MUST NOT 为单个术语新增独立确认停顿（用户确认轮次总数仍 ≤2 批）
+3. 用户确认后**立即写入 \`openspec/CONTEXT.md\`**（不批量、不延后）：
+
    \`\`\`
    **<Term>**: <one or two sentence definition>
    _Avoid_: <deprecated synonyms>
@@ -825,48 +843,9 @@ const DEEP_ANALYSIS_FULL = `### 1.4 关键词检测与分析
 
 > **实现细节探索镜头**：1.4 / 1.4.5 的架构与业务分析以 \`references/grill-playbook.md\` 的 1.3.4.5 共享镜头（业务维度 / 逻辑维度 / 功能实现细节）为补充视角；维度定义只在 \`src/core/templates/grill-impl-detail.ts\` 维护，MUST NOT 在本文件另写副本。
 
-#### 关键词检测规则
+${renderExploreKeywordRules()}
 
-**Layer 1: 类目关键词**（触发分析类目）
-
-| 类目 | 关键词 |
-|----------|----------|
-| Security | security, authentication, auth, login, password, token, session, vulnerability, xss, sql injection, csrf, sanitization, validation, sanitize, escape |
-| Architecture | architecture, refactor, restructure, migrate, move, rename, extract, merge, split, component, module, service, api, endpoint, route, call chain, dependency, integration |
-| Business | business, workflow, process, flow, state, transition, rule, logic, validation, trigger, event, handler, step, procedure |
-| Impact | impact, change, modify, update, delete, remove, add, replace, rename, signature, parameter, return type, breaking |
-
-**Layer 2: 子类目关键词**（细化分析类型）
-
-| 子类目 | 关键词 |
-|--------------|----------|
-| Security.InputValidation | input, validate, sanitize, escape, user input, form, request, parameter |
-| Security.Authentication | login, signin, authenticate, password, token, jwt, oauth, session |
-| Security.DataFlow | data flow, track, trace, source, sink, propagate, tainted |
-| Architecture.CallChain | call chain, caller, callee, invocation, dependency, reference, import |
-| Architecture.DataFlow | data flow, model, entity, dto, vo, database, query, dao, mapper |
-| Architecture.API | api, endpoint, route, handler, controller, request, response |
-| Business.StateTransition | state, transition, status, change, trigger, event, condition |
-| Business.Validation | validate, rule, check, constraint, requirement, condition |
-
-**Layer 3: 上下文修饰关键词**（调整分析范围）
-
-| 修饰符 | 关键词 |
-|----------|----------|
-| Scope.Modify | modify, update, change, edit, refactor, enhance |
-| Scope.Add | add, create, new, introduce, implement |
-| Scope.Remove | remove, delete, drop, deprecate |
-| Depth.Deep | deep, comprehensive, thorough, full, complete |
-| Depth.Targeted | targeted, specific, particular, focused |
-
-#### 检测逻辑
-
-\`\`\`
-1. Exact match priority: Check exact keyword match first
-2. Substring match: If no exact match, check substring presence
-3. Case-insensitive: Match regardless of case
-4. Multi-category: Allow multiple categories detected simultaneously
-\`\`\`
+${renderAnalysisReuseRules()}
 
 #### 分析自动执行
 
@@ -994,7 +973,7 @@ AI: "Security analysis found XSS vulnerability in sanitizeInput() at user-utils.
 
 ### 1.4.5 实现深潜分析（NEW）
 
-**触发**：分层触发机制检测到 Scope.Modify、Scope.Add + 触及既有代码，或 Depth.Deep 关键词时。
+**触发**：由 1.2.2.5 探索深度分级（深度路径强制执行；标准路径按 Scope.Modify / Scope.Add + 触及既有代码判定；轻量路径跳过并记录原因）或 Depth.Deep 关键词触发。
 
 **目的**：超越表层分析（"谁调用谁"），在动手改动前理解代码**为什么**这样设计。
 

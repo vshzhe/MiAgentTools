@@ -260,3 +260,21 @@ describe('实现细节探索镜头下沉与预算（improve-explore-impl-detail�
         expect(updateRefs.get('references/update-protocol.md')).toContain('实现细节探索镜头');
     });
 });
+
+describe('探索分析优化下沉与主文件预算（improve-explore-analysis）', () => {
+    const skills = getSkillTemplates();
+
+    it('新增规则全部下沉 references 且 spec_explore 主文件尺寸不变', () => {
+        const explore = skills.find((s) => s.template.name === 'iagent_spec_explore')!.template;
+        expect(explore.instructions).not.toContain('1.2.2.5 探索深度分级');
+        expect(explore.instructions).not.toContain('explore-analysis.ts');
+        const content = generateSkillContent(explore, 'snapshot').fileContent;
+        expect(content.split('\n').length).toBeLessThanOrEqual(250);
+        expect(content.length).toBeLessThanOrEqual(24000);
+        const refs = new Map((explore.references ?? []).map((ref) => [ref.path, ref.content]));
+        expect(refs.get('references/exploration-protocol.md')).toContain('1.2.2.5 探索深度分级');
+        expect(refs.get('references/exploration-protocol.md')).toContain('探索产物自检');
+        expect(refs.get('references/deep-analysis.md')).toContain('关键词表单一源');
+        expect(refs.get('references/grill-playbook.md')).toContain('术语精确化（批量确认');
+    });
+});
