@@ -58,7 +58,7 @@ ${SKILL_DISTILL_EVIDENCE_DEPTH}
 
 ${SKILL_DISTILL_PRODUCT_SHAPE}
 
-产物落点使用计划给出的 \`targetPath\`（默认 \`.iagent/skills/<dimension>.md\`），frontmatter 必须带 \`dimension: <id>\`、\`scope\`；需要拆分时写 \`<id>-design.md\` + \`<id>-implement.md\`。
+先写候选文件 \`.openspec-tmp/skill-gen/<dimension>.md\`（不直接改最终产物）；候选 frontmatter 必须带 \`dimension: <id>\`、\`scope\`，需要拆分时同目录写 \`<id>-design.md\` + \`<id>-implement.md\`。最终落点使用计划给出的 \`targetPath\`（默认 \`.iagent/skills/<dimension>.md\`），只有在候选校验通过后才发布到该路径。
 
 **frontend 额外产物**（仅 \`dimension=frontend\` 且存在 UI 证据时）：
 - 从页面骨架 / 组件 / 弹窗 / 数据传递证据蒸馏 \`.iagent/templates/frontend/\` 三类模板：页面骨架、弹窗骨架、数据交换约定，逐条带证据锚点
@@ -69,19 +69,24 @@ ${SKILL_DISTILL_PRODUCT_SHAPE}
 
 ${SKILL_DISTILL_CHECKLIST_C1_C6}
 
-### 6. 自校验与修复
+### 6. 候选校验、发布与注册双态
+
+1. 对每个候选运行 \`iagent skills --validate-file <candidate> --json\`；低于阈值或存在缺陷时只修候选，不上线、不改配置。
+2. 校验通过后把候选发布到计划 \`targetPath\`。发布失败保留候选并报告，不写登记。
+3. **独立调用**：发布成功后运行幂等的 \`iagent skills --register <names> --json\` 登记（frontend → frontend、service → backend、其余 → project）；CLI 负责保序逐行写入并保留注释与未知段，MUST NOT 手改 YAML。注册失败记 WARN，不回滚已发布文件。
+4. **被 project-init 委派**：MUST NOT 写 \`.iagent/config.yaml\`，由父级在全部维度完成后单点串行登记；只返回技能文件与报告。
+5. 已存在文件按下方「已存在处理」逐份确认；存量侧别技能只报告，MUST NOT 删除或改写。
+
+### 7. 自校验与修复
+
+- 独立调用：注册完成后运行 \`iagent skills --score\`，让评分覆盖刚登记的新维度。
+- 被 project-init 委派：本步骤不评分（新文件尚未登记，评分看不到它们）；由父级在登记完成后统一运行评分，并在汇总报告中呈现。
 
 ${SKILL_DISTILL_SELFCHECK_RULE}
 
 ${SKILL_DISTILL_SELFCHECK_LOOP}
 
 ${SKILL_DISTILL_SCORE_REPORT}
-
-### 7. 注册双态
-
-- **独立调用**：全部维度写入成功后，按维度角色组把条目幂等追加到 \`.iagent/config.yaml\` 的 \`skills:\` 段（frontend → frontend、service → backend、其余 → project）；逐行段替换、保留注释与未知段，MUST NOT 重新序列化整个 YAML。注册失败记 WARN，不回滚已生成文件。
-- **被 project-init 委派**：MUST NOT 写 \`.iagent/config.yaml\`，由父级在各维度完成后单点串行登记；只返回技能文件与报告。
-- 已存在文件按下方「已存在处理」逐份确认；存量侧别技能只报告，MUST NOT 删除或改写。
 
 ### 8. 委派回执
 

@@ -19,7 +19,7 @@
 
 ### 验证后自动合并与移除（debug / spec-update）
 
-读 `## 分支状态`，`branchMode=worktree` 才执行（`branchMode=none` 跳过合并与移除并记日志）。授权 = debug Phase 7 / spec-update 第 6 步 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`，**MUST NOT 写 `## 已确认门`**（域外 id 触发 `invalid-receipt`）。`iagent git worktree --merge <name> --into <baseBranch> --json` → 成功 `iagent git worktree --remove <name> --json`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
+读 `## 分支状态`，`branchMode=worktree` 才执行（`branchMode=none` 跳过合并与移除并记日志）。授权 = debug Phase 7 / spec-update 第 6 步 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`；**MUST NOT 手改运行记录或审批**。`iagent git worktree --merge <name> --into <baseBranch> --json` → 成功 `iagent git worktree --remove <name> --json`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
 
 ### 数据种子化与工作根
 

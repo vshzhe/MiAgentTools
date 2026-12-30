@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createRun, enterStage, completeStage } from '../src/core/pipeline/run-state.js';
+import { cancelRun, createRun, enterStage, completeStage } from '../src/core/pipeline/run-state.js';
 import {
     createRunRecord,
     loadRun,
@@ -49,7 +49,7 @@ describe('运行记录落盘', () => {
         expect(() => createRunRecord(root, record)).toThrow(/已存在/);
     });
 
-    it('按变更解析活跃运行；多条活跃时要求显式 run id', () => {
+    it('同一变更拒绝第二条活跃运行；取消后可重新创建', () => {
         const root = tempRoot();
         const first = createRun({ workflowId: 'workflow', changeName: 'demo' });
         createRunRecord(root, first);
@@ -59,9 +59,10 @@ describe('运行记录落盘', () => {
             changeName: 'demo',
             runId: 'second-run',
         });
+        expect(() => createRunRecord(root, second)).toThrow(/已有活跃运行/);
+        updateRun(root, first.id, (current) => cancelRun(current));
         createRunRecord(root, second);
-        expect(() => resolveRun(root, { changeName: 'demo' })).toThrow(/--run/);
-        expect(resolveRun(root, { runId: 'second-run' })?.id).toBe('second-run');
+        expect(resolveRun(root, { changeName: 'demo' })?.id).toBe('second-run');
     });
 
     it('运行记录位于控制根的 .openspec-tmp/runs 下且 id 必须安全', () => {

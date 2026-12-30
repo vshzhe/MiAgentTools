@@ -400,10 +400,11 @@ ${renderCodegraphReleaseProtocol({ withCli: true })}
 
 1. 运行 \`iagent skills --plan --json\`，把计划作为唯一维度输入（\`action\` / \`applicability\` / \`focusPoints\` / \`targetPath\`）；MUST NOT 自行推导覆盖矩阵。\`not-applicable\` 跳过并记依据，\`generated\` 不重复生成，\`needs-evidence\` 由生成入口按证据判定，\`generate\` 处理。
 2. 委派 \`iagent_project_skill_gen\`（\`mode=delegated\`、\`integration-mode: project-init\`，以 Stage Envelope 最小输入传计划路径与基线路径，MUST NOT 内联制品正文）。一次调用处理计划中全部待生成维度，每个维度恰好一个写入者；MUST NOT 再按维度拆给多个生成技能。入口不可用时记 WARN 并跳过技能蒸馏，其余初始化继续。
-3. **单点串行注册**：全部维度完成后由本步骤统一写 \`.iagent/config.yaml\` 的 \`skills:\` 段 —— \`frontend\` → frontend 组、\`service\` → backend 组、其余 → project 组；条目写裸名（文件名主干）。注册 = 逐条追加、移除 = 逐条删除；均采用逐行段替换，保留注释、空行与其他段，MUST NOT 重新序列化 YAML，MUST NOT 用整段替换丢弃未参与本次操作的既有条目；注册失败记 WARN，不回滚已生成文件。
+3. **单点串行注册**：全部维度完成后，用 \`iagent skills --register <names> --json\` 统一登记生成入口返回的技能文件（frontend → frontend 组、service → backend 组、其余 → project 组；裸名）。CLI 负责逐条追加、逐行段替换并保留注释、空行与其他段，MUST NOT 重新序列化 YAML；注册失败记 WARN，不回滚已生成文件。
 4. **声明对账**：读取 \`iagent skills --json\` 的 \`declarationAudit\`，区分 \`missing\` / \`undeclared\`；\`missing\` 逐份确认「移除声明」/「保留」（移除走 \`iagent skills --prune <name>\`，保留记 WARN 并写明理由），\`undeclared\` 仅报告、MUST NOT 自动写入。读取 \`declarationAudit\` 失败记 WARN 并继续。本步骤只约束技能文件，不约束「存量侧别技能 MUST NOT 删除或改写」的声明条目。
 5. **覆盖清单**：运行 \`iagent skills --sync-coverage --json\`，由扫描基线与磁盘产物对账落盘 \`.iagent/skill-coverage.json\`；失败记 WARN 继续，不手工编造证据状态。
-6. **汇总报告**：项目类型、逐维度状态与产出文件、C1-C6 与自校验结论、设计模板清单（frontend）、不适用依据、覆盖复核摘要（expected / missing / notApplicable / legacy）、降级与失败原因。存量侧别技能只报告，MUST NOT 删除或改写。
+6. **登记后自校验**：运行 \`iagent skills --score --json\`，覆盖刚登记的新维度；低于阈值时逐条列出缺陷与位置并报告，不在本步骤静默通过。
+7. **汇总报告**：项目类型、逐维度状态与产出文件、C1-C6 与自校验结论、设计模板清单（frontend）、不适用依据、覆盖复核摘要（expected / missing / notApplicable / legacy）、降级与失败原因。存量侧别技能只报告，MUST NOT 删除或改写。
 
 ## 参考文件（references/）
 

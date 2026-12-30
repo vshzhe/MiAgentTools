@@ -36,6 +36,9 @@ iagent spec run complete --run <id> --stage explore --status passed
 iagent spec run show --run <id>
 iagent spec run approve --run <id> --stage explore --gate flow-final-confirmation
 iagent spec run exec --run <id> --stage apply --cmd pnpm --arg test
+iagent spec run attach-handoff --run <id> --path <handoff-pack>
+iagent spec run attach-branch --run <id> --branch iagent/<change> --mode worktree
+iagent spec run gate-condition --run <id> --gate fix-option-confirmation --applicable false
 ```
 
 编排器是唯一写入者；并行单元只回传结果。取消只结束状态，不回滚文件或分支。
@@ -59,7 +62,7 @@ iagent spec run exec --run <id> --stage apply --cmd pnpm --arg test
 - `action`：`generate` / `needs-evidence` / `generated` / `not-applicable`；
 - 存量侧别技能（只报告，不自动删除）。
 
-统一入口 `iagent_project_skill_gen` 消费该计划生成全部 8 个维度（`frontend/backend-skill-gen` 仅作维度筛选入口）；评分与覆盖复核仍由 CLI 完成。
+统一入口 `iagent_project_skill_gen` 消费该计划并在 `.openspec-tmp/skill-gen/` 生成候选，经 `iagent skills --validate-file` 校验后发布、用 `iagent skills --register` 登记，最后评分（`frontend/backend-skill-gen` 仅作维度筛选入口）。
 
 ## 兼容边界
 

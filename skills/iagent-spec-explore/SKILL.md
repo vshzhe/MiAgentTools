@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:4049e04326cb8af56f9df89cfff3fda9696644d0cd1fb2a117ebb4a68dc73eed"
+  generatedFingerprint: "sha256:559c5ce5761a38c0c7047a7f97a05b133b5fc28fcd840fac80452db241cba34a"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -49,11 +49,11 @@ metadata:
 ## 门白名单与 MUST NOT 确认清单
 
 **必留门（正向枚举 5 类，缺一即流程安全缺陷）**：
-- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（可按条件豁免）
-- **功能流程图门（流程基准确认）**：flow-final-confirmation（不可豁免）
-- **实现 + 测试桥**：implementation-bridge（不可豁免）
-- **归档桥**：archive-confirmation（不可豁免）
-- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（不可豁免）
+- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（同意门 · 可按条件豁免）
+- **功能流程图门（流程基准确认）**：flow-final-confirmation（同意门 · 不可豁免）
+- **实现 + 测试桥**：implementation-bridge（同意门 · 不可豁免）
+- **归档桥**：archive-confirmation（安全门 · 不可豁免）
+- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（安全门 · 不可豁免）
 
 **MUST NOT 请求确认（非门动作，MUST NOT 被实现为停止点）**：
 - 阶段宣告（如「进入 Phase N」「本阶段开始」）

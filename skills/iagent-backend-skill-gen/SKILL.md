@@ -1,6 +1,6 @@
 ---
 name: iagent-backend-skill-gen
-description: "生成服务端维度技能（service）。当用户要在目标项目单独生成服务端设计与实现技能，或由 project-init 委派执行 service 维度蒸馏时使用；触发词\"后端技能蒸馏 / backend skill gen / 生成后端技能\"；NOT for 前端维度（改用 iagent-frontend-skill-gen）、其余跨切维度与整库初始化（改用 iagent-project-init）。"
+description: "生成服务端维度技能（service）。当用户要在目标项目单独生成服务端设计与实现技能，或作为 service 维度快捷入口（project-init 现委派统一入口 `iagent-project-skill-gen`）时使用；触发词\"后端技能蒸馏 / backend skill gen / 生成后端技能\"；NOT for 前端维度（改用 iagent-frontend-skill-gen）、其余跨切维度与整库初始化（改用 iagent-project-init）。"
 allowed-tools: Read, Write, Glob, Grep, mcp__codegraph, mcp__codegraph__codegraph_status, mcp__codegraph__codegraph_files, mcp__codegraph__codegraph_search, mcp__codegraph__codegraph_context, mcp__codegraph__codegraph_node, mcp__codegraph__codegraph_callers, mcp__codegraph__codegraph_callees, mcp__codegraph__codegraph_impact, mcp__codegraph__codegraph_explore
 license: MIT
 compatibility: 无特殊依赖，通用环境可用。CodeGraph 索引为可选增强，缺失时自动降级为 Glob / Grep / Read。
@@ -8,12 +8,12 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:185963ad7738401ab99168c1d76ea25df73f9fb57c405aaade154e6bc3f843d6"
+  generatedFingerprint: "sha256:de211ca693bafe59afbd790696c7db1e484ab4e0580a2d5031ad7a0dd72f8981"
 ---
 
 生成服务端维度技能（dimension: service）—— 读取证据 → 维度关注点逐条采集 → 生成维度技能 → C1-C6 自检 → 双态注册。
 
-**维度归属**：本技能只负责 `service` 维度（服务端实现；请求处理、事务、校验、鉴权落点、错误处理）。其余 7 个维度不属于本技能：`frontend` 由 `iagent-frontend-skill-gen` 承担，`domain` / `architecture` / `data-contracts` / `integration` / `testing` / `build-release` 由 `iagent-project-init` 第 11 步内联承担。**每个维度恰好一个执行者**，MUST NOT 越界写其他维度文件。
+**维度归属**：本技能只负责 `service` 维度（服务端实现；请求处理、事务、校验、鉴权落点、错误处理）。其余 7 个维度不属于本技能：`frontend` 与 `domain` / `architecture` / `data-contracts` / `integration` / `testing` / `build-release` 由统一入口 `iagent-project-skill-gen` 承担，本技能仅为 service 维度快捷入口。**每个维度恰好一个执行者**，MUST NOT 越界写其他维度文件。
 
 **调用形态双态**：本技能可被**独立调用**（用户直接发起），也可被 `iagent-project-init` **委派**。两种形态共用同一蒸馏协议；差异仅在注册归属（见第 6 步）。
 

@@ -16,6 +16,8 @@ import {
     type SkillDimensionId,
 } from './skill-coverage.js';
 import { collectProjectSkills, parseSkillFrontmatter } from './project-skills.js';
+import { readProjectConfig, resolveActiveTools } from './project-config.js';
+import { AI_TOOLS } from './config.js';
 import { SCAN_BASELINE_PATH, parseScanBaseline } from './project-scan.js';
 import type { ProjectType } from './project-type.js';
 
@@ -113,6 +115,47 @@ function scanUndeclaredLocalSkills(
     return legacy;
 }
 
+/** 扫描已声明宿主技能目录中的维度技能，避免未登记但已存在的技能被重复生成 */
+function scanHostDimensionSkills(
+    projectRoot: string,
+    into: Map<string, { name: string; path: string }[]>
+): void {
+    let tools = AI_TOOLS.filter((tool) => !tool.optIn);
+    try {
+        const config = readProjectConfig(projectRoot);
+        tools = resolveActiveTools(undefined, config?.tools, AI_TOOLS);
+    } catch {
+        // 配置不可解析时只按默认工具扫描
+    }
+    for (const tool of tools) {
+        const skillsRoot = path.join(projectRoot, tool.skillsDir, 'skills');
+        if (!fs.existsSync(skillsRoot)) {
+            continue;
+        }
+        for (const entry of fs.readdirSync(skillsRoot, { withFileTypes: true })) {
+            if (!entry.isDirectory() || entry.name.startsWith('iagent-') || entry.name.startsWith('openspec-')) {
+                continue;
+            }
+            const skillFile = path.join(skillsRoot, entry.name, 'SKILL.md');
+            if (!fs.existsSync(skillFile)) {
+                continue;
+            }
+            const fm = parseSkillFrontmatter(fs.readFileSync(skillFile, 'utf8'));
+            if (fm.dimension === null) {
+                continue;
+            }
+            const list = into.get(fm.dimension) ?? [];
+            if (!list.some((item) => item.name === entry.name)) {
+                list.push({
+                    name: entry.name,
+                    path: path.relative(projectRoot, skillFile).split(path.sep).join('/'),
+                });
+            }
+            into.set(fm.dimension, list);
+        }
+    }
+}
+
 /**
  * 构造项目维度技能生成计划。
  *
@@ -145,6 +188,7 @@ export function buildSkillGenerationPlan(projectRoot: string): SkillGenerationPl
     warnings.push(...plan.warnings);
     const existing = existingByDimension(output);
     const undeclaredLegacy = scanUndeclaredLocalSkills(projectRoot, existing);
+    scanHostDimensionSkills(projectRoot, existing);
     const generated = new Set(coverage?.expected ?? []);
     const missing = new Set(coverage?.missing ?? []);
     const notApplicable = new Set(coverage?.notApplicable ?? []);

@@ -28,7 +28,7 @@ export function renderChangePipeline(profile: ChangePipelineProfile): string {
 ## 运行约束
 
 - **执行方式与增量复验**：分级执行，Phase 2 提案 / Phase 3 验证 / Phase 4 实现 / Phase 5 归档均由主 agent 内联（\`executionMode=inline\`、\`independence=self\` 记 WARN），只有 \`spec-bulk-archive\` 内部并行单元保留子代理。禁止新开验证代理，禁止 resume 充当复验（\`contextReplay=true\` 记 WARN）；FAIL 在同上下文按 \`fixDiff\` 只重跑受影响清单项（≤3），复验传 \`fixDiff\` 与上轮 \`reportPath\`，禁止以 resume 充当复验。其余阶段 MUST NOT 派发子代理；仅在条件满足时按单元派发，回执是中间状态。
-- **worktree 约定**：Phase 2 提案开始时由 \`iagent_spec_propose\` 运行 \`iagent git worktree --create <change> --branch iagent/<change> --json\` 创建 \`.worktrees/<change>\` 并把 \`worktreePath\` 写入分支状态；Phase 4 实现与 Phase 5 归档执行 worktree 复用同一路径，不得重建，后续读写都在其中。无 Git / 创建失败降级 \`branchMode=none\` + WARN，在主工作区照常。归档按协议合并或移除。
+- **worktree 约定**：Phase 2 提案开始时由 \`iagent_spec_propose\` 运行 \`iagent git worktree --create <change> --branch iagent/<change> --json\` 创建 \`.worktrees/<change>\` 并把 \`worktreePath\` 写入分支状态，同时用 \`iagent spec run attach-branch --run <id> --branch <b> --base <base> --worktree <path> --mode worktree\` 登记到运行记录；Phase 4 实现与 Phase 5 归档执行 worktree 复用同一路径，不得重建，后续读写都在其中。无 Git / 创建失败降级 \`branchMode=none\` + WARN，在主工作区照常。归档按协议合并或移除。
 - **上下文**：阶段只传路径与结构化字段（Stage Envelope），不内联制品正文或 SKILL 全文；handoff 包 \`.openspec-tmp/pipeline-<change-name>/handoff-pack.md\` 沿用六节 +「## 制品清单」+「## 硬约束」结构，按清单增量读取，MUST NOT 另立包格式。run 记录是状态源，handoff 包是阅读视图；「## 阶段结论」5 列由有 Write 权限的 apply / archive 只追加（phase / status / artifact / nextAllowed / tokens，tokens 不可得填 —，MUST NOT 编造）。
 - **探索到提案**：\`exploration.md\` 是唯一过桥载体，Envelope 携带 \`explorationFile\` 并传 \`exploration-file\`；\`flowBaselineConfirmed\` 与 \`paperTrailStatus\` 原样透传，缺失时 MUST NOT 静默补默认值。父级复核纸迹自证，MUST NOT 静默采信子级自证；纸迹校验在流程最终确认门之内，不新增唯一停点之外的用户停顿。探索回执的项目技能基线与覆盖缺口（missing / legacy）继续可见，并在后续阶段回执核对；\`exploration.md\` 的 \`## 功能实现细节\` 段原样透传，缺失时记 WARN 按「无」处理。
 - **影响分析（Phase 2.0）**：提案开始时用一次广查询（\`codegraph_explore\`，不可用时降级 Grep）按五维归集，MUST NOT 为每个维度单独发起查询；结论写入 proposal 的 \`### Impact Analysis\`，不另建发散段；任务后按 CodeGraph 任务后状态归还协议运行 \`iagent codegraph cleanup --json\`。
@@ -55,7 +55,7 @@ ${renderRunProtocol()}
 
 1. **建立运行**：变更名已明确时运行 \`iagent spec run start --workflow ${workflowId} --change <name> --profile ${profile}\`；尚未确定时用 \`--run <id>\` 建立，探索产出变更名后执行 \`iagent spec run set-change --run <id> --name <change>\`。同一变更只保留一条活跃运行。
 2. **探索**：\`run enter --stage explore\` 后调用探索技能（\`mode=delegated\`、\`run=<id>\`）。探索负责把阻塞疑问变成决定、未知项与已确认范围；退出前执行 \`run complete --stage explore --status passed\`。流程基准确认门按运行记录处理：先 \`run show\`，用户确认后 \`run approve --stage explore --gate flow-final-confirmation\`。
-3. **提案**：\`run enter --stage propose\` 后调用提案技能（\`exploration-file=<path>\`、\`run=<id>\`），由该技能及其 CLI 校验产物与就绪门；就绪门失败退回本阶段修复，不进入验证。通过后 \`run complete --stage propose --status passed\`。
+3. **提案**：\`run enter --stage propose\` 后调用提案技能（\`exploration-file=<path>\`、\`run=<id>\`），由该技能及其 CLI 校验产物与就绪门；就绪门失败退回本阶段修复，不进入验证。handoff 包产出后用 \`iagent spec run attach-handoff --run <id> --path <path>\` 登记路径与指纹；通过后 \`run complete --stage propose --status passed\`。
 4. **验证（提案）**：\`run enter --stage verify\` 后在同一主上下文调用提案验证与完整性复查，合并成一份报告；固定清单（D1-D10 + B1-B7）由技能单一源提供，编排器不重写。任一未通过按 fixDiff 修复后重跑（≤3）；仍失败停止并报告证据缺口，FAIL 不进入实现。通过后 \`run complete --stage verify --status passed\`。
 5. **实现**：${profile === 'guided'
         ? '先呈现实现桥确认（方案摘要、验证结论、测试与一致性门预告），取得明确同意后运行 \`iagent spec run approve --run <id> --stage apply --gate implementation-bridge\` 与 \`iagent spec run approve --run <id> --stage apply --gate design-confirmation\`，再 \`iagent spec run enter --run <id> --stage apply\`。'

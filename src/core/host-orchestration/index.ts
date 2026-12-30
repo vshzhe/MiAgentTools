@@ -79,16 +79,12 @@ export {
     DELEGATION_MODES,
     DELEGATION_MODE_PARAM,
     GATE_SKIP_IDS,
-    GATE_SKIP_PARAM,
-    LEGACY_AUTO_MODE_PARAM,
     renderDelegationModeContract,
     renderDelegationModeOption,
     renderDelegationModeOptions,
-    renderGateSkipOption,
     resolveDelegationContract,
     type DelegationContract,
     type DelegationMode,
-    type GateSkipId,
 } from './delegation-contract.js';
 
 export {
@@ -120,23 +116,10 @@ export {
 } from './transition.js';
 
 export {
-    GATE_LEDGER_HEADER_ROW,
-    GATE_LEDGER_SECTION,
-    GATE_LEDGER_SEPARATOR_ROW,
-    HANDOFF_PACK_FILE_NAME,
     PIPELINE_WORKSPACE_PREFIX,
     PIPELINE_WORKSPACE_ROOT,
-    gateLedgerPath,
-    isGateSkipId,
-    parseGateLedger,
     pipelineWorkspacePath,
-    renderGateLedgerEntry,
-    renderGateLedgerSection,
-    resolveGateLedgerConfirmation,
-    type GateLedger,
-    type GateLedgerConfirmation,
-    type GateLedgerEntry,
-} from './gate-ledger.js';
+} from './workspace.js';
 
 export {
     RECEIPTS_DIR_NAME,

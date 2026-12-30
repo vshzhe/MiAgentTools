@@ -7,14 +7,20 @@
  *   enter    进入阶段（检查前序阶段与进入门）
  *   complete 结束阶段（passed / failed / blocked）
  *   approve  记录用户对某道门的确认（绑定当前目标指纹）
+ *   gate-condition 记录条件门在阶段事实产生后的适用性
+ *   attach-handoff / attach-branch 记录阶段产物与分支引用
  *   exec     执行命令并记录 CLI 观察到的退出码证据
  *   cancel   取消运行（不回滚任何文件）
  */
 
 import { Command } from 'commander';
 import * as path from 'node:path';
+import * as fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import {
     approveGate,
+    attachBranchReference,
+    attachHandoffReference,
     authorizeStageGate,
     cancelRun,
     completeStage,
@@ -22,11 +28,13 @@ import {
     enterStage,
     listOutstandingGates,
     nextStageId,
+    setGateCondition,
     setRunChangeName,
     type RunContext,
     type RunRecord,
 } from '../core/pipeline/run-state.js';
 import {
+    assertChangeHasNoActiveRun,
     createRunRecord,
     listRuns,
     loadRun,
@@ -75,6 +83,16 @@ function formatRun(record: RunRecord, context: RunContext): string {
     lines.push(`工作流：${record.workflowId} | 策略：${record.profile} | 状态：${record.status}`);
     if (record.changeName !== undefined) {
         lines.push(`变更：${record.changeName}`);
+    }
+    if (record.references?.handoff !== undefined) {
+        const handoff = record.references.handoff;
+        lines.push(`handoff：${handoff.path}（${handoff.fingerprint ?? '无指纹'}）`);
+    }
+    if (record.references?.branch !== undefined) {
+        const branch = record.references.branch;
+        lines.push(
+            `分支：${branch.branch}（${branch.branchMode}${branch.worktreePath ? `，${branch.worktreePath}` : ''}）`
+        );
     }
     lines.push(`目标指纹：${context.targetFingerprint ?? '（当前无）'}`);
     lines.push('阶段：');
@@ -162,11 +180,19 @@ export function buildSpecRunCommand(): Command {
                 if (options.profile !== undefined && !(RUN_PROFILES as readonly string[]).includes(options.profile)) {
                     throw new Error(`未知运行策略 ${options.profile}（可选：${RUN_PROFILES.join(' / ')}）`);
                 }
+                const profile = (options.profile as RunProfile | undefined) ?? 'guided';
+                const expectedWorkflow = profile === 'auto' ? 'auto-workflow' : undefined;
+                if (
+                    profile === 'auto' &&
+                    options.workflow !== expectedWorkflow
+                ) {
+                    throw new Error('auto 策略只能用于 auto-workflow；其他工作流使用 guided 策略');
+                }
                 const cwd = process.cwd();
                 const record = createRun({
                     workflowId: options.workflow,
                     changeName: options.change,
-                    profile: (options.profile as RunProfile | undefined) ?? 'guided',
+                    profile,
                     runId: options.run,
                 });
                 createRunRecord(resolveControlRoot(cwd), record);
@@ -219,8 +245,97 @@ export function buildSpecRunCommand(): Command {
                 const cwd = process.cwd();
                 const controlRoot = resolveControlRoot(cwd);
                 const record = resolveOne(cwd, options);
+                assertChangeHasNoActiveRun(controlRoot, options.name, record.id);
                 const next = updateRun(controlRoot, record.id, (current) =>
                     setRunChangeName(current, options.name)
+                );
+                printRun(next, contextFor(cwd, next), options.json);
+            } catch (error) {
+                handleError(error, options.json);
+            }
+        });
+
+    run.command('gate-condition')
+        .description('记录条件门在当前运行中的适用性（阶段取得事实后调用）')
+        .requiredOption('--gate <id>', '条件门 id')
+        .requiredOption('--applicable <bool>', 'true 或 false')
+        .option('--run <id>', '显式指定运行 id')
+        .option('--change <name>', '按变更名查找')
+        .option('--json', '以 JSON 输出')
+        .action((options: RunSelector & { gate: string; applicable: string; json?: boolean }) => {
+            try {
+                if (options.applicable !== 'true' && options.applicable !== 'false') {
+                    throw new Error('--applicable 只接受 true 或 false');
+                }
+                const cwd = process.cwd();
+                const controlRoot = resolveControlRoot(cwd);
+                const record = resolveOne(cwd, options);
+                const next = updateRun(controlRoot, record.id, (current) =>
+                    setGateCondition(current, options.gate, options.applicable === 'true', contextFor(cwd, current))
+                );
+                printRun(next, contextFor(cwd, next), options.json);
+            } catch (error) {
+                handleError(error, options.json);
+            }
+        });
+
+    run.command('attach-handoff')
+        .description('登记 handoff 包引用（路径与内容指纹，不复制正文）')
+        .requiredOption('--path <path>', 'handoff 包路径')
+        .option('--fingerprint <value>', '显式指纹（缺省按文件内容计算）')
+        .option('--run <id>', '显式指定运行 id')
+        .option('--change <name>', '按变更名查找')
+        .option('--json', '以 JSON 输出')
+        .action((options: RunSelector & { path: string; fingerprint?: string; json?: boolean }) => {
+            try {
+                const cwd = process.cwd();
+                const target = path.resolve(cwd, options.path);
+                if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+                    throw new Error(`handoff 包不存在：${target}`);
+                }
+                const fingerprint =
+                    options.fingerprint ??
+                    `sha256:${createHash('sha256').update(fs.readFileSync(target)).digest('hex')}`;
+                const relative = path.relative(cwd, target).split(path.sep).join('/');
+                const controlRoot = resolveControlRoot(cwd);
+                const record = resolveOne(cwd, options);
+                const next = updateRun(controlRoot, record.id, (current) =>
+                    attachHandoffReference(current, { path: relative, fingerprint }, contextFor(cwd, current))
+                );
+                printRun(next, contextFor(cwd, next), options.json);
+            } catch (error) {
+                handleError(error, options.json);
+            }
+        });
+
+    run.command('attach-branch')
+        .description('登记当前运行使用的分支 / worktree 引用')
+        .requiredOption('--branch <name>', '工作分支')
+        .option('--base <name>', '基线分支')
+        .option('--worktree <path>', 'worktree 路径')
+        .requiredOption('--mode <mode>', 'worktree 或 none')
+        .option('--run <id>', '显式指定运行 id')
+        .option('--change <name>', '按变更名查找')
+        .option('--json', '以 JSON 输出')
+        .action((options: RunSelector & { branch: string; base?: string; worktree?: string; mode: string; json?: boolean }) => {
+            try {
+                if (options.mode !== 'worktree' && options.mode !== 'none') {
+                    throw new Error('--mode 只接受 worktree 或 none');
+                }
+                const cwd = process.cwd();
+                const controlRoot = resolveControlRoot(cwd);
+                const record = resolveOne(cwd, options);
+                const next = updateRun(controlRoot, record.id, (current) =>
+                    attachBranchReference(
+                        current,
+                        {
+                            branch: options.branch,
+                            baseBranch: options.base,
+                            worktreePath: options.worktree,
+                            branchMode: options.mode as 'worktree' | 'none',
+                        },
+                        contextFor(cwd, current)
+                    )
                 );
                 printRun(next, contextFor(cwd, next), options.json);
             } catch (error) {
@@ -357,11 +472,12 @@ export function buildSpecRunCommand(): Command {
         .requiredOption('--stage <id>', '当前活动阶段 id')
         .requiredOption('--cmd <exe>', '要执行的程序')
         .option('--arg <value>', '程序参数（可重复）', (value: string, previous: string[]) => [...previous, value], [])
+        .option('--name <label>', '质量证据标签（如 compile / test）')
         .option('--cwd <dir>', '命令工作目录（默认当前目录）')
         .option('--run <id>', '显式指定运行 id')
         .option('--change <name>', '按变更名查找')
         .option('--json', '以 JSON 输出')
-        .action((options: ActionOptions & { cwd?: string; cmd: string; arg: string[] }) => {
+        .action((options: ActionOptions & { cwd?: string; cmd: string; arg: string[]; name?: string }) => {
             try {
                 const cwd = process.cwd();
                 const record = resolveOne(cwd, options);
@@ -372,6 +488,7 @@ export function buildSpecRunCommand(): Command {
                     command: [options.cmd, ...options.arg],
                     cwd: options.cwd === undefined ? cwd : path.resolve(cwd, options.cwd),
                     context: contextFor(cwd, record),
+                    evidenceName: options.name,
                 });
                 if (options.json === true) {
                     console.log(JSON.stringify(result, null, 2));

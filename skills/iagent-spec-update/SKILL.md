@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:815d18176a8bf29a948f235944ea1ca0a775c23d0e7b76c6032fc656ef201c4b"
+  generatedFingerprint: "sha256:564d92c318e82fa0e891b76ce15cb0c490743dc130e77098e2ea642b2a2be920"
 ---
 
 **修订已实现的变更（既有提案的增量修订通道）。** 读取既有提案与实现 → 偏差定位 → 章节级回写 → 内联修复与验证 → 追写修订记录。**不新建变更、不复制提案、不生成新提案。**
@@ -26,11 +26,11 @@ metadata:
 ## 门白名单与 MUST NOT 确认清单
 
 **必留门（正向枚举 5 类，缺一即流程安全缺陷）**：
-- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（可按条件豁免）
-- **功能流程图门（流程基准确认）**：flow-final-confirmation（不可豁免）
-- **实现 + 测试桥**：implementation-bridge（不可豁免）
-- **归档桥**：archive-confirmation（不可豁免）
-- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（不可豁免）
+- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（同意门 · 可按条件豁免）
+- **功能流程图门（流程基准确认）**：flow-final-confirmation（同意门 · 不可豁免）
+- **实现 + 测试桥**：implementation-bridge（同意门 · 不可豁免）
+- **归档桥**：archive-confirmation（安全门 · 不可豁免）
+- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（安全门 · 不可豁免）
 
 **MUST NOT 请求确认（非门动作，MUST NOT 被实现为停止点）**：
 - 阶段宣告（如「进入 Phase N」「本阶段开始」）
@@ -56,7 +56,7 @@ metadata:
 
 5. **worktree 准入 → 内联修复 → 编译与受影响测试** —— 准入见 `references/branch-isolation.md`：运行 `iagent git worktree --create update-<change> --branch iagent/update-<change> --json`（幂等；主工作区未提交改动不阻断）；成功后写 handoff `## 分支状态`（含 `worktreePath`，`branchMode=worktree`），后续读写与命令 cwd 以 `worktreePath` 为根；无 Git / 非仓库 / detached HEAD 或创建失败 → `branchMode=none` + WARN 在主工作区照常。**内联改码**（MUST NOT 委派 `iagent-spec-apply`）。验证 = 项目编译命令（`compileCheck.command` 优先，否则按构建描述符探测，与 `iagent-spec-apply` 同一口径）+ 受影响测试（`[测试]` 任务产出 + 变更涉及文件的既有测试）。**修复涉及行为变更时 MUST 补回归测试**（`tasks.md` `[测试]` 任务 + 测试代码）；纯文档 / 注释类免补并在 `revision.md` 说明理由。编译 / 测试失败 → **代码改动保留**、**制品按写前快照回滚**、暂停并报告失败命令与位置；MUST NOT 自动 `git checkout` / `reset --hard` / `stash`。
 
-6. **修订记录 → 自动合并并移除 worktree → 回执** —— 验证 PASS 后向变更目录**追加** `revision.md` 一条（问题现象 / 根因 / 修订点 / 影响制品 / 回归证据 / 来源；模板见 `references/update-protocol.md`）；MUST NOT 覆盖历史条目。`branchMode=worktree` 时验证 PASS 后自动合并并移除 worktree（`iagent git worktree --merge <name> --into <baseBranch> --json` → `iagent git worktree --remove <name> --json`；见 `references/branch-isolation.md`；回执带 `mergeAuthorized` / `mergeResult`，MUST NOT 写 `## 已确认门`；冲突暂停列清单、MUST NOT abort、不构成验证失败）。收束时输出四字段回执 `phase: spec-update` / `status: ok|blocked|failed|incomplete` / `artifact: <变更目录>/<revision.md>` / `nextAllowed: <下一步允许动作>`，MUST NOT 以会话小结替代。
+6. **修订记录 → 自动合并并移除 worktree → 回执** —— 验证 PASS 后向变更目录**追加** `revision.md` 一条（问题现象 / 根因 / 修订点 / 影响制品 / 回归证据 / 来源；模板见 `references/update-protocol.md`）；MUST NOT 覆盖历史条目。`branchMode=worktree` 时验证 PASS 后自动合并并移除 worktree（`iagent git worktree --merge <name> --into <baseBranch> --json` → `iagent git worktree --remove <name> --json`；见 `references/branch-isolation.md`；回执带 `mergeAuthorized` / `mergeResult`，MUST NOT 手改运行记录或审批；冲突暂停列清单、MUST NOT abort、不构成验证失败）。收束时输出四字段回执 `phase: spec-update` / `status: ok|blocked|failed|incomplete` / `artifact: <变更目录>/<revision.md>` / `nextAllowed: <下一步允许动作>`，MUST NOT 以会话小结替代。
 
 ## 参考资料
 

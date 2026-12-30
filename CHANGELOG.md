@@ -7,6 +7,21 @@
 
 ## [Unreleased]
 
+## [5.27.0] - 2026-12-30
+
+### Added
+
+- **运行记录补强**：新增 `run gate-condition`（阶段事实产生后设置条件门）、`run attach-handoff` / `run attach-branch`（登记引用）、活动阶段命令执行前预检与写入前复核；同一变更拒绝多条活跃运行。
+- **项目技能发布入口**：`iagent skills --register` 复用保序配置写入，`--validate-file` 对候选技能做确定性自校验；生成流程改为候选校验后再发布、登记与评分；`skills --plan` 会识别宿主回退目录中已存在的维度技能，避免重复生成。
+- **apply 质量证据约束**：`run exec --name compile|test` 记录带标签的 CLI 证据；`completeStage(apply, passed)` 缺少必需证据时拒绝通过，`spec-apply` 的编译 / 测试改走该入口。
+
+### Fixed
+
+- **跨阶段指纹变化导致门失效**：阶段退出门只在离开该阶段时检查并消费，进入后续阶段/完成时不再重检历史门。
+- `debug` 的 `fix-option-confirmation` 在进入 fix 前确认，避免顺序错误。
+- 门白名单按同意 / 安全语义展示；删除旧 gate-ledger 模块与 `gate-skip` / `auto-mode` 参数解析，清理相关提示词与过时的项目技能生成入口说明。
+- 引导与自动工作流共享 apply / archive 阶段定义，自动入口只覆盖实现桥门；运行记录拒绝 `auto` 与非 `auto-workflow` 的不匹配组合，并支持运行期条件门。
+
 ## [5.26.0] - 2026-12-30
 
 ### Added
@@ -2694,7 +2709,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.26.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.27.0...HEAD
+[5.27.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.26.0...v5.27.0
 [5.26.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.23.0...v5.24.0

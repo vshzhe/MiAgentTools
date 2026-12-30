@@ -321,7 +321,7 @@ investigate / verify-close 内联；fix（修复 + 编译检查 + 范围内测�
 
 **运行记录阶段映射（强制）**：调试与变更流水线共用同一运行内核。开始调试时运行 \`iagent spec run start --workflow debug --run <id>\`（变更名未定，先不传 \`--change\`）；2.3.5 判定出 \`changeName\` 后运行 \`iagent spec run set-change --run <id> --name <change>\`。
 - **investigate**（Phase 1–3 与 2.4 合并包）：进入排查前 \`run enter --stage investigate\`；2.4 的「诊断 + 方案」合并包确认后，运行 \`iagent spec run approve --stage investigate --gate diagnostic-confirmation\`，再 \`run complete --stage investigate --status passed\`。未确认或证据不足时保持 \`blocked\`，不得进入修复。
-- **fix**（Phase 4）：\`run enter --stage fix\`；2.4 合并包已确认方案时，把 \`fix-option-confirmation\` 记为确认（\`approve\`），回退路径存在多个可行方案时等待用户选择后再 \`approve\`。修复与回归测试完成、编译通过后 \`run complete --stage fix --status passed\`。
+- **fix**（Phase 4）：进入前先确认方案门——2.4 合并包已确认方案时，先在运行记录里 \`approve --stage fix --gate fix-option-confirmation\`（记录同一确认，不重复提问）；回退路径存在多个可行方案时必须等待用户选择后再 \`approve\`。确认完成后才 \`run enter --stage fix\`。修复与回归测试完成、编译通过后 \`run complete --stage fix --status passed\`。
 - **verify-close**（Phase 5–7）：\`run enter --stage verify-close\`；验证、深度复查与分支合并收束后 \`run complete --stage verify-close --status passed\`，失败则保持失败/阻塞并报告。
 - 阶段门与证据以 \`run show\` 为准；现有 2.4 合并包等用户交互仍照常执行，同一确认只记一次。
 

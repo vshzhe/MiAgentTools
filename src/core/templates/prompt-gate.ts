@@ -168,7 +168,8 @@ export function renderGateWhitelistSection(options: GatePolicyOptions = {}): str
             : GATE_WHITELIST;
     const gateLines = visibleGates.map((entry) => {
         const anchors = entry.anchors.length > 0 ? `：${entry.anchors.join(' / ')}` : '';
-        const exemption = entry.conditional ? '（可按条件豁免）' : '（不可豁免）';
+        const kindLabel = entry.kind === 'safety' ? '安全门' : entry.kind === 'consent' ? '同意门' : '质量门';
+        const exemption = `（${kindLabel} · ${entry.conditional ? '可按条件豁免' : '不可豁免'}）`;
         return `- **${entry.label}**${anchors}${exemption}`;
     });
     const negativeLines = GATE_MUST_NOT_CONFIRM_ITEMS.map((item) => `- ${item}`);

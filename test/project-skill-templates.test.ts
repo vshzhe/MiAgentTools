@@ -81,7 +81,7 @@ describe('项目技能蒸馏（project-init）', () => {
     it('包含已存在逐份确认、人工域与自动注册', () => {
         expect(generic).toContain('逐份确认（确认重新生成 / 修改 / 跳过）');
         expect(generic).toContain('人工域标记');
-        expect(generic).toContain('skills:');
+        expect(generic).toContain('iagent skills --register');
         expect(generic).toContain('幂等');
     });
 

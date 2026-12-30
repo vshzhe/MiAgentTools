@@ -9,7 +9,6 @@
 import type { HostId, OrchestrationMode } from './hosts.js';
 import {
     DELEGATION_MODE_PARAM,
-    GATE_SKIP_PARAM,
     resolveDelegationContract,
 } from './delegation-contract.js';
 import {
@@ -108,9 +107,6 @@ function renderOptions(options?: Record<string, string>): string {
     const pairs: string[] = [];
     if (options[DELEGATION_MODE_PARAM] !== undefined) {
         pairs.push(`${DELEGATION_MODE_PARAM}=${contract.mode}`);
-    }
-    if (contract.gateSkips.length > 0) {
-        pairs.push(`${GATE_SKIP_PARAM}=${contract.gateSkips.join(',')}`);
     }
     return pairs.length > 0 ? `（${pairs.join('，')}）` : '';
 }

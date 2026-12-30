@@ -12,10 +12,10 @@ const BUILT = buildDimensionSkillGen({
     displayName: '前端',
     commandName: 'iAgent: 生成前端维度技能',
     description:
-        '生成前端维度技能（frontend）。当用户要在目标项目单独生成前端设计与实现技能，或由 project-init 委派执行 frontend 维度蒸馏时使用；触发词"前端技能蒸馏 / frontend skill gen / 生成前端技能"；NOT for 服务端维度（改用 iagent_backend_skill_gen）、其余跨切维度与整库初始化（改用 iagent_project_init）。',
+        '生成前端维度技能（frontend）。当用户要在目标项目单独生成前端设计与实现技能，或作为 frontend 维度快捷入口（project-init 现委派统一入口 `iagent_project_skill_gen`）时使用；触发词"前端技能蒸馏 / frontend skill gen / 生成前端技能"；NOT for 服务端维度（改用 iagent_backend_skill_gen）、其余跨切维度与整库初始化（改用 iagent_project_init）。',
     commandDescription: '前端维度技能蒸馏（dimension: frontend）—— 生成前端设计与实现技能与设计模板',
     tags: ['iagent', 'init', 'frontend', 'skill-gen'],
-    otherOwners: '`service` 由 `iagent_backend_skill_gen` 承担，`domain` / `architecture` / `data-contracts` / `integration` / `testing` / `build-release` 由 `iagent_project_init` 第 11 步内联承担',
+    otherOwners: '`service` 与 `domain` / `architecture` / `data-contracts` / `integration` / `testing` / `build-release` 由统一入口 `iagent_project_skill_gen` 承担，本技能仅为 frontend 维度快捷入口',
     roleGroup: 'frontend',
     scope: 'frontend',
     frontendTemplates: true,

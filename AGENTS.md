@@ -28,7 +28,7 @@ src/
 │   ├── lessons.ts                    iagent lessons（教训库：add / list / verify）
 │   ├── onboarding.ts                 init 后的引导提示
 │   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar / sync / run）
-│   ├── spec-run.ts                   iagent spec run（运行记录：start / show / set-change / enter / complete / gate-check / approve / exec / cancel）
+│   ├── spec-run.ts                   iagent spec run（start / show / set-change / enter / complete / gate-check / approve / gate-condition / attach-handoff / attach-branch / exec / cancel）
 │   ├── doctor.ts                     iagent doctor（只读体检：配置/制品/技能/孤立产物/Git/依赖）
 │   ├── codegraph.ts                  iagent codegraph（status / cleanup：锁状态查询与陈旧锁产物清理）
 │   ├── config.ts                     iagent config（交互式 workflow 配置）
@@ -95,7 +95,7 @@ src/
 │   │   ├── delegation-contract.ts   委派契约解析
 │   │   ├── delegation-execution.ts  委派执行策略单一源（默认 inline，fail-safe）
 │   │   ├── receipt-store.ts         阶段回执落盘单一源（pipeline 工作区 receipts/）
-│   │   └── gate-ledger.ts           门台账解析与渲染
+│   │   └── workspace.ts             流程级临时工作区路径
 │   ├── spec/                        规格驱动工作流
 │   │   ├── schema.ts               内置 spec-driven 依赖图（Markdown 输出路径）
 │   │   ├── status.ts               Markdown 状态查询（done/ready/blocked/invalid）
@@ -239,7 +239,7 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
    仍须依次 `pnpm build && pnpm generate:skills`（见第 1 条）
 10. **归档自动提交窄通道**：`iagent_spec_archive` / `iagent_spec_bulk_archive` MAY 在归档收尾自动执行本地 commit，
     但 MUST 同时满足：① 只暂存固定清单（MUST NOT `git add -A` / `git add .` / `git add openspec`）；
-    ② 推送前 MUST 经推送确认门（`destructive-change`，不可豁免、MUST NOT 被 `gate-skip` 跳过）；
+    ② 推送前 MUST 经推送确认门（`destructive-change`，不可豁免、不能被自动策略预授权）；
     ③ 提交失败 MUST NOT 阻断归档。除该窄通道外任何调用方 MUST NOT 自动 `git commit`。
     Git 相关白名单条目统一走 `tool-whitelist.ts` 的 `GIT_CLI`（`Bash(git:*)`），MUST NOT 逐模板手写。
 10.5 **worktree 分支隔离与合并**：实现期写操作落在独立 worktree `.worktrees/<name>` 与工作分支

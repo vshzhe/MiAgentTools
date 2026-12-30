@@ -223,10 +223,10 @@ describe('spec-update worktree 准入与自动合并', () => {
         expect(corpus).toContain('worktreePath');
     });
 
-    it('验证 PASS 后自动合并并移除 worktree、携带 mergeAuthorized，不写 ## 已确认门', () => {
+    it('验证 PASS 后自动合并并移除 worktree、携带 mergeAuthorized，不手改运行记录', () => {
         expect(body).toContain('mergeAuthorized');
         expect(corpus).toMatch(/验证 PASS/);
-        expect(corpus).toContain('MUST NOT 写 `## 已确认门`');
+        expect(corpus).toContain('MUST NOT 手改运行记录或审批');
         expect(corpus).toContain('iagent git worktree --merge');
         expect(corpus).toContain('iagent git worktree --remove');
     });

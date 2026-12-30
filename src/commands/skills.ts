@@ -10,16 +10,20 @@
  */
 
 import { Command } from 'commander';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
     collectProjectSkills,
+    parseSkillFrontmatter,
     rebuildCoverage,
     renderScoreText,
     renderSkillsText,
     type ProjectSkillFilter,
     type ProjectSkillsOutput,
 } from '../core/project-skills.js';
-import { removeSkillFromConfig } from '../core/project-config.js';
+import { registerSkillInConfig, removeSkillFromConfig } from '../core/project-config.js';
 import { SKILL_DIMENSIONS } from '../core/skill-coverage.js';
+import { SCORE_THRESHOLD, scoreSkill } from '../core/skill-score.js';
 import {
     buildSkillGenerationPlan,
     renderSkillGenerationPlan,
@@ -98,9 +102,11 @@ export function buildSkillsCommand(): Command {
         .option('--score', '只输出维度技能的自校验评分表（含缺陷明细）')
         .option('--plan', '输出项目维度技能的确定性生成计划（不改文件）')
         .option('--prune <names>', '移除缺失声明（仅限文件不存在的声明；逗号分隔；其余整批拒绝）')
+        .option('--register <names>', '按 .iagent/skills/<name>.md 的 dimension 登记技能（单点 CLI 写入，保序配置）')
+        .option('--validate-file <path>', '对未登记的候选维度技能做确定性自校验（不写配置）')
         .action((options: {
             json?: boolean; phase?: string; scope?: string; dimension?: string;
-            syncCoverage?: boolean; score?: boolean; prune?: string; plan?: boolean;
+            syncCoverage?: boolean; score?: boolean; prune?: string; plan?: boolean; register?: string; validateFile?: string;
         }) => {
             if (options.plan === true) {
                 const plan = buildSkillGenerationPlan(process.cwd());
@@ -133,6 +139,77 @@ export function buildSkillsCommand(): Command {
                     return;
                 }
                 filter.dimension = options.dimension as ProjectSkillFilter['dimension'];
+            }
+            if (options.validateFile !== undefined) {
+                const file = path.resolve(process.cwd(), options.validateFile);
+                if (!fs.existsSync(file)) {
+                    console.error(`候选文件不存在：${options.validateFile}`);
+                    process.exitCode = 1;
+                    return;
+                }
+                const content = fs.readFileSync(file, 'utf8');
+                const fm = parseSkillFrontmatter(content);
+                if (fm.dimension === null) {
+                    console.error('候选文件缺少合法 dimension 字段，无法自校验');
+                    process.exitCode = 1;
+                    return;
+                }
+                const score = scoreSkill({
+                    content,
+                    projectRoot: process.cwd(),
+                    expectedDimensions: [fm.dimension],
+                    missingDimensions: [],
+                });
+                const payload = { action: 'validate-file', file: options.validateFile, dimension: fm.dimension, score };
+                if (options.json === true) {
+                    console.log(JSON.stringify(payload, null, 2));
+                } else {
+                    console.log(`候选校验：${fm.dimension}，评分 ${score.score ?? '无法评估'}（阈值 ${SCORE_THRESHOLD}）`);
+                    for (const defect of score.defects) {
+                        console.log(`  - ${defect.kind} L${defect.line}: ${defect.claimed} → ${defect.actual}`);
+                    }
+                }
+                if (score.score === null || score.score < SCORE_THRESHOLD) {
+                    process.exitCode = 1;
+                }
+                return;
+            }
+            if (options.register !== undefined) {
+                const names = [...new Set(options.register.split(',').map((item) => item.trim()).filter(Boolean))];
+                const plan: { name: string; role: 'frontend' | 'backend' | 'project'; exists: boolean }[] = [];
+                for (const name of names) {
+                    if (!/^[A-Za-z0-9._-]+$/.test(name)) {
+                        console.error(`非法技能名：${name}`);
+                        process.exitCode = 1;
+                        return;
+                    }
+                    const file = path.join(process.cwd(), '.iagent', 'skills', `${name}.md`);
+                    if (!fs.existsSync(file)) {
+                        console.error(`技能文件不存在：.iagent/skills/${name}.md`);
+                        process.exitCode = 1;
+                        return;
+                    }
+                    const fm = parseSkillFrontmatter(fs.readFileSync(file, 'utf8'));
+                    if (fm.dimension === null) {
+                        console.error(`技能 ${name} 缺少合法 dimension 字段，拒绝登记`);
+                        process.exitCode = 1;
+                        return;
+                    }
+                    const role = fm.dimension === 'frontend' ? 'frontend' : fm.dimension === 'service' ? 'backend' : 'project';
+                    plan.push({ name, role, exists: true });
+                }
+                const changed: string[] = [];
+                for (const item of plan) {
+                    if (registerSkillInConfig(process.cwd(), item.role, item.name)) {
+                        changed.push(item.name);
+                    }
+                }
+                if (options.json === true) {
+                    console.log(JSON.stringify({ action: 'register', changed, names }, null, 2));
+                    return;
+                }
+                console.log(changed.length > 0 ? `已登记：${changed.join(', ')}` : '条目已存在，无变更');
+                return;
             }
             // 先对账再枚举：保证本次输出的 coverage 反映刚写出的清单（同回合一致）
             if (options.syncCoverage === true) {

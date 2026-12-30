@@ -51,9 +51,9 @@ export const DEFAULT_WORKFLOWS: readonly string[] = [
  *  - spec-apply ⇒ test
  *    （`[测试]` 任务**无条件委派** `iagent_test` 生成测试代码；缺该技能会形成死引用，
  *     故随装补全。设计确认门由父流程实现桥或 apply 自身承载，不注入其他技能）
- *  - project-init ⇒ frontend-skill-gen + backend-skill-gen
- *    （第 11 步委派两侧生成侧技能执行单侧蒸馏；缺技能会形成死委派引用，故随装补全。
- *     DEFAULT_WORKFLOWS 不显式加入两 id —— 仅选装 project-init 的用户需要它们，
+ *  - project-init ⇒ project-skill-gen
+ *    （第 11 步委派统一维度生成入口；缺技能会形成死委派引用，故随装补全。
+ *     DEFAULT_WORKFLOWS 不显式加入该 id —— 仅选装 project-init 的用户需要它，
  *     注入承担安装，避免默认集膨胀） */
 export const DEPS: Record<string, readonly string[]> = {
     'spec-propose': ['spec-verify-proposal'],
