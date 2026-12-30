@@ -286,7 +286,7 @@ describe('Pi / OpenCode 参数注入矩阵', () => {
         ['Pi', piAdapter],
         ['OpenCode', opencodeAdapter],
     ] as const) {
-        it(`${label}：23 个内置指令中 22 个注入 $ARGUMENTS，spec-bulk-archive 跳过`, () => {
+        it(`${label}：24 个内置指令中 23 个注入 $ARGUMENTS，spec-bulk-archive 跳过`, () => {
             const injected: string[] = [];
             const skipped: string[] = [];
             for (const { template, id } of commandTemplates) {
@@ -297,7 +297,7 @@ describe('Pi / OpenCode 参数注入矩阵', () => {
                     skipped.push(id);
                 }
             }
-            expect(injected.length).toBe(22);
+            expect(injected.length).toBe(23);
             expect(skipped).toEqual(['spec-bulk-archive']);
         });
 

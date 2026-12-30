@@ -10,11 +10,8 @@ import { REVIEW_DIMENSIONS_REFERENCE, REVIEW_DIMENSIONS_REFERENCE_FULL } from '.
 import { BRANCH_ISOLATION_FULL } from '../branch-isolation.js';
 
 import {
-    GATE_SKIP_IDS,
-    LEGACY_AUTO_MODE_PARAM,
     renderDelegationModeOption,
     renderDelegationModeContract,
-    renderGateSkipOption,
 } from '../../host-orchestration/delegation-contract.js';
 
 export function getSpecProposeSkillTemplate(): SkillTemplate {
@@ -39,7 +36,7 @@ export function getSpecProposeSkillTemplate(): SkillTemplate {
 
 ---
 
-**Input**: 用户请求应包含变更名（kebab-case）或对想构建内容的描述。编排器可传 \`${renderDelegationModeOption('delegated')}\`（委派执行模式）与 \`exploration-file=<path>\`：delegated 模式下**跳过 Step 0 的用户选择提示**（直接迁移 \`exploration-file\`）、**抑制结尾规划边界停点**、**抑制自身 Phase 3 验证**（由编排器的验证超集承担），并输出**结构化回执**。默认 \`${renderDelegationModeOption('interactive')}\` 行为与既有完全一致（保留 Step 0 提示、自身 Phase 3、结尾停点）。\`iagent_spec_apply\` 的 \`${LEGACY_AUTO_MODE_PARAM}=true\` **仅**等价于门承载轴的 \`${renderGateSkipOption(GATE_SKIP_IDS)}\`，**不是** \`${renderDelegationModeOption('delegated')}\` 的等价别名（两轴不可互换）。
+**Input**: 用户请求应包含变更名（kebab-case）或对想构建内容的描述。编排器可传 \`${renderDelegationModeOption('delegated')}\`（委派执行模式）与 \`exploration-file=<path>\`：delegated 模式下**跳过 Step 0 的用户选择提示**（直接迁移 \`exploration-file\`）、**抑制结尾规划边界停点**、**抑制自身 Phase 3 验证**（由编排器的验证超集承担），并输出**结构化回执**。默认 \`${renderDelegationModeOption('interactive')}\` 行为与既有完全一致（保留 Step 0 提示、自身 Phase 3、结尾停点）。
 
 ${renderDelegationModeContract()}
 
@@ -284,7 +281,7 @@ ${renderVerifyChecklist({ variant: 'propose-selfcheck' })}
 - 完整标签参考见 \`schemas/spec-driven/templates/tasks.md\` 模板
 
 **测试规划判定（用于 tasks.md 生成）：**
-- 逐个遍历 \`specs/**/*.md\` 的 Requirement/Scenario 块，判定每个是否可测（历史 JSON-only 变更仅只读降级）
+- 逐个遍历 \`specs/**/*.md\` 的 Requirement/Scenario 块，判定每个是否可测
 - **可测场景** → MUST 生成一个带层级 + 优先级的 \`[测试]\` 任务
 - **硬约束覆盖**：handoff \`## 硬约束\` 每行列出的约束 MUST 至少有一个 \`[测试]\` 任务覆盖（测试任务覆盖相关硬约束），其 Scenario Ref 或验证描述能与对应 Spec Requirement 对齐
 - **不可测场景**（无可验证行为的纯文档 / 配置变更）→ MUST 汇总到 \`tasks.md\` 末尾的变更级 \`## 不测清单\` 段（「已评估、无需测试」的留痕），逐条写 \`- <capability> / <Requirement> / <Scenario> — <判定依据>\`；MUST NOT 为每个不可测 Scenario 单独产出 \`[测试]\` 占位任务

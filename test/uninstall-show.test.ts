@@ -32,8 +32,8 @@ describe('iagent uninstall', () => {
         runGenerate(tempRoot, { type: 'tools', name: 'extra-one' });
 
         const preview = previewUninstall(tempRoot);
-        expect(preview.removedSkills.length).toBe(72); // (23 内置 + 1 生成) × 3 工具
-        expect(preview.removedCommands.length).toBe(70); // 23 内置 × 2 适配器 + Pi 24 个 agent（orchestrator + 23 阶段）
+        expect(preview.removedSkills.length).toBe(75); // (24 内置 + 1 生成) × 3 工具
+        expect(preview.removedCommands.length).toBe(73); // 24 内置 × 2 适配器 + Pi 25 个 agent（orchestrator + 24 阶段）
         // 未删除：文件仍在
         expect(fs.existsSync(path.join(tempRoot, '.claude', 'skills', 'iagent-project-init', 'SKILL.md'))).toBe(true);
     });
@@ -44,7 +44,7 @@ describe('iagent uninstall', () => {
         fs.writeFileSync(path.join(otherDir, 'SKILL.md'), 'other', 'utf8');
 
         const result = runUninstall(tempRoot, { yes: true });
-        expect(result.removedSkills.length).toBe(72);
+        expect(result.removedSkills.length).toBe(75);
         expect(result.skipped.some((s) => s.includes('other_tool_skill'))).toBe(true);
         // 其他技能保留
         expect(fs.existsSync(path.join(otherDir, 'SKILL.md'))).toBe(true);

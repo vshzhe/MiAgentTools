@@ -10,6 +10,10 @@ import { SKILL_PREFIX, SKILL_TYPES, type SkillType } from '../config.js';
 import type { SkillTemplate, SkillTemplateEntry, CommandTemplate } from './types.js';
 import { getProjectInitSkillTemplate, getProjectInitCommandTemplate } from './workflows/project-init.js';
 import {
+    getProjectSkillGenSkillTemplate,
+    getProjectSkillGenCommandTemplate,
+} from './workflows/project-skill-gen.js';
+import {
     getFrontendSkillGenSkillTemplate,
     getFrontendSkillGenCommandTemplate,
 } from './workflows/frontend-skill-gen.js';
@@ -108,7 +112,8 @@ type ResolvedCommandTemplate = CommandTemplate & { allowedTools: string };
 /** 全部内置技能（顺序即安装与展示顺序） */
 const WORKFLOW_PAIRS: WorkflowPair[] = [
     { skill: getProjectInitSkillTemplate(), command: getProjectInitCommandTemplate() },
-    // 生成侧套件（init）：project-init 第 11 步委派的前后端单侧技能蒸馏（可独立调用）
+    // 生成侧套件（init）：统一维度蒸馏入口 + 两个维度筛选快捷入口
+    { skill: getProjectSkillGenSkillTemplate(), command: getProjectSkillGenCommandTemplate() },
     { skill: getFrontendSkillGenSkillTemplate(), command: getFrontendSkillGenCommandTemplate() },
     { skill: getBackendSkillGenSkillTemplate(), command: getBackendSkillGenCommandTemplate() },
     // 迁移套件（impl）：迁移后一致性检查 + 一站式迁移编排

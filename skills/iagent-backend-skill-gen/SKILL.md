@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:bf6cc8864c6cf02eae27771106c0539be8d77f41061ead322149eda4615faace"
+  generatedFingerprint: "sha256:185963ad7738401ab99168c1d76ea25df73f9fb57c405aaade154e6bc3f843d6"
 ---
 
 生成服务端维度技能（dimension: service）—— 读取证据 → 维度关注点逐条采集 → 生成维度技能 → C1-C6 自检 → 双态注册。
@@ -17,7 +17,7 @@ metadata:
 
 **调用形态双态**：本技能可被**独立调用**（用户直接发起），也可被 `iagent-project-init` **委派**。两种形态共用同一蒸馏协议；差异仅在注册归属（见第 6 步）。
 
-**输入**：`/iagent:backend-skill-gen`（独立调用，目标项目为当前项目根）；被委派时委派输入含 `integration-mode: project-init` 标记与 Stage Envelope 式最小输入（扫描基线路径 / 五类文档路径 / config 路径 / 输出路径 / 覆盖矩阵结论），MUST NOT 依赖内联制品正文。
+**输入**：`/iagent:backend-skill-gen`（独立调用，目标项目为当前项目根）；被委派时委派输入含 `integration-mode: project-init` 标记与 Stage Envelope 式最小输入（扫描基线路径 / 五类文档路径 / config 路径 / 输出路径 / 生成计划中的该维度条目），MUST NOT 依赖内联制品正文。优先消费 `iagent skills --plan --json` 的维度条目，自行重算仅作降级。
 
 > 全程**非阻断**：任一步失败记 WARN 并继续，MUST NOT 使流程以失败收场。
 
@@ -26,7 +26,7 @@ metadata:
 ### 1. 读取证据
 
 - 优先读 `.iagent/scan-baseline.json` 的 `signals` / `candidates` / `signals.languages` / `projectType`（`skipped` / `failures` 计数 MUST 呈现，跳过所致 ≠ 项目无该内容）；缺失或无法解析时记 WARN 降级为机械探测（Glob / Grep / Read），MUST NOT 终止
-- 复用五类 `docs/project/` 文档、`AGENTS.md` 与 `.iagent/config.yaml` 的 `context` 段；CodeGraph 索引可用时用 `codegraph_explore` 获取分层与调用链结构，不可用时改用 Glob / Grep / Read，MUST NOT 阻断
+- 复用五类 `docs/project/` 文档、`AGENTS.md` 与 `.iagent/config.yaml` 的 `context` 段；CodeGraph 索引可用时用 `codegraph_explore` 获取组件与调用链结构，不可用时改用 Glob / Grep / Read，MUST NOT 阻断
 
 **CodeGraph 任务后状态归还（本技能不执行清理命令：只读降级）**：
 - 本技能无 `Bash(iagent:*)` 权限：任务收尾不调用清理命令，按只读判定继续；MUST NOT 为清理扩大白名单。

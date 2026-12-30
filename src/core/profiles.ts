@@ -60,7 +60,7 @@ export const DEPS: Record<string, readonly string[]> = {
     'spec-apply': ['test'],
     'spec-archive': ['spec-verify'],
     'spec-bulk-archive': ['spec-verify'],
-    'project-init': ['frontend-skill-gen', 'backend-skill-gen'],
+    'project-init': ['project-skill-gen'],
     'migration': ['feature-doc', 'migration-check'],
     'workflow': ['spec-explore', 'spec-propose', 'spec-verify-proposal', 'proposal-review', 'spec-apply', 'spec-archive'],
     'auto-workflow': ['spec-explore', 'spec-propose', 'spec-verify-proposal', 'proposal-review', 'spec-apply', 'spec-archive'],

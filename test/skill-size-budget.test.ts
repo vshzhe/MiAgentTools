@@ -195,7 +195,7 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //   - 2026-12-29 improve-explore-analysis-followup：spec_propose +175（Step 0.7 增加 Exploration Depth
         //     最小只读消费指针；来自 tasks 2.3 的规格依据功能新增，主文件最小增量）
         const FROZEN: Record<string, number> = {
-            iagent_debug: 20947,
+            iagent_debug: 22373,
             iagent_spec_apply: 20356,
             iagent_project_init: 22419,
             iagent_spec_propose: 20913,
@@ -205,7 +205,7 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_auto_workflow: 17817,
             iagent_spec_verify_proposal: 14363,
             iagent_feature_doc: 12737,
-            iagent_migration: 12796,
+            iagent_migration: 14051,
             iagent_proposal_review: 12961,
             iagent_spec_verify: 11077,
             iagent_migration_check: 10560,
@@ -214,8 +214,8 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
             iagent_spec_explore: 9357,
             iagent_test: 10717,
             iagent_review: 8607,
-            iagent_frontend_skill_gen: 7450,
-            iagent_backend_skill_gen: 6952,
+            iagent_frontend_skill_gen: 7502,
+            iagent_backend_skill_gen: 7007,
             iagent_spec_update: 5523,
             iagent_commit: 3310,
         };
@@ -306,8 +306,8 @@ describe('探索协议渐进披露拆分（improve-explore-analysis-refine2）',
         expect(refs.get('references/exploration-structure.md')).toContain('## 功能实现细节');
         expect(refs.get('references/exploration-codegraph.md')).toContain('1.2.2.5 探索深度分级');
         expect(refs.get('references/exploration-codegraph.md')).toContain('### 1.2.3 CodeGraph 深度分析');
-        expect(explore.instructions.split('\n').length).toBe(164);
-        expect(explore.instructions.length).toBe(8482);
+        expect(explore.instructions.split('\n').length).toBe(163);
+        expect(explore.instructions.length).toBe(8111);
         const content = generateSkillContent(explore, 'snapshot').fileContent;
         expect(content.split('\n').length).toBeLessThanOrEqual(250);
     });

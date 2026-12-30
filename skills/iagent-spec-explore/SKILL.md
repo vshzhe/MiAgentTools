@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:922611f6bbfa40af01f9cb104053b16960390769714644bcaf654e56454037c0"
+  generatedFingerprint: "sha256:4049e04326cb8af56f9df89cfff3fda9696644d0cd1fb2a117ebb4a68dc73eed"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -28,14 +28,13 @@ metadata:
 - 对比："这个场景用 postgres 还是 sqlite"
 - 什么都不带（仅进入探索模式）
 
-**委托模式（delegation mode）**：编排器可传 `mode=interactive|delegated` 与 `gate-skip=design-confirmation`。`delegated` 模式执行强制检查点体系并输出**结构化回执**（`phase` / `status` / 产物位置 / 下一步允许动作 / 失败原因），MUST NOT 自行进入提案或实现；回执是**中间状态**——当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合。`interactive`（默认）保持下方立场式设计不变。`auto-mode=true` 仅等价于门承载轴，MUST NOT 视为 `mode=delegated` 的别名。
+**委托模式（delegation mode）**：编排器可传 `mode=interactive|delegated`。`delegated` 模式执行强制检查点体系并输出**结构化回执**（`phase` / `status` / 产物位置 / 下一步允许动作 / 失败原因），MUST NOT 自行进入提案或实现；回执是**中间状态**——当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合。`interactive`（默认）保持下方立场式设计不变。
 
-**委托模式契约（双轴正交，不可互换）**
+**委托模式契约（只描述执行归属）**
 
-- 轴一 `mode`（执行归属；指“委托模式 delegation mode”，MUST NOT 与宿主原生 `mode` 字段混同）：`interactive` / `delegated`。`delegated` = 抑制结尾停点、抑制被委派技能自身验证、输出结构化回执、**回执后父编排在同一用户回合内继续**、禁止「等待用户确认」停点；**不豁免任何业务确认门**。
-- 轴二 `gate-skip=<gate-id>`（门承载；概念轴名 `gate-policy` 不是参数键）：声明已由父级确认的门，当前取值 `design-confirmation`；未知 gate id 拒绝或忽略并记 WARN。
-- `auto-mode=true` **仅**映射到门承载轴（≡ `gate-skip=design-confirmation`），`mode` 保持调用方原值；MUST NOT 视为 `mode=delegated` 的等价别名。
-- 两轴正交：仅传 `mode=delegated` 时设计确认门等业务门照常触发；仅传 `gate-skip` 时停点与自验证照常生效。
+- `mode`：`interactive` / `delegated`。`delegated` = 抑制结尾停点、抑制被委派技能自身验证、输出结构化回执、**回执后父编排在同一用户回合内继续**。
+- 委托模式不豁免任何确认门。门是否已授权只看运行记录；阶段调用不携带“跳过门”参数。
+- 父编排传 `run=<id>` 供阶段查询运行状态；阶段技能通过 `iagent spec run gate-check` 判断自身门是否已授权。
 
 ## ⛔ GATE PROTOCOL — ACTIVE
 

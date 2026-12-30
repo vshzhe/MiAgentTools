@@ -19,6 +19,7 @@ import {
     renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
 import { BRANCH_ISOLATION_FULL, renderAutoMergeSection, renderWorktreeEntry } from '../branch-isolation.js';
+import { renderRunProtocol } from '../run-record-protocol.js';
 import {
     LESSONS_PROTOCOL_FULL,
     LESSONS_PROTOCOL_REFERENCE,
@@ -267,6 +268,8 @@ ${GATE_PROTOCOL_PREAMBLE}
 
 ${renderGateWhitelistSection()}
 
+${renderRunProtocol()}
+
 ---
 ## Startup
 
@@ -315,6 +318,12 @@ ${renderGateWhitelistSection()}
 ## 执行方式与增量复验（强制）
 
 investigate / verify-close 内联；fix（修复 + 编译检查 + 范围内测试）由主 agent 内联执行，共用既有重试预算（≤3）；iagent_test 由主 agent 内联调用。增量复验：验证 FAIL 修复后**在同一主上下文**按 fixDiff 与上轮 reportPath 增量重跑清单，禁止新开验证代理、禁止全量重读；禁止 resume 充当复验（contextReplay=true 记 WARN）；循环上限 3 次。verify-close 内验证 / 复查均为内联（覆盖 D1-D10 + B1-B7 清单，每条结论带 \`文件:行\` 证据）。内联前先读 handoff 包「## 制品清单」并按锚点增量读取，回执写 readScope；「## 阶段结论」5 列（tokens 不可得填 —）。
+
+**运行记录阶段映射（强制）**：调试与变更流水线共用同一运行内核。开始调试时运行 \`iagent spec run start --workflow debug --run <id>\`（变更名未定，先不传 \`--change\`）；2.3.5 判定出 \`changeName\` 后运行 \`iagent spec run set-change --run <id> --name <change>\`。
+- **investigate**（Phase 1–3 与 2.4 合并包）：进入排查前 \`run enter --stage investigate\`；2.4 的「诊断 + 方案」合并包确认后，运行 \`iagent spec run approve --stage investigate --gate diagnostic-confirmation\`，再 \`run complete --stage investigate --status passed\`。未确认或证据不足时保持 \`blocked\`，不得进入修复。
+- **fix**（Phase 4）：\`run enter --stage fix\`；2.4 合并包已确认方案时，把 \`fix-option-confirmation\` 记为确认（\`approve\`），回退路径存在多个可行方案时等待用户选择后再 \`approve\`。修复与回归测试完成、编译通过后 \`run complete --stage fix --status passed\`。
+- **verify-close**（Phase 5–7）：\`run enter --stage verify-close\`；验证、深度复查与分支合并收束后 \`run complete --stage verify-close --status passed\`，失败则保持失败/阻塞并报告。
+- 阶段门与证据以 \`run show\` 为准；现有 2.4 合并包等用户交互仍照常执行，同一确认只记一次。
 
 ## Phase 1: 复现（双轨入口：默认复现优先，证据优先为条件轨道）
 
@@ -427,7 +436,7 @@ ${renderWorktreeEntry('Phase 4 修复前', '<keyword>', 'iagent/debug-<keyword>'
 
 ### 4.0.5 修复循环的执行形态（主 agent 内联，强制）
 
-- **执行方式**：fix 阶段由**主 agent 内联**执行（\`executionMode=inline\`）—— 修复、编译检查与范围内测试均由同一主上下文完成，MUST NOT 为修复派生 Agent 子代理；兼容窗内旧 \`subagent\` 回执记 deprecation WARN 并允许推进（下个 major 收紧为仅 \`inline\`）。
+- **执行方式**：fix 阶段由**主 agent 内联**执行（\`executionMode=inline\`）—— 修复、编译检查与范围内测试均由同一主上下文完成，MUST NOT 为修复派生 Agent 子代理。
 - **按 bug 顺序处理**：循环内每个 bug 依次在同一上下文修复与验收；同一文件被多个 bug 触及时 MUST 串行处理，不并发写入同一文件。
 - **共享读取范围**：主 agent 只读「\`investigation-digest\` 摘要 + 本 bug 清单 + 文件归属」与 handoff 包命中范围，MUST NOT 全量重读已覆盖制品或重跑已覆盖的 CodeGraph 查询。
 - **共用重试预算**：修复、编译检查与范围内测试共用既有预算（≤3 次）；超限暂停并报告剩余错误（含 \`文件:行\`），MUST NOT 静默通过。

@@ -130,18 +130,15 @@ describe('词汇渲染函数', () => {
         expect(renderGateSkipOption(GATE_SKIP_IDS)).toBe('gate-skip=design-confirmation');
     });
 
-    it('renderDelegationModeContract 含两轴说明与不可互换声明', () => {
+    it('renderDelegationModeContract 只描述执行归属并指向运行记录门检查', () => {
         const text = renderDelegationModeContract();
-        // 轴一与轴二词汇来自常量
         expect(text).toContain('mode');
         expect(text).toContain('interactive');
         expect(text).toContain('delegated');
-        expect(text).toContain('gate-skip');
-        expect(text).toContain('design-confirmation');
-        // 不可互换与门不豁免
-        expect(text).toContain('MUST NOT 视为');
-        expect(text).toContain('不豁免任何业务确认门');
-        // 与宿主原生 mode 字段区分
-        expect(text).toContain('MUST NOT 与宿主原生');
+        expect(text).toContain('不豁免任何确认门');
+        expect(text).toContain('gate-check');
+        expect(text).toContain('run=<id>');
+        expect(text).not.toContain('gate-skip');
+        expect(text).not.toContain('auto-mode');
     });
 });

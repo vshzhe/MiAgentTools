@@ -13,20 +13,7 @@
  * 由 test/template-consistency.test.ts『指令正文派生覆盖度可观测』锁定）。
  */
 import type { SkillTemplate, CommandTemplate } from '../types.js';
-import { GIT_CLI, CODEGRAPH_CLI, CODEGRAPH_MCP, EGO_BROWSER_CLI, skillDelegation, SUBAGENT_DISPATCH } from '../tool-whitelist.js';
-import {
-    SKILL_DISTILL_EVIDENCE_RULE,
-    SKILL_DISTILL_EVIDENCE_DEPTH,
-    SKILL_DISTILL_PRODUCT_SHAPE,
-    SKILL_DISTILL_CHECKLIST_C1_C6,
-    SKILL_DISTILL_EXISTING_HANDLING,
-    SKILL_DISTILL_SECURITY_BAN,
-    SKILL_DISTILL_COVERAGE_RULE,
-    SKILL_DISTILL_SELFCHECK_RULE,
-    SKILL_DISTILL_SELFCHECK_LOOP,
-    SKILL_DISTILL_SCORE_REPORT,
-    renderDimensionFocusPoints,
-} from '../skill-distill.js';
+import { GIT_CLI, CODEGRAPH_CLI, CODEGRAPH_MCP, EGO_BROWSER_CLI, skillDelegation } from '../tool-whitelist.js';
 import {
     CODEGRAPH_BUSY_LADDER,
     CODEGRAPH_CALL_DISCIPLINE,
@@ -196,9 +183,7 @@ export function getProjectInitSkillTemplate(): SkillTemplate {
             ', ' +
             CODEGRAPH_MCP +
             ', ' +
-            skillDelegation(['feature_doc', 'frontend_skill_gen', 'backend_skill_gen']) +
-            ', ' +
-            SUBAGENT_DISPATCH,
+            skillDelegation(['feature_doc', 'project_skill_gen']),
         type: 'init',
         instructions: `初始化项目 —— 读扫描基线 → 五类语义扫描 → 逐份确认 → 落盘 → 回写 context → 蒸馏规则。
 
@@ -407,70 +392,18 @@ ${renderCodegraphReleaseProtocol({ withCli: true })}
 - **非阻断**：读取失败 / 写入失败记 WARN 并继续第 11 步，MUST NOT 中断初始化
 - **不新增委派与工具授权**：本步骤只用 Read / Grep / Write（及既有 Bash 白名单）
 
-### 11. 项目维度技能蒸馏（编排）
+### 11. 项目维度技能蒸馏（统一入口委派）
 
 第 10.5 步**完成之后**执行（固定顺序：五类文档 → \`AGENTS.md\` → \`context\` → 规则蒸馏 → config rules 对齐 → 技能蒸馏）。全程**非阻断**：任一步失败记 WARN 并继续，MUST NOT 中断初始化。
 
-本步骤为**编排者**：分域单位是**维度**（8 个，定义单一源 \`src/core/skill-coverage.ts\` 的 \`SKILL_DIMENSION_DEFS\`），不是「前端 / 后端」。两个生成侧技能承担其中两个维度，其余 6 个跨切维度由本步骤内联承担；**每个维度恰好一个执行者**，MUST NOT 两个执行者写同一维度文件。
+本步骤只做编排，**不得内联生成维度技能**：所有维度由唯一入口 \`iagent_project_skill_gen\` 生成。
 
-**固定执行顺序（MUST NOT 重排）**：
-
-1. **读取扫描基线**（第 1 步已读，此处复用；须取 \`projectType\` 与 \`signals.languages\`）
-2. **项目类型判定**：基线含 \`projectType\` 时直接复用；缺失（旧基线 / 不可解析）时按 \`src/core/project-type.ts\` 的判定规则用已读信号判定一次并记 WARN。项目类型 MUST 来自确定性判定，AI MUST NOT 自行编造
-3. **取覆盖矩阵**：\`resolveCoverage(projectType, apps?)\` → 逐维度 \`{ status, owner, focusPoints }\`；类型为 \`unknown\` 时回退**通用维度集**（全部 \`conditional\`）并记 WARN，MUST NOT 阻断。\`projectType=monorepo-multi-app\` 时 MUST 逐个 app 判定后按 \`apps\` 传入取**并集**（任一 app 适用即适用；冲突取较强判定并记 WARN）；未传 \`apps\` 会退化为静态矩阵并记 WARN，MUST NOT 当作已按 app 判定
-4. **按执行者分派**：
-   - \`frontend\` 维度（\`owner=frontend-skill-gen\`）→ 委派 \`iagent_frontend_skill_gen\`
-   - \`service\` 维度（\`owner=backend-skill-gen\`）→ 委派 \`iagent_backend_skill_gen\`
-   - 其余 6 个维度（\`owner=project-init\`：\`domain\` / \`architecture\` / \`data-contracts\` / \`integration\` / \`testing\` / \`build-release\`）→ 本步骤**内联**执行
-   - \`status=not-applicable\` 的维度 MUST NOT 被派发，只记报告（含矩阵给出的依据）
-5. **逐维度处理**（每个维度独立走完）：证据采集 → 生成候选 → C1-C6 自检 → 已存在处理（逐份确认 + 人工域逐字保留）→ 写入
-6. **单点串行注册**：全部维度完成后由本步骤统一写 \`.iagent/config.yaml\` 的 \`skills:\` 段 —— \`frontend\` 维度 → frontend 组、\`service\` 维度 → backend 组、其余维度 → **project 组**；条目 MUST 写**裸名**（文件名主干，如 \`frontend-design\`，对应 \`.iagent/skills/<name>.md\`），MUST NOT 写路径形态（\`.iagent/skills/<name>.md\` 会被当成裸名拼成重复路径而读不到文件）。
-   - **写回语义**：注册 = 逐条追加、移除 = 逐条删除；均走逐行段替换，只改目标条目行，段外注释、空行与未知配置段 MUST 逐字保留；MUST NOT 重新序列化 YAML，MUST NOT 用整段替换丢弃未参与本次操作的既有条目。
-   - 注册失败记 WARN，不回滚已生成文件。
-7. **声明对账与逐份确认**（注册之后、覆盖清单之前）：
-   - 读取 \`iagent skills --json\` 的 \`declarationAudit\`：\`missing\` = 声明了但解析不到文件，\`undeclared\` = 文件存在但未声明。
-   - \`missing\` 非空时**逐份**呈现（角色 + 名称 + 「文件不存在」），取得选择：「移除声明」/「保留」。
-   - 「移除声明」→ 调用 \`iagent skills --prune <name>\`（只接受缺失声明，其余整批拒绝）；失败记 WARN 继续。
-   - 「保留」→ 声明不动，记 WARN 并写明理由。
-   - \`undeclared\` 非空时**仅报告**，MUST NOT 自动写入 \`skills:\` 段。
-   - 本子步骤 MUST NOT 删除或改写任何技能文件；「存量侧别技能 MUST NOT 删除或改写」只约束文件，不约束声明条目。
-   - 读取 \`declarationAudit\` 失败记 WARN 并继续，MUST NOT 中断初始化。
-8. **落盘覆盖清单**：写 \`.iagent/skill-coverage.json\`（结构见 \`src/core/skill-coverage.ts\` 的 \`writeCoverage\`）；写失败记 WARN 并继续
-9. **汇总报告**（见下）
-
-- **委派输入（Stage Envelope 最小输入）**：只传路径与结构化字段 —— \`integration-mode: project-init\` 标记、扫描基线路径、五类文档路径、\`.iagent/config.yaml\` 路径、输出路径、该维度的 \`focusPoints\`；MUST NOT 内联制品正文或蒸馏协议全文（被委派技能自带同源协议）。被委派的生成侧 MUST NOT 写 \`.iagent/config.yaml\`（注册归第 6 步单点承担）。
-- **并发派发**：宿主具备子代理派发能力时，两个生成侧维度同回合并发派发（MUST NOT 串行等待）；派发失败自动重试一次，仍失败 → 该维度降级内联（见下）。
-- **降级路径（非并发）**：宿主无子代理派发能力，或某维度派发重试仍失败 → 主 agent 按下方共享蒸馏协议**串行内联**执行该维度，并在报告标注「降级路径（非并发）」；降级 MUST NOT 被表述为已并发委派完成。
-- **共享蒸馏协议（全部维度适用：委派时由生成侧自带同源协议，内联时逐步执行）**：
-
-${SKILL_DISTILL_EVIDENCE_RULE}
-
-${SKILL_DISTILL_EVIDENCE_DEPTH}
-
-${SKILL_DISTILL_PRODUCT_SHAPE}
-
-${SKILL_DISTILL_CHECKLIST_C1_C6}
-
-${SKILL_DISTILL_EXISTING_HANDLING}
-
-${SKILL_DISTILL_SECURITY_BAN}
-
-${SKILL_DISTILL_COVERAGE_RULE}
-
-${SKILL_DISTILL_SELFCHECK_RULE}
-
-${SKILL_DISTILL_SELFCHECK_LOOP}
-
-${SKILL_DISTILL_SCORE_REPORT}
-
-- **维度关注点（逐条采集，全部回答；无证据标「不适用 + 探测依据」）**：
-
-${renderDimensionFocusPoints()}
-
-- **单维度失败隔离**：某维度失败或证据不足 → 该维度标 \`not-applicable\` / \`failed\` 并写明原因，其余维度继续完成；注册只登记成功维度。
-- **证据判定泛化**：原「单侧缺失」语义泛化为「单维度缺失」—— 单维度证据不足 MUST NOT 影响其他维度生成。
-- **汇总报告**：项目类型与置信度、逐维度状态（\`generated\` / \`not-applicable\` / \`skipped\` / \`failed\` / \`legacy\`）与产出文件、C1-C6 结论、设计模板清单（\`frontend\` 维度）、不适用项依据、覆盖复核摘要（\`expected\` / \`missing\` / \`notApplicable\` / \`legacy\` 计数）、降级与失败原因、冲突项。
-- **覆盖复核**：报告须给出 \`iagent skills --json\` 复核要点 —— \`missing\` 非空时列出缺失维度与期望路径；\`legacy\` 列出存量侧别技能（如 \`frontend-design.md\` / \`backend-design.md\`），MUST NOT 删除或改写它们。
+1. 运行 \`iagent skills --plan --json\`，把计划作为唯一维度输入（\`action\` / \`applicability\` / \`focusPoints\` / \`targetPath\`）；MUST NOT 自行推导覆盖矩阵。\`not-applicable\` 跳过并记依据，\`generated\` 不重复生成，\`needs-evidence\` 由生成入口按证据判定，\`generate\` 处理。
+2. 委派 \`iagent_project_skill_gen\`（\`mode=delegated\`、\`integration-mode: project-init\`，以 Stage Envelope 最小输入传计划路径与基线路径，MUST NOT 内联制品正文）。一次调用处理计划中全部待生成维度，每个维度恰好一个写入者；MUST NOT 再按维度拆给多个生成技能。入口不可用时记 WARN 并跳过技能蒸馏，其余初始化继续。
+3. **单点串行注册**：全部维度完成后由本步骤统一写 \`.iagent/config.yaml\` 的 \`skills:\` 段 —— \`frontend\` → frontend 组、\`service\` → backend 组、其余 → project 组；条目写裸名（文件名主干）。注册 = 逐条追加、移除 = 逐条删除；均采用逐行段替换，保留注释、空行与其他段，MUST NOT 重新序列化 YAML，MUST NOT 用整段替换丢弃未参与本次操作的既有条目；注册失败记 WARN，不回滚已生成文件。
+4. **声明对账**：读取 \`iagent skills --json\` 的 \`declarationAudit\`，区分 \`missing\` / \`undeclared\`；\`missing\` 逐份确认「移除声明」/「保留」（移除走 \`iagent skills --prune <name>\`，保留记 WARN 并写明理由），\`undeclared\` 仅报告、MUST NOT 自动写入。读取 \`declarationAudit\` 失败记 WARN 并继续。本步骤只约束技能文件，不约束「存量侧别技能 MUST NOT 删除或改写」的声明条目。
+5. **覆盖清单**：运行 \`iagent skills --sync-coverage --json\`，由扫描基线与磁盘产物对账落盘 \`.iagent/skill-coverage.json\`；失败记 WARN 继续，不手工编造证据状态。
+6. **汇总报告**：项目类型、逐维度状态与产出文件、C1-C6 与自校验结论、设计模板清单（frontend）、不适用依据、覆盖复核摘要（expected / missing / notApplicable / legacy）、降级与失败原因。存量侧别技能只报告，MUST NOT 删除或改写。
 
 ## 参考文件（references/）
 

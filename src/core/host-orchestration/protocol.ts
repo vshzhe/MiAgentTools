@@ -52,6 +52,13 @@ export interface GateSpec {
     /** 门未通过时是否阻塞后续阶段（默认 true） */
     blocking?: boolean;
     /**
+     * 门在阶段边界的位置：
+     *   - `enter`：进入本阶段前确认（如实现、归档前的确认）；
+     *   - `exit`：完成本阶段工作后、离开前确认（如探索范围确认）。
+     * 缺省按既有语义由调用方决定；运行内核按 `exit` 解释缺省值。
+     */
+    timing?: 'enter' | 'exit';
+    /**
      * 条件门标识（可选）。
      *
      * 未声明时保持既有静态门行为（`blocking ?? true` + 门确认）；
@@ -73,12 +80,23 @@ export type GateWhitelistId =
     | 'archive-confirmation'
     | 'destructive-change';
 
+/**
+ * 门的性质。
+ *
+ * - `quality`：由确定性规则或命令结果裁决，不允许按运行策略自动通过；
+ * - `consent`：需要用户同意，其中例行项可由用户在启动自动运行时一次性预授权；
+ * - `safety`：不可逆动作前的逐次确认，不能预授权。
+ */
+export type GateKind = 'quality' | 'consent' | 'safety';
+
 /** 白名单条目：类别标识 + 锚点集合 + 是否可条件豁免 */
 export interface GateWhitelistEntry {
     /** 类别标识 */
     id: GateWhitelistId;
     /** 人读类别名（供模板渲染） */
     label: string;
+    /** 门的性质（决定是否可由运行策略预授权） */
+    kind: GateKind;
     /**
      * 锚点集合：该类别覆盖的阶段门 id 或技能内动作（一对多）。
      *
@@ -99,6 +117,7 @@ export const GATE_WHITELIST: readonly GateWhitelistEntry[] = [
     {
         id: 'requirement-clarification',
         label: '需求澄清（需求 / 方案歧义）',
+        kind: 'consent',
         anchors: [
             'prompt-gate',
             'grill-batch-confirmation',
@@ -112,24 +131,28 @@ export const GATE_WHITELIST: readonly GateWhitelistEntry[] = [
     {
         id: 'flow-final-confirmation',
         label: '功能流程图门（流程基准确认）',
+        kind: 'consent',
         anchors: ['flow-final-confirmation'],
         conditional: false,
     },
     {
         id: 'implementation-bridge',
         label: '实现 + 测试桥',
+        kind: 'consent',
         anchors: ['implementation-bridge'],
         conditional: false,
     },
     {
         id: 'archive-confirmation',
         label: '归档桥',
+        kind: 'safety',
         anchors: ['archive-confirmation'],
         conditional: false,
     },
     {
         id: 'destructive-change',
         label: '破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）',
+        kind: 'safety',
         anchors: [],
         conditional: false,
     },

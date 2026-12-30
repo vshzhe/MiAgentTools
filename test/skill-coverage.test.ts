@@ -54,12 +54,10 @@ describe('维度集合定义', () => {
         }
     });
 
-    it('执行者划分固定：frontend / service 归生成侧，其余归 project-init', () => {
+    it('所有维度归统一生成入口 project-skill-gen', () => {
         const owners = Object.fromEntries(SKILL_DIMENSION_DEFS.map((dim) => [dim.id, dim.owner]));
-        expect(owners.frontend).toBe('frontend-skill-gen');
-        expect(owners.service).toBe('backend-skill-gen');
-        for (const id of ['domain', 'architecture', 'data-contracts', 'integration', 'testing', 'build-release']) {
-            expect(owners[id], id).toBe('project-init');
+        for (const id of ['domain', 'architecture', 'data-contracts', 'frontend', 'service', 'integration', 'testing', 'build-release']) {
+            expect(owners[id], id).toBe('project-skill-gen');
         }
     });
 

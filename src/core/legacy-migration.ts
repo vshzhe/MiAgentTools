@@ -147,6 +147,7 @@ export const LEGACY_WORKFLOW_ID_MAP: Readonly<Record<string, string>> = {
     'spec-verify': 'spec-verify',
     'spec-verify-proposal': 'spec-verify-proposal',
     // 生成侧套件为新增能力（无旧前身）：同名透传保持「映射目标 == 注册表指令 id 集」锁不变
+    'project-skill-gen': 'project-skill-gen',
     'frontend-skill-gen': 'frontend-skill-gen',
     'backend-skill-gen': 'backend-skill-gen',
     // spec-update 为新增能力（无旧前身）：同名透传保持同一映射不变量

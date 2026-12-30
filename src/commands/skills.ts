@@ -20,6 +20,10 @@ import {
 } from '../core/project-skills.js';
 import { removeSkillFromConfig } from '../core/project-config.js';
 import { SKILL_DIMENSIONS } from '../core/skill-coverage.js';
+import {
+    buildSkillGenerationPlan,
+    renderSkillGenerationPlan,
+} from '../core/skill-generation-plan.js';
 
 export type { ProjectSkillsOutput } from '../core/project-skills.js';
 
@@ -92,11 +96,17 @@ export function buildSkillsCommand(): Command {
         .option('--dimension <dimension>', `按维度筛选（合法值：${SKILL_DIMENSIONS.join(' / ')}）`)
         .option('--sync-coverage', '由扫描基线与技能枚举对账并落盘 .iagent/skill-coverage.json')
         .option('--score', '只输出维度技能的自校验评分表（含缺陷明细）')
+        .option('--plan', '输出项目维度技能的确定性生成计划（不改文件）')
         .option('--prune <names>', '移除缺失声明（仅限文件不存在的声明；逗号分隔；其余整批拒绝）')
         .action((options: {
             json?: boolean; phase?: string; scope?: string; dimension?: string;
-            syncCoverage?: boolean; score?: boolean; prune?: string;
+            syncCoverage?: boolean; score?: boolean; prune?: string; plan?: boolean;
         }) => {
+            if (options.plan === true) {
+                const plan = buildSkillGenerationPlan(process.cwd());
+                console.log(options.json === true ? JSON.stringify(plan, null, 2) : renderSkillGenerationPlan(plan));
+                return;
+            }
             const filter: ProjectSkillFilter = {};
             if (options.phase !== undefined) {
                 if (!(SKILL_PHASES as readonly string[]).includes(options.phase)) {

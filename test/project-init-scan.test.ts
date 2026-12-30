@@ -7,6 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { getProjectInitSkillTemplate } from '../src/core/templates/workflows/project-init.js';
+import { getSkillTemplates } from '../src/core/templates/registry.js';
 
 const template = getProjectInitSkillTemplate();
 const body = template.instructions;
@@ -208,19 +209,20 @@ describe('project-init 参考文件与白名单', () => {
         expect(body).not.toContain('### 表格形态');
     });
 
-    it('allowedTools 含 CodeGraph MCP、Skill 委派与子代理派发条目，且无星号通配', () => {
+    it('allowedTools 含 CodeGraph MCP 与统一生成入口委派，且无星号通配', () => {
         const entries = parseEntries(template.allowedTools);
         expect(entries).toContain('mcp__codegraph');
         expect(entries).toContain('mcp__codegraph__codegraph_status');
         // 委派条目为 canonical 宿主技能 ID（入参裸名由 skillDelegation 归一化）；
         // 裸名 / 下划线形态是永不放行的死条目
         expect(entries).toContain('Skill(iagent-feature-doc)');
-        expect(entries).toContain('Skill(iagent-frontend-skill-gen)');
-        expect(entries).toContain('Skill(iagent-backend-skill-gen)');
+        expect(entries).toContain('Skill(iagent-project-skill-gen)');
+        expect(entries).not.toContain('Skill(iagent-frontend-skill-gen)');
+        expect(entries).not.toContain('Skill(iagent-backend-skill-gen)');
         expect(template.allowedTools).not.toContain('Skill(*)');
-        // 第 11 步编排确有子代理派发动作 → Agent, Task 双写条目（新旧运行时兼容）
-        expect(entries).toContain('Agent');
-        expect(entries).toContain('Task');
+        // 第 11 步不再并发派发子代理
+        expect(entries).not.toContain('Agent');
+        expect(entries).not.toContain('Task');
         // 只读探查手段按正文实际使用保留
         expect(entries).toContain('Read');
         expect(entries).toContain('Glob');
@@ -239,19 +241,19 @@ describe('project-init 参考文件与白名单', () => {
 });
 
 describe('project-init 技能正文：第 11 步技能蒸馏编排', () => {
-    it('委派两侧生成侧技能 + Stage Envelope 最小输入（不内联制品正文）', () => {
-        expect(body).toContain('iagent_frontend_skill_gen');
-        expect(body).toContain('iagent_backend_skill_gen');
+    it('委派统一生成入口 + Stage Envelope 最小输入（不内联制品正文）', () => {
+        expect(body).toContain('iagent_project_skill_gen');
         expect(body).toContain('integration-mode: project-init');
         expect(body).toContain('Stage Envelope 最小输入');
         expect(body).toContain('MUST NOT 内联制品正文');
+        expect(body).not.toContain('iagent_frontend_skill_gen');
+        expect(body).not.toContain('iagent_backend_skill_gen');
     });
 
-    it('并发派发与重试一次后降级', () => {
-        expect(body).toContain('并发派发');
-        expect(body).toContain('自动重试一次');
-        expect(body).toContain('降级路径（非并发）');
-        expect(body).toContain('MUST NOT 被表述为已并发委派完成');
+    it('一次调用处理全部待生成维度，不再并发拆派', () => {
+        expect(body).toContain('一次调用处理计划中全部待生成维度');
+        expect(body).toContain('每个维度恰好一个写入者');
+        expect(body).toContain('MUST NOT 再按维度拆给多个生成技能');
     });
 
     it('固定顺序保持：技能蒸馏在规则蒸馏与 rules 对齐之后', () => {
@@ -259,34 +261,34 @@ describe('project-init 技能正文：第 11 步技能蒸馏编排', () => {
         expect(body).toContain('config rules 对齐 → 技能蒸馏');
     });
 
-    it('旧内联蒸馏正文无残留（C1-C6 引用走共享常量）', () => {
-        // 共享真源文本仍被引用（插值），但旧版手写段落特征语句 MUST NOT 残留
-        expect(body).toContain('写入前完整性自检 C1-C6');
+    it('project-init 不内联蒸馏协议，细节在统一生成入口', () => {
         expect(body).not.toContain('### 11. 项目前后端技能蒸馏（技能蒸馏）');
         expect(body).toContain('### 11. 项目维度技能蒸馏');
-        expect(body).not.toContain('**自动注册**：写入成功后把条目追加到');
+        expect(body).not.toContain('写入前完整性自检 C1-C6');
+        const generic = getSkillTemplates()
+            .find((entry) => entry.commandId === 'project-skill-gen')?.template.instructions ?? '';
+        expect(generic).toContain('写入前完整性自检 C1-C6');
     });
 
-    it('config 注册单点串行：生成侧不写 config、按维度分组、失败不回滚', () => {
-        expect(body).toContain('MUST NOT 写 `.iagent/config.yaml`');
+    it('config 注册单点串行：按维度分组、保序写入、失败不回滚', () => {
         expect(body).toContain('单点串行注册');
         expect(body).toContain('project 组');
         expect(body).toContain('MUST NOT 重新序列化 YAML');
         expect(body).toContain('不回滚已生成文件');
     });
 
-    it('单维度失败隔离与汇总报告', () => {
-        expect(body).toContain('单维度失败隔离');
-        expect(body).toContain('其余维度继续完成');
-        expect(body).toContain('注册只登记成功维度');
+    it('生成入口负责单维度失败隔离与汇总报告', () => {
+        const generic = getSkillTemplates()
+            .find((entry) => entry.commandId === 'project-skill-gen')?.template.instructions ?? '';
+        expect(generic).toContain('单维度失败记 WARN 并继续其余维度');
+        expect(generic).toContain('维度报告');
         expect(body).toContain('汇总报告');
-        expect(body).toContain('设计模板清单（`frontend` 维度）');
         expect(body).toContain('逐维度状态');
     });
 
-    it('覆盖清单落盘与覆盖复核摘要', () => {
+    it('覆盖清单由 CLI 对账落盘', () => {
         expect(body).toContain('.iagent/skill-coverage.json');
-        expect(body).toContain('落盘覆盖清单');
+        expect(body).toContain('iagent skills --sync-coverage --json');
         expect(body).toContain('expected');
         expect(body).toContain('missing');
         expect(body).toContain('legacy');

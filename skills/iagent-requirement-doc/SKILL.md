@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: docs
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:da6323e103fb63cdd90a9cf9b80d51fd811ca055f1b6cb60b0c6ce92750147e9"
+  generatedFingerprint: "sha256:afda43cf828d0996f1bea29a6376d236bef359f4f9e82684608619d7d0fe4927"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -53,10 +53,8 @@ metadata:
 
 1. `proposal.md` / `design.md` / `specs/**/*.md` —— OpenSpec Markdown 主真源：Why / What Changes / Capabilities / Impact；Context / Goals / Non-Goals / Decisions / Risks；Requirement + Scenario
 2. `tasks.md`（位于变更目录根）—— 任务分组、页面/表/排期细节
-3. **历史 JSON 降级（WARN，仅存量 / 已归档变更）**：历史 `change.json` / `tasks.json` —— 仅在 Markdown 制品缺失时使用；记 WARN，不影响主流程
 4. **文档元信息指纹（可选）**：优先执行 `iagent spec fingerprint --change <name>`；子命令不可用时读取 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md` 的 `sourceFingerprint`（仅当文件存在且其 `change:` 与当前变更一致）；两者皆不可得时写「未提供」，MUST NOT 自行计算
 
-历史 JSON sidecar（`.iagent/decisions.json`）已废弃 —— MUST NOT 依赖。
 
 ## Step 4: 把内容映射到需求文档章节
 
@@ -79,7 +77,7 @@ metadata:
 - `design.decisions[]` → 渲染为「关键技术决策」表，逐条一行，列为：决策编号(id) / 决策项(title) / 选择方案(choice) / 理由(rationale) / 风险(risks)（不做散文推断）
 - `tasks.md` → 结构化任务数据，用于需求拆解 / 页面设计 / 表结构设计
 - `proposal.capabilities` + `specs[].operations[].scenarios` → capability→scenario 映射，用于场景分组与验收标准
-- Markdown 制品缺失 → 回退到历史 JSON，只读（记 WARN）
+- Markdown 制品缺失 → 停止并提示运行 `iagent spec migrate`（不直接读取第二套格式）
 
 ## Step 5: 技术栈探测（通用规则）
 

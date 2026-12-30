@@ -33,7 +33,7 @@ const EXPLORE_PHASE: PhaseSpec = {
     execution: { allowed: ['inline'] },
     handoff: ['explorationFile', 'promptBaseline', 'flowBaseline', 'flowBaselineConfirmed', 'paperTrailStatus', 'pendingSymbols'],
     receipt: RECEIPT,
-    gate: { id: 'flow-final-confirmation', blocking: true },
+    gate: { id: 'flow-final-confirmation', blocking: true, timing: 'exit' },
     retry: { maxAttempts: 2, on: ['delegation-failed', 'handoff-incomplete'] },
 };
 
@@ -75,7 +75,7 @@ const APPLY_PHASE: PhaseSpec = {
     // `confirmedGates`：交付桥确认后写入门账本的事实随回执交付（门承载语义，非阶段门 id）
     handoff: ['tasksCompleted', 'compileResult', 'receipts', 'confirmedGates'],
     receipt: RECEIPT,
-    gate: { id: 'implementation-bridge', blocking: true },
+    gate: { id: 'implementation-bridge', blocking: true, timing: 'enter' },
     retry: { maxAttempts: 3, on: ['compile-failed', 'test-failed'] },
 };
 
@@ -88,7 +88,7 @@ const ARCHIVE_PHASE: PhaseSpec = {
     execution: { allowed: ['inline', 'subagent'] },
     handoff: ['archivePath', 'specsSynced'],
     receipt: RECEIPT,
-    gate: { id: 'archive-confirmation', blocking: true },
+    gate: { id: 'archive-confirmation', blocking: true, timing: 'enter' },
     retry: { maxAttempts: 2, on: ['sync-failed'] },
 };
 
@@ -116,7 +116,7 @@ const AUTO_ARCHIVE_PHASE: PhaseSpec = {
     execution: { allowed: ['inline', 'subagent'] },
     handoff: ['archivePath', 'specsSynced'],
     receipt: RECEIPT,
-    gate: { id: 'archive-confirmation', blocking: true },
+    gate: { id: 'archive-confirmation', blocking: true, timing: 'enter' },
     retry: { maxAttempts: 2, on: ['sync-failed'] },
 };
 
@@ -134,7 +134,7 @@ const DEBUG_INVESTIGATE: PhaseSpec = {
     execution: { allowed: ['inline'] },
     handoff: ['rootCause', 'defectChain', 'changeName', 'affectedSymbols', 'fixDecision'],
     receipt: RECEIPT,
-    gate: { id: 'diagnostic-confirmation', blocking: true },
+    gate: { id: 'diagnostic-confirmation', blocking: true, timing: 'exit' },
     retry: { maxAttempts: 2, on: ['investigation-inconclusive'] },
 };
 
@@ -148,7 +148,7 @@ const DEBUG_FIX: PhaseSpec = {
     execution: { allowed: ['inline', 'subagent'] },
     handoff: ['fixApplied', 'regressionTests'],
     receipt: RECEIPT,
-    gate: { id: 'fix-option-confirmation', blocking: true, condition: 'multiple-fix-options' },
+    gate: { id: 'fix-option-confirmation', blocking: true, condition: 'multiple-fix-options', timing: 'enter' },
     retry: { maxAttempts: 3, on: ['compile-failed', 'test-failed'] },
 };
 
@@ -188,7 +188,7 @@ const MIGRATION_CHECK: PhaseSpec = {
     execution: { allowed: ['inline', 'subagent'] },
     handoff: ['implementation', 'migrationReport', 'fixes'],
     receipt: RECEIPT,
-    gate: { id: 'implementation-bridge', blocking: true },
+    gate: { id: 'implementation-bridge', blocking: true, timing: 'enter' },
     retry: { maxAttempts: 3, on: ['compile-failed', 'p0-found', 'p1-found'] },
 };
 
