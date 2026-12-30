@@ -1,9 +1,9 @@
 /**
  * 项目技能蒸馏共享协议（单一真源）。
  *
- * project-init 第 11 步（编排 + 跨切维度内联）与两个生成侧技能模板
+ * 统一维度生成入口（project-skill-gen）与两个维度快捷入口
  * （frontend-skill-gen / backend-skill-gen）引用同一套蒸馏文本，
- * 防止「project-init / 前端侧 / 后端侧」三处各自维护而漂移。
+ * 防止各处各自维护而漂移。
  *
  * 维度化（`skill-distill-coverage` 变更）：分域单位由「前/后端」改为 8 个维度
  * （定义单一源在 `src/core/skill-coverage.ts`），产物形态按维度拆分。

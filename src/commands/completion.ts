@@ -84,7 +84,7 @@ const IAGENT_COMMANDS: {
             fingerprint: ['--change', '--json'],
             conformance: ['--change', '--strict', '--rules-read', '--rules-skip', '--json'],
             validate: ['--change', '--partial', '--artifact', '--conformance', '--ready', '--json'],
-            run: ['--workflow', '--change', '--profile', '--run', '--stage', '--gate', '--json'],
+            run: ['--workflow', '--change', '--profile', '--run', '--stage', '--gate', '--path', '--branch', '--json'],
         },
     },
     {

@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:e0a66f58b117e97981ef9337d9d66379e6aba86125a23839b2227f989b4be33f"
+  generatedFingerprint: "sha256:406ff0f427ab83890fdc8779ce1a58ec986ae1a38f1f00e7173ce5501168c3f4"
 ---
 
 
@@ -41,11 +41,11 @@ metadata:
 ## 门白名单与 MUST NOT 确认清单
 
 **必留门（正向枚举 5 类，缺一即流程安全缺陷）**：
-- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（可按条件豁免）
-- **功能流程图门（流程基准确认）**：flow-final-confirmation（不可豁免）
-- **实现 + 测试桥**：implementation-bridge（不可豁免）
-- **归档桥**：archive-confirmation（不可豁免）
-- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（不可豁免）
+- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（同意门 · 可按条件豁免）
+- **功能流程图门（流程基准确认）**：flow-final-confirmation（同意门 · 不可豁免）
+- **实现 + 测试桥**：implementation-bridge（同意门 · 不可豁免）
+- **归档桥**：archive-confirmation（安全门 · 不可豁免）
+- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（安全门 · 不可豁免）
 
 **MUST NOT 请求确认（非门动作，MUST NOT 被实现为停止点）**：
 - 阶段宣告（如「进入 Phase N」「本阶段开始」）
@@ -61,10 +61,10 @@ metadata:
 
 - 开始前用 `iagent spec run start --workflow <workflow> --change <name> --profile <guided|auto>` 建立记录；同一条变更不要重复建立。
 - 每个阶段进入前运行 `iagent spec run enter --run <id> --stage <stage>`，阶段完成后运行 `iagent spec run complete --run <id> --stage <stage> --status <passed|failed|blocked>`。命令拒绝时不得继续推进，先处理它报告的阻塞项。
-- 编译、测试等质量结论用 `iagent spec run exec --run <id> --stage <stage> --cmd <exe> --arg <arg>` 执行并留证；只有这种 CLI 观察到的退出码能作为质量门证据，执行者的文字断言不能替代。
+- 编译、测试等质量结论用 `iagent spec run exec --run <id> --stage <stage> --name <compile|test> --cmd <exe> --arg <arg>` 执行并留证；只有这种带标签的 CLI 观察退出码能满足 apply 的必需证据，执行者的文字断言不能替代。
 - 需要用户同意的门先由 `iagent spec run show --run <id>` 找出待确认项，展示内容并取得用户明确确认后运行 `approve`；用户拒绝时不写审批。
 - 运行策略只在创建记录时选定，不在阶段调用中临时跳过门。阶段技能不接收“跳过确认”参数。
-- 运行记录是状态源；handoff 包只作阅读视图，不手改其中的门或阶段状态。状态以 `run show` 为准。
+- 运行记录是状态、审批与引用源；handoff 包只作阅读缓存，用 `iagent spec run attach-handoff` 登记路径与指纹，不手改其中的门或阶段状态。分支 / worktree 用 `run attach-branch` 登记。状态以 `run show` 为准。
 
 ---
 ## Startup
@@ -117,7 +117,7 @@ investigate / verify-close 内联；fix（修复 + 编译检查 + 范围内测�
 
 **运行记录阶段映射（强制）**：调试与变更流水线共用同一运行内核。开始调试时运行 `iagent spec run start --workflow debug --run <id>`（变更名未定，先不传 `--change`）；2.3.5 判定出 `changeName` 后运行 `iagent spec run set-change --run <id> --name <change>`。
 - **investigate**（Phase 1–3 与 2.4 合并包）：进入排查前 `run enter --stage investigate`；2.4 的「诊断 + 方案」合并包确认后，运行 `iagent spec run approve --stage investigate --gate diagnostic-confirmation`，再 `run complete --stage investigate --status passed`。未确认或证据不足时保持 `blocked`，不得进入修复。
-- **fix**（Phase 4）：`run enter --stage fix`；2.4 合并包已确认方案时，把 `fix-option-confirmation` 记为确认（`approve`），回退路径存在多个可行方案时等待用户选择后再 `approve`。修复与回归测试完成、编译通过后 `run complete --stage fix --status passed`。
+- **fix**（Phase 4）：进入前先确认方案门——2.4 合并包已确认方案时，先在运行记录里 `approve --stage fix --gate fix-option-confirmation`（记录同一确认，不重复提问）；回退路径存在多个可行方案时必须等待用户选择后再 `approve`。确认完成后才 `run enter --stage fix`。修复与回归测试完成、编译通过后 `run complete --stage fix --status passed`。
 - **verify-close**（Phase 5–7）：`run enter --stage verify-close`；验证、深度复查与分支合并收束后 `run complete --stage verify-close --status passed`，失败则保持失败/阻塞并报告。
 - 阶段门与证据以 `run show` 为准；现有 2.4 合并包等用户交互仍照常执行，同一确认只记一次。
 
@@ -340,7 +340,7 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 
 **验证后自动合并（强制；语义见 `references/branch-isolation.md`）**
 
-   读 `## 分支状态`，`branchMode=worktree` 才执行（`branchMode=none` 跳过合并与移除并记日志）。授权 = Phase 7 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`，**MUST NOT 写 `## 已确认门`**（域外 id 触发 `invalid-receipt`）。`iagent git worktree --merge <name> --into <baseBranch> --json` → 成功 `iagent git worktree --remove <name> --json`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
+   读 `## 分支状态`，`branchMode=worktree` 才执行（`branchMode=none` 跳过合并与移除并记日志）。授权 = Phase 7 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`；**MUST NOT 手改运行记录或审批**。`iagent git worktree --merge <name> --into <baseBranch> --json` → 成功 `iagent git worktree --remove <name> --json`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
 
 ### 7.3.5 收尾自评
 

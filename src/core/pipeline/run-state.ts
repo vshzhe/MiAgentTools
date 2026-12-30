@@ -24,6 +24,11 @@ import type { GateSpec, PhaseSpec } from '../host-orchestration/protocol.js';
 /** 运行记录结构版本；不兼容变更必须递增并在 store 中提供迁移 */
 export const RUN_SCHEMA_VERSION = 1;
 
+/** 需要 CLI 观察证据才能标记 passed 的阶段（语义判断不在此列） */
+export const REQUIRED_STAGE_EVIDENCE: Readonly<Record<string, readonly string[]>> = {
+    apply: ['compile', 'test'],
+};
+
 export type RunStatus = 'active' | 'completed' | 'cancelled';
 
 export type StageStatus = 'pending' | 'active' | 'passed' | 'failed' | 'blocked';
@@ -37,6 +42,8 @@ export interface StageEvidence {
     origin: EvidenceOrigin;
     kind: 'command' | 'artifact' | 'assertion';
     name: string;
+    /** 质量证据标签（如 compile / test）；只有带标签的 CLI 观察可满足阶段要求 */
+    label?: string;
     status: 'passed' | 'failed' | 'info';
     /** 命令行（仅 command 证据） */
     command?: readonly string[];
@@ -75,6 +82,20 @@ export interface GateApproval {
     consumedAt?: string;
 }
 
+export interface FileReference {
+    path: string;
+    fingerprint?: string;
+    attachedAt: string;
+}
+
+export interface BranchReference {
+    branch: string;
+    baseBranch?: string;
+    worktreePath?: string;
+    branchMode: 'worktree' | 'none';
+    attachedAt: string;
+}
+
 export interface RunRecord {
     schemaVersion: typeof RUN_SCHEMA_VERSION;
     id: string;
@@ -87,6 +108,11 @@ export interface RunRecord {
     currentStage: string | null;
     stages: StageRecord[];
     approvals: GateApproval[];
+    /** 阶段产物的引用（不复制正文）；旧记录可缺省 */
+    references?: {
+        handoff?: FileReference;
+        branch?: BranchReference;
+    };
     /** 条件门是否适用（缺省 true，fail-safe） */
     gateConditions?: Record<string, boolean>;
     createdAt: string;
@@ -278,23 +304,22 @@ function checkGate(
     record: RunRecord,
     stageId: string,
     timing: 'enter' | 'exit',
-    context?: RunContext
+    context?: RunContext,
+    consume = false
 ): GateCheckResult {
     const gate = stageGateAt(record, stageId, timing);
     if (gate === undefined) {
         return { record, satisfied: true };
     }
-    const existing = approvalMatches(
+    let approval = approvalMatches(
         record,
         gate.id,
         stageId,
         context?.targetFingerprint
     );
-    if (existing !== undefined) {
-        return { record, satisfied: true, gateId: gate.id };
-    }
-    if (isGatePreauthorized(gate.id, record.profile)) {
-        const approval: GateApproval = {
+    let next = record;
+    if (approval === undefined && isGatePreauthorized(gate.id, record.profile)) {
+        approval = {
             id: randomUUID(),
             gateId: gate.id,
             stageId,
@@ -303,13 +328,21 @@ function checkGate(
             targetFingerprint: context?.targetFingerprint,
             reason: `自动运行策略预授权：${gate.id}`,
         };
-        return {
-            record: { ...record, approvals: [...record.approvals, approval] },
-            satisfied: true,
-            gateId: gate.id,
+        next = { ...record, approvals: [...record.approvals, approval] };
+    }
+    if (approval === undefined) {
+        return { record: next, satisfied: false, gateId: gate.id };
+    }
+    if (consume && approval.consumedAt === undefined) {
+        const consumed: GateApproval = { ...approval, consumedAt: iso(context) };
+        next = {
+            ...next,
+            approvals: next.approvals.map((item) =>
+                item.id === approval.id ? consumed : item
+            ),
         };
     }
-    return { record, satisfied: false, gateId: gate.id };
+    return { record: next, satisfied: true, gateId: gate.id };
 }
 
 /**
@@ -387,9 +420,10 @@ function refreshCompletion(record: RunRecord, context?: RunContext): RunRecord {
         return record;
     }
     let next = record;
-    for (const stage of record.stages) {
-        // 进入门在 enterStage 时已校验并消费；完成判定只看尚未跨过的退出门。
-        const result = checkGate(next, stage.id, 'exit', context);
+    const last = record.stages[record.stages.length - 1];
+    // 前面阶段的退出门在进入下一阶段时已经消费；完成判定只看最后一个阶段的退出门。
+    if (last !== undefined) {
+        const result = checkGate(next, last.id, 'exit', context, true);
         next = result.record;
         if (!result.satisfied) {
             return next;
@@ -445,17 +479,18 @@ export function enterStage(
     }
 
     let next = record;
-    // 前序阶段的退出门在推进前检查；本阶段的进入门在开始前检查。
-    for (const item of previous) {
-        const result = checkGate(next, item.id, 'exit', context);
+    // 只检查紧邻前一阶段的退出门（更早阶段的退出门已经在前一次推进时消费）。
+    const previousStage = previous[previous.length - 1];
+    if (previousStage !== undefined) {
+        const result = checkGate(next, previousStage.id, 'exit', context, true);
         next = result.record;
         if (!result.satisfied) {
             throw new RunTransitionError(
-                `阶段 ${item.id} 的确认门 ${result.gateId} 尚未确认（目标指纹 ${context?.targetFingerprint ?? '无'}）`
+                `阶段 ${previousStage.id} 的确认门 ${result.gateId} 尚未确认（目标指纹 ${context?.targetFingerprint ?? '无'}）`
             );
         }
     }
-    const enterCheck = checkGate(next, stageId, 'enter', context);
+    const enterCheck = checkGate(next, stageId, 'enter', context, true);
     next = enterCheck.record;
     if (!enterCheck.satisfied) {
         throw new RunTransitionError(
@@ -498,6 +533,21 @@ export function completeStage(
     }
     let gated = record;
     if (status === 'passed') {
+        for (const label of REQUIRED_STAGE_EVIDENCE[stageId] ?? []) {
+            const stage = gated.stages[stageIndex(gated, stageId)];
+            const satisfied = stage.evidence.some(
+                (evidence) =>
+                    evidence.origin === 'cli' &&
+                    evidence.kind === 'command' &&
+                    evidence.label === label &&
+                    evidence.status === 'passed'
+            );
+            if (!satisfied) {
+                throw new RunTransitionError(
+                    `阶段 ${stageId} 通过前缺少 CLI 观察证据：${label}`
+                );
+            }
+        }
         for (const gateId of stageInternalGates(stageId)) {
             if (!hasConsumedInternalGate(gated, stageId, gateId)) {
                 throw new RunTransitionError(
@@ -529,7 +579,8 @@ export function recordCommandEvidence(
     command: readonly string[],
     exitCode: number,
     output: string,
-    context?: RunContext
+    context?: RunContext,
+    label?: string
 ): RunRecord {
     assertActive(record);
     if (record.currentStage !== stageId) {
@@ -540,7 +591,8 @@ export function recordCommandEvidence(
         stageId,
         origin: 'cli',
         kind: 'command',
-        name: command.join(' '),
+        name: label ?? command.join(' '),
+        label,
         status: exitCode === 0 ? 'passed' : 'failed',
         command,
         exitCode,
@@ -595,39 +647,51 @@ function appendEvidence(
     );
 }
 
-/** 取得当前未满足的进入 / 退出门（供状态展示） */
+/** 取得当前边界上真正需要用户处理的进入 / 退出门（供状态展示） */
 export function listOutstandingGates(
     record: RunRecord,
     context?: RunContext
 ): { stageId: string; gateId: string; timing: 'enter' | 'exit' }[] {
-    const outstanding: { stageId: string; gateId: string; timing: 'enter' | 'exit' }[] = [];
-    for (const stage of record.stages) {
-        for (const timing of ['enter', 'exit'] as const) {
-            if (timing === 'enter' && stage.status === 'passed') {
-                continue;
-            }
-            if (timing === 'exit' && stage.status !== 'passed') {
-                continue;
-            }
-            const gate = stageGateAt(record, stage.id, timing);
-            if (gate === undefined) {
-                continue;
-            }
-            if (
-                approvalMatches(record, gate.id, stage.id, context?.targetFingerprint) === undefined &&
-                !isGatePreauthorized(gate.id, record.profile)
-            ) {
-                outstanding.push({ stageId: stage.id, gateId: gate.id, timing });
-            }
-        }
-        if (stage.status === 'active') {
-            for (const gateId of stageInternalGates(stage.id)) {
-                if (!hasConsumedInternalGate(record, stage.id, gateId)) {
-                    outstanding.push({ stageId: stage.id, gateId, timing: 'enter' });
-                }
-            }
-        }
+    if (record.status !== 'active') {
+        return [];
     }
+    const outstanding: { stageId: string; gateId: string; timing: 'enter' | 'exit' }[] = [];
+    const addPhaseGate = (stageId: string, timing: 'enter' | 'exit'): void => {
+        const gate = stageGateAt(record, stageId, timing);
+        if (gate === undefined) {
+            return;
+        }
+        if (isGatePreauthorized(gate.id, record.profile)) {
+            return;
+        }
+        if (approvalMatches(record, gate.id, stageId, context?.targetFingerprint) !== undefined) {
+            return;
+        }
+        outstanding.push({ stageId, gateId: gate.id, timing });
+    };
+
+    if (record.currentStage !== null) {
+        for (const gateId of stageInternalGates(record.currentStage)) {
+            if (!hasConsumedInternalGate(record, record.currentStage, gateId)) {
+                outstanding.push({ stageId: record.currentStage, gateId, timing: 'enter' });
+            }
+        }
+        return outstanding;
+    }
+
+    const nextIndex = record.stages.findIndex((stage) => stage.status !== 'passed');
+    if (nextIndex === -1) {
+        const last = record.stages[record.stages.length - 1];
+        if (last !== undefined) {
+            addPhaseGate(last.id, 'exit');
+        }
+        return outstanding;
+    }
+    const previousStage = record.stages[nextIndex - 1];
+    if (previousStage !== undefined) {
+        addPhaseGate(previousStage.id, 'exit');
+    }
+    addPhaseGate(record.stages[nextIndex].id, 'enter');
     return outstanding;
 }
 
@@ -692,6 +756,93 @@ export function approveGate(
     };
     return refreshCompletion(
         touch({ ...record, approvals: [...record.approvals, approval] }, context),
+        context
+    );
+}
+
+/** 记录 handoff 包引用（路径与指纹由调用方核对后传入） */
+export function attachHandoffReference(
+    record: RunRecord,
+    input: { path: string; fingerprint?: string },
+    context?: RunContext
+): RunRecord {
+    assertActive(record);
+    return touch(
+        {
+            ...record,
+            references: {
+                ...record.references,
+                handoff: {
+                    path: input.path,
+                    fingerprint: input.fingerprint,
+                    attachedAt: iso(context),
+                },
+            },
+        },
+        context
+    );
+}
+
+/** 记录分支 / worktree 引用 */
+export function attachBranchReference(
+    record: RunRecord,
+    input: {
+        branch: string;
+        baseBranch?: string;
+        worktreePath?: string;
+        branchMode: 'worktree' | 'none';
+    },
+    context?: RunContext
+): RunRecord {
+    assertActive(record);
+    return touch(
+        {
+            ...record,
+            references: {
+                ...record.references,
+                branch: { ...input, attachedAt: iso(context) },
+            },
+        },
+        context
+    );
+}
+
+/**
+ * 记录条件门在事实产生后的适用性。
+ *
+ * 条件门不在运行开始时猜测；阶段在得到事实后（例如 2.4 合并包是否已确认
+ * 方案）调用本函数，后续边界检查按新条件执行。已通过的阶段不再修改条件。
+ */
+export function setGateCondition(
+    record: RunRecord,
+    gateId: string,
+    applicable: boolean,
+    context?: RunContext
+): RunRecord {
+    assertActive(record);
+    const phase = protocolFor(record.workflowId).phases.find(
+        (item) => item.gate?.id === gateId
+    );
+    if (phase === undefined) {
+        throw new RunTransitionError(
+            `工作流 ${record.workflowId} 没有声明门 ${gateId}`
+        );
+    }
+    if (phase.gate?.condition === undefined) {
+        throw new RunTransitionError(`门 ${gateId} 未声明条件，不能设置适用性`);
+    }
+    const stage = record.stages[stageIndex(record, phase.id)];
+    if (stage.status === 'passed') {
+        throw new RunTransitionError(`阶段 ${phase.id} 已通过，不能再修改门 ${gateId} 的条件`);
+    }
+    return touch(
+        {
+            ...record,
+            gateConditions: {
+                ...record.gateConditions,
+                [phase.gate.condition]: applicable,
+            },
+        },
         context
     );
 }

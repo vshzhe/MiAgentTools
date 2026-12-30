@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:1756dfcba942ed07842ac95f8cda05dd8aa12c4a3ae227a704039285dad15d2c"
+  generatedFingerprint: "sha256:5c53cafcc466abb64c952343b5e40813f8b71b0a3dda0345e2263abff0862325"
 ---
 
 **实现前按三层读取规则与技能（MUST NOT 全量读取）：① `iagent rules --json --type impl` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`coding-rules.md`）MUST 读、`onDemand` 层与本次实现相关时读；② `iagent skills --json --phase implement` → 读取筛选结果（design-only 不要求；可加 `--scope`/`--dimension`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；`validation.status=incomplete` 记 WARN 并列入回执 `skillsIncomplete`；回执携带 `rulesRead` / `rulesSkipped` / `skillsRead` / `skillsReadDimensions` / `skillsSkipped`。细则见 `references/rule-loading.md`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
@@ -18,11 +18,11 @@ metadata:
 ## 门白名单与 MUST NOT 确认清单
 
 **必留门（正向枚举 5 类，缺一即流程安全缺陷）**：
-- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（可按条件豁免）
-- **功能流程图门（流程基准确认）**：flow-final-confirmation（不可豁免）
-- **实现 + 测试桥**：implementation-bridge（不可豁免）
-- **归档桥**：archive-confirmation（不可豁免）
-- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（不可豁免）
+- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（同意门 · 可按条件豁免）
+- **功能流程图门（流程基准确认）**：flow-final-confirmation（同意门 · 不可豁免）
+- **实现 + 测试桥**：implementation-bridge（同意门 · 不可豁免）
+- **归档桥**：archive-confirmation（安全门 · 不可豁免）
+- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（安全门 · 不可豁免）
 
 **MUST NOT 请求确认（非门动作，MUST NOT 被实现为停止点）**：
 - 阶段宣告（如「进入 Phase N」「本阶段开始」）
@@ -214,6 +214,8 @@ metadata:
 
    全部任务完成后执行。**执行前 MUST 先 `Read` `references/compile-check.md`**（描述符探测矩阵、命令构造细则、monorepo 归组去重算法、证据模板、终态判定表）；该文件不可读时记录 WARN 并按本步内联摘要继续，MUST NOT 因此跳过编译检查或记为 `not-applicable`。
 
+   **运行记录证据（强制）**：父编排传入 `run=<id>` 时，实际执行的编译命令 MUST 经 `iagent spec run exec --run <id> --stage apply --name compile --cmd <exe> --arg <args>` 执行，使退出码成为 CLI 观察证据。`disabled` / `not-applicable` 也必须经同一入口执行一个确定性探测 / 配置读取命令并记 `--name compile`（报告中说明未执行原因）；没有带标签的观察证据时 apply 不能标记 passed。
+
    **8.1 读取配置（唯一真源）**
    - 读 `.iagent/config.yaml` 的 `compileCheck`（`enabled` / `command` / `timeoutMs` / `incremental` / `autoFix` / `maxRetries`）；段或字段缺失时运行 `iagent config show` 取生效默认值；CLI 不可用时按 `enabled=true` / `command=""` / `timeoutMs=600000` / `incremental=true` / `autoFix=true` / `maxRetries=3` 执行并记 WARN
    - 旧位置弃用：`openspec/config.yaml` 若存在 `compileCheck` / `apply.incrementalCheck` 一类字段，只读一次并 WARN（指明迁移到 `.iagent/config.yaml` 的新字段），MUST NOT 采用其取值、MUST NOT 在两文件间合并或回退
@@ -260,7 +262,7 @@ metadata:
    - **降级二分（strict / 显式 degraded）**：`testGate.autoGenerate=false`（项目配置显式关闭）→ 显式 degraded：跳过并在证据记「自动补测已由项目配置关闭」+ WARN，不阻断，MUST NOT 表述为「已测试」；项目无测试框架 → WARN 跳过并记 `not-applicable`（不测判定留痕）；`iagent-test` 不可用（宿主不支持内联调用且未经显式 degraded 协商）→ **strict 阻断并报告**，记录「本阶段未发生内联技能调用」，MUST NOT 继续测试门、MUST NOT 静默跳过、MUST NOT 表述为「已测试」；仅宿主显式协商 degraded 时才降级为跳过 + WARN 透明记录
 
 9. **测试执行门** ⚠️ 强制（仅限变更范围内）
-   - 在编译检查（§8）之后运行；§8 保持 `-DskipTests`/`compile` 语义，MUST NOT 合并两道门。
+   - 在编译检查（§8）之后运行；§8 保持 `-DskipTests`/`compile` 语义，MUST NOT 合并两道门。父编排传入 `run=<id>` 时，测试命令 MUST 经 `iagent spec run exec --run <id> --stage apply --name test --cmd <exe> --arg <args>` 执行；无测试框架 / 禁用也必须经该入口记录探测结果。
    - **探测**：按 §8.4 命中的构建描述符选择 `mvn test` / `gradle test` / `ant test` / `pnpm test` / `npm test` / `go test ./...` / `cargo test`；未探测到测试框架 → WARN 跳过并记 `not-applicable`（跳过本门并继续（非阻塞））。
    - **范围**：本变更 `[测试]` 任务产出的测试 + 覆盖被改文件的既有测试；变更范围外的存量失败仅 WARN，MUST NOT 计为本变更的失败。
    - **范围内失败处理**：范围内失败自动修复并重跑，至多 3 次；仍失败 → 暂停并报告，MUST NOT 把对应任务标为 `[x]`、MUST NOT 进入归档。

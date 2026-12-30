@@ -92,33 +92,8 @@ const ARCHIVE_PHASE: PhaseSpec = {
     retry: { maxAttempts: 2, on: ['sync-failed'] },
 };
 
-/**
- * auto-workflow 专用实现阶段：模板声明 Phase 4 无用户确认，
- * 故 MUST NOT 声明阻塞门（与 `APPLY_PHASE` 的差异仅在于无门）。
- */
-const AUTO_APPLY_PHASE: PhaseSpec = {
-    id: 'apply',
-    input: { required: ['changeName'], optional: ['autoMode'] },
-    // 自动实现同样由主 agent 内联分批执行（兼容窗同 APPLY_PHASE）。
-    requiredCapabilities: ['receipt', 'state'],
-    execution: { allowed: ['inline', 'subagent'] },
-    handoff: ['tasksCompleted', 'compileResult', 'receipts', 'confirmedGates'],
-    receipt: RECEIPT,
-    retry: { maxAttempts: 3, on: ['compile-failed', 'test-failed'] },
-};
-
-/** auto-workflow 专用归档阶段：模板在归档执行前呈现归档确认门（⛔ GATE，§5.2），与 ARCHIVE_PHASE 同门 */
-const AUTO_ARCHIVE_PHASE: PhaseSpec = {
-    id: 'archive',
-    input: { required: ['changeName'] },
-    // 单变更归档内联优先（兼容窗同 ARCHIVE_PHASE）。
-    requiredCapabilities: ['receipt', 'state'],
-    execution: { allowed: ['inline', 'subagent'] },
-    handoff: ['archivePath', 'specsSynced'],
-    receipt: RECEIPT,
-    gate: { id: 'archive-confirmation', blocking: true, timing: 'enter' },
-    retry: { maxAttempts: 2, on: ['sync-failed'] },
-};
+/** auto-workflow 的实现阶段与引导共用定义，仅不声明实现桥确认门（由自动策略处理例行同意项） */
+const AUTO_APPLY_PHASE: PhaseSpec = { ...APPLY_PHASE, gate: undefined };
 
 /**
  * 调试：根因调查阶段（含「诊断 + 方案」合并确认包与变更归属判定）
@@ -202,7 +177,7 @@ export const WORKFLOW_PROTOCOLS: Readonly<Record<string, WorkflowProtocol>> = {
     'auto-workflow': {
         workflowId: 'auto-workflow',
         // 自动管线：需求文档桥已移除；VERIFY / APPLY 无阻塞门，ARCHIVE 声明 archive-confirmation
-        phases: [EXPLORE_PHASE, PROPOSE_PHASE, VERIFY_PHASE, AUTO_APPLY_PHASE, AUTO_ARCHIVE_PHASE],
+        phases: [EXPLORE_PHASE, PROPOSE_PHASE, VERIFY_PHASE, AUTO_APPLY_PHASE, ARCHIVE_PHASE],
     },
     debug: {
         workflowId: 'debug',

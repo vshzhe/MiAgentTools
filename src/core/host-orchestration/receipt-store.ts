@@ -14,7 +14,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { pipelineWorkspacePath } from './gate-ledger.js';
+import { pipelineWorkspacePath } from './workspace.js';
 import type { Receipt } from './protocol.js';
 
 /** 回执子目录名 */

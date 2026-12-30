@@ -60,7 +60,7 @@ describe('门授权退出调用参数', () => {
             const text = body(id);
             expect(text).toContain('iagent spec run start --workflow');
             expect(text).toContain('iagent spec run exec');
-            expect(text).toContain('运行记录是状态源');
+            expect(text).toContain('运行记录是状态、审批与引用源');
         }
     });
 });

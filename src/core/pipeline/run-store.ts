@@ -167,6 +167,32 @@ export function updateRun(
     }
 }
 
+/**
+ * 确认目标变更没有另一条活跃运行。
+ *
+ * 只允许同一变更同时存在一条活跃运行；已结束的（completed / cancelled）不阻止新运行。
+ */
+export function assertChangeHasNoActiveRun(
+    controlRoot: string,
+    changeName: string | undefined,
+    excludeRunId?: string
+): void {
+    if (changeName === undefined) {
+        return;
+    }
+    const conflict = listRuns(controlRoot).find(
+        (record) =>
+            record.status === 'active' &&
+            record.changeName === changeName &&
+            record.id !== excludeRunId
+    );
+    if (conflict !== undefined) {
+        throw new RunTransitionError(
+            `变更 ${changeName} 已有活跃运行 ${conflict.id}；先查询或取消该运行，再绑定新的运行`
+        );
+    }
+}
+
 /** 新建记录；同 id 记录已存在时拒绝，避免静默覆盖正在进行的流程 */
 export function createRunRecord(controlRoot: string, record: RunRecord): RunRecord {
     if (record.schemaVersion !== RUN_SCHEMA_VERSION) {
@@ -180,6 +206,7 @@ export function createRunRecord(controlRoot: string, record: RunRecord): RunReco
                 `运行 ${record.id} 已存在；请先查询状态或取消后再新建`
             );
         }
+        assertChangeHasNoActiveRun(controlRoot, record.changeName, record.id);
         validateRunRecord(record);
         writeAtomic(recordPath, record);
         return record;

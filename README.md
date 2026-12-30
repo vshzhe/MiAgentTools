@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 5.26.0
+iagent --version    # 输出 5.27.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@5.26.0 --version
+npx mi-agent-tools@5.27.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@5.26.0
+npm install --save-dev mi-agent-tools@5.27.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -271,7 +271,7 @@ your-project/
 | `iagent rules` | 枚举项目规则源（`config.yaml` / `rules/*.md` / `CLAUDE.md` / `AGENTS.md`） | `--json` |
 | `iagent codegraph` | 查询 CodeGraph 锁状态并清理已死 PID 的陈旧锁产物（`status` / `cleanup`） | `--json`、`--dry-run` |
 | `iagent lessons` | 教训库：记录使用中发现的问题，后续技能按类型自动加载（`add` / `list` / `verify`） | `--topic`、`--type`、`--scope`、`--json` |
-| `iagent skills` | 枚举项目技能并校验完整性与维度覆盖（`.iagent` 优先、宿主目录回退）；`--plan` 输出维度生成计划 | `--json`、`--phase`、`--scope`、`--dimension`、`--plan` |
+| `iagent skills` | 枚举项目技能并校验完整性与维度覆盖；`--plan` 输出生成计划，`--register` 登记生成结果，`--validate-file` 校验候选 | `--json`、`--phase`、`--scope`、`--dimension`、`--plan`、`--register`、`--validate-file` |
 | `iagent update` | 更新技能到内置模板最新版（手改保护） | `--tools <ids>`、`--force`、`--no-migrate` |
 | `iagent generate` | 按类型生成新技能骨架（写入 `skills/` 并安装） | `--type`、`--name`、`--desc`、`--force` |
 | `iagent uninstall` | 移除 iagent 技能与指令（非 iagent 技能不碰） | `--yes`、`--purge-config` |
@@ -483,8 +483,8 @@ source: distilled               # distilled | user
   `monorepo-multi-app` / `legacy-web` / `unknown`；类型写入 `.iagent/scan-baseline.json`
   （基线 v3，旧 v2 基线仍可读 → `unknown` 回退通用维度集）
 - **覆盖矩阵**：`src/core/skill-coverage.ts` 给出「项目类型 × 8 维度 → 适用性 / 执行者 / 关注点」；
-  `frontend` 维度由 `frontend-skill-gen` 生成、`service` 维度由 `backend-skill-gen` 生成，
-  其余 6 个跨切维度由 `project-init` 第 11 步内联；**每个维度恰好一个执行者**
+  所有维度由统一入口 `project-skill-gen` 生成；`frontend-skill-gen` / `backend-skill-gen` 仅作维度快捷入口；
+  `project-init` 第 11 步只委派统一入口，**每个维度恰好一个写入者**
 - **产物形态**：默认每维度一份 `<dimension>.md`（`phases: both`）；某阶段 >150 行时拆
   `<dimension>-design.md` + `<dimension>-implement.md`；单文件 ≤300 行
 - **覆盖清单与复核**：蒸馏落盘 `.iagent/skill-coverage.json`；`iagent skills --json` 输出

@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:2b397874b0e3548aa03c438bc9a4cbdb923e5ece2c1289f546c4758acdaf54c9"
+  generatedFingerprint: "sha256:08de8fda06bff20d198e72c4bd6ba57899db0ad2ba84051d2eb5c558f27f48fc"
 ---
 
 生成项目维度技能（任意维度）—— 读取生成计划 → 逐维度采集证据 → 生成技能（frontend 含设计模板）→ C1-C6 自检 → 自校验 → 注册或回执。
@@ -53,7 +53,7 @@ metadata:
 
 - **产物形态（维度化）**：默认每个适用维度一份 `.iagent/skills/<dimension>.md`（frontmatter `phases: both`、`scope`、`dimension`、`source: distilled`）。满足任一条件时按阶段拆分：该阶段内容超约 150 行 / 设计与实现约定确有差异 → `<dimension>-design.md`（`phases: design`）+ `<dimension>-implement.md`（`phases: implement`）；单文件 MUST NOT 超过 300 行。多 app 仓库在同侧文档内按 app 分节（`## <app-dir>`），`frameworks` 逐项列出。拆分判据与结论写入报告。MUST NOT 再按「每侧一份 `<side>-design.md`」产出（该形态已退役）。
 
-产物落点使用计划给出的 `targetPath`（默认 `.iagent/skills/<dimension>.md`），frontmatter 必须带 `dimension: <id>`、`scope`；需要拆分时写 `<id>-design.md` + `<id>-implement.md`。
+先写候选文件 `.openspec-tmp/skill-gen/<dimension>.md`（不直接改最终产物）；候选 frontmatter 必须带 `dimension: <id>`、`scope`，需要拆分时同目录写 `<id>-design.md` + `<id>-implement.md`。最终落点使用计划给出的 `targetPath`（默认 `.iagent/skills/<dimension>.md`），只有在候选校验通过后才发布到该路径。
 
 **frontend 额外产物**（仅 `dimension=frontend` 且存在 UI 证据时）：
 - 从页面骨架 / 组件 / 弹窗 / 数据传递证据蒸馏 `.iagent/templates/frontend/` 三类模板：页面骨架、弹窗骨架、数据交换约定，逐条带证据锚点
@@ -71,7 +71,18 @@ metadata:
   - C6 单文件超约 300 行时按关注点下沉或再拆分，禁止超长无结构文件；
   - 自检不通过先补齐；无法补齐时 MUST NOT 写入该维度，报告列出缺失章节 / 证据 / 不适用依据。
 
-### 6. 自校验与修复
+### 6. 候选校验、发布与注册双态
+
+1. 对每个候选运行 `iagent skills --validate-file <candidate> --json`；低于阈值或存在缺陷时只修候选，不上线、不改配置。
+2. 校验通过后把候选发布到计划 `targetPath`。发布失败保留候选并报告，不写登记。
+3. **独立调用**：发布成功后运行幂等的 `iagent skills --register <names> --json` 登记（frontend → frontend、service → backend、其余 → project）；CLI 负责保序逐行写入并保留注释与未知段，MUST NOT 手改 YAML。注册失败记 WARN，不回滚已发布文件。
+4. **被 project-init 委派**：MUST NOT 写 `.iagent/config.yaml`，由父级在全部维度完成后单点串行登记；只返回技能文件与报告。
+5. 已存在文件按下方「已存在处理」逐份确认；存量侧别技能只报告，MUST NOT 删除或改写。
+
+### 7. 自校验与修复
+
+- 独立调用：注册完成后运行 `iagent skills --score`，让评分覆盖刚登记的新维度。
+- 被 project-init 委派：本步骤不评分（新文件尚未登记，评分看不到它们）；由父级在登记完成后统一运行评分，并在汇总报告中呈现。
 
 - **生成后自校验（写入后强制，区别于 C1-C6）**：全部维度写入完成后 MUST 运行 `iagent skills --score`（程序化时为 `iagent skills --json` 读 `validation.score`），对每份维度技能做四项**内容**核验并评分：
   - **计数声明核对**：正文「N 个/张/条 + 文件类名词」按同行反引号内的路径或 glob 定位作用域后实算比对（多作用域取并集；定位不到作用域或名词非文件类 → 记 `skipped`）；
@@ -89,12 +100,6 @@ metadata:
   - 修复 MUST NOT 通过放宽检查项、删除证据锚点或缩小结论范围来「凑分」。
 
 - **自校验报告（汇总报告必备）**：逐维度给出 `评分 / 100`、是否达标、参与项数、缺陷数；未达标维度 MUST 逐条列出缺陷（检查类型 / 正文行号 / 声称值 / 实际值 / 证据位置）。MUST NOT 只报「C1-C6 通过」而不报自校验结论 —— 结构齐全不等于内容正确。多轮修复后收敛的维度 MUST 记录修复轮次与最终评分。
-
-### 7. 注册双态
-
-- **独立调用**：全部维度写入成功后，按维度角色组把条目幂等追加到 `.iagent/config.yaml` 的 `skills:` 段（frontend → frontend、service → backend、其余 → project）；逐行段替换、保留注释与未知段，MUST NOT 重新序列化整个 YAML。注册失败记 WARN，不回滚已生成文件。
-- **被 project-init 委派**：MUST NOT 写 `.iagent/config.yaml`，由父级在各维度完成后单点串行登记；只返回技能文件与报告。
-- 已存在文件按下方「已存在处理」逐份确认；存量侧别技能只报告，MUST NOT 删除或改写。
 
 ### 8. 委派回执
 

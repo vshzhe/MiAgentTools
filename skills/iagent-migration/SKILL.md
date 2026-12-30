@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:b7d48c849bd907d01cf658b373a352ef686febf9135b4a3b08f34f0bd153ec3b"
+  generatedFingerprint: "sha256:069266b7d7a17aa0f41dc7742fe23f84f0b1311658dea25a8fb414d9c8789ccf"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -32,11 +32,11 @@ metadata:
 ## 门白名单与 MUST NOT 确认清单
 
 **必留门（正向枚举 5 类，缺一即流程安全缺陷）**：
-- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（可按条件豁免）
-- **功能流程图门（流程基准确认）**：flow-final-confirmation（不可豁免）
-- **实现 + 测试桥**：implementation-bridge（不可豁免）
-- **归档桥**：archive-confirmation（不可豁免）
-- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（不可豁免）
+- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（同意门 · 可按条件豁免）
+- **功能流程图门（流程基准确认）**：flow-final-confirmation（同意门 · 不可豁免）
+- **实现 + 测试桥**：implementation-bridge（同意门 · 不可豁免）
+- **归档桥**：archive-confirmation（安全门 · 不可豁免）
+- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（安全门 · 不可豁免）
 
 **MUST NOT 请求确认（非门动作，MUST NOT 被实现为停止点）**：
 - 阶段宣告（如「进入 Phase N」「本阶段开始」）
@@ -52,10 +52,10 @@ metadata:
 
 - 开始前用 `iagent spec run start --workflow <workflow> --change <name> --profile <guided|auto>` 建立记录；同一条变更不要重复建立。
 - 每个阶段进入前运行 `iagent spec run enter --run <id> --stage <stage>`，阶段完成后运行 `iagent spec run complete --run <id> --stage <stage> --status <passed|failed|blocked>`。命令拒绝时不得继续推进，先处理它报告的阻塞项。
-- 编译、测试等质量结论用 `iagent spec run exec --run <id> --stage <stage> --cmd <exe> --arg <arg>` 执行并留证；只有这种 CLI 观察到的退出码能作为质量门证据，执行者的文字断言不能替代。
+- 编译、测试等质量结论用 `iagent spec run exec --run <id> --stage <stage> --name <compile|test> --cmd <exe> --arg <arg>` 执行并留证；只有这种带标签的 CLI 观察退出码能满足 apply 的必需证据，执行者的文字断言不能替代。
 - 需要用户同意的门先由 `iagent spec run show --run <id>` 找出待确认项，展示内容并取得用户明确确认后运行 `approve`；用户拒绝时不写审批。
 - 运行策略只在创建记录时选定，不在阶段调用中临时跳过门。阶段技能不接收“跳过确认”参数。
-- 运行记录是状态源；handoff 包只作阅读视图，不手改其中的门或阶段状态。状态以 `run show` 为准。
+- 运行记录是状态、审批与引用源；handoff 包只作阅读缓存，用 `iagent spec run attach-handoff` 登记路径与指纹，不手改其中的门或阶段状态。分支 / worktree 用 `run attach-branch` 登记。状态以 `run show` 为准。
 
 ---
 

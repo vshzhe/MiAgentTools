@@ -49,6 +49,21 @@ describe('项目维度技能生成计划', () => {
         expect(domain.focusPoints.length).toBeGreaterThan(0);
     });
 
+    it('宿主回退目录中已存在的维度技能不会被报告为待生成', () => {
+        const root = tempProject();
+        const hostDir = path.join(root, '.claude', 'skills', 'domain');
+        fs.mkdirSync(hostDir, { recursive: true });
+        fs.writeFileSync(
+            path.join(hostDir, 'SKILL.md'),
+            '---\nname: domain\ndimension: domain\nphases: both\nscope: backend\n---\n# Domain\n',
+            'utf8'
+        );
+        const plan = buildSkillGenerationPlan(root);
+        const domain = plan.dimensions.find((dim) => dim.id === 'domain')!;
+        expect(domain.action).toBe('generated');
+        expect(domain.existing[0]?.path).toContain('.claude/skills/domain/SKILL.md');
+    });
+
     it('已有维度技能时不再要求重复生成，存量技能只报告不删除', () => {
         const root = tempProject();
         fs.mkdirSync(path.join(root, '.iagent', 'skills'), { recursive: true });

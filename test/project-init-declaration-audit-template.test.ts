@@ -19,8 +19,9 @@ describe('project-init 声明对账', () => {
     const init = instructionsOf('iagent_project_init');
 
     it('注册写入为逐条语义，不使用整段替换', () => {
-        expect(init).toContain('注册 = 逐条追加、移除 = 逐条删除');
-        expect(init).toContain('MUST NOT 用整段替换丢弃未参与本次操作的既有条目');
+        expect(init).toContain('iagent skills --register');
+        expect(init).toContain('逐条追加');
+        expect(init).toContain('MUST NOT 重新序列化 YAML');
     });
 
     it('声明对账位于注册之后、覆盖清单之前', () => {

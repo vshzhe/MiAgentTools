@@ -12,10 +12,10 @@ export function renderRunProtocol(): string {
 
 - 开始前用 \`iagent spec run start --workflow <workflow> --change <name> --profile <guided|auto>\` 建立记录；同一条变更不要重复建立。
 - 每个阶段进入前运行 \`iagent spec run enter --run <id> --stage <stage>\`，阶段完成后运行 \`iagent spec run complete --run <id> --stage <stage> --status <passed|failed|blocked>\`。命令拒绝时不得继续推进，先处理它报告的阻塞项。
-- 编译、测试等质量结论用 \`iagent spec run exec --run <id> --stage <stage> --cmd <exe> --arg <arg>\` 执行并留证；只有这种 CLI 观察到的退出码能作为质量门证据，执行者的文字断言不能替代。
+- 编译、测试等质量结论用 \`iagent spec run exec --run <id> --stage <stage> --name <compile|test> --cmd <exe> --arg <arg>\` 执行并留证；只有这种带标签的 CLI 观察退出码能满足 apply 的必需证据，执行者的文字断言不能替代。
 - 需要用户同意的门先由 \`iagent spec run show --run <id>\` 找出待确认项，展示内容并取得用户明确确认后运行 \`approve\`；用户拒绝时不写审批。
 - 运行策略只在创建记录时选定，不在阶段调用中临时跳过门。阶段技能不接收“跳过确认”参数。
-- 运行记录是状态源；handoff 包只作阅读视图，不手改其中的门或阶段状态。状态以 \`run show\` 为准。`;
+- 运行记录是状态、审批与引用源；handoff 包只作阅读缓存，用 \`iagent spec run attach-handoff\` 登记路径与指纹，不手改其中的门或阶段状态。分支 / worktree 用 \`run attach-branch\` 登记。状态以 \`run show\` 为准。`;
 }
 
 /** 阶段技能检查自身内部确认门的命令片段 */

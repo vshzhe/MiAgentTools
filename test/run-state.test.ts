@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     approveGate,
+    attachBranchReference,
+    attachHandoffReference,
     authorizeStageGate,
     cancelRun,
     completeStage,
@@ -9,13 +11,14 @@ import {
     listOutstandingGates,
     recordAssertion,
     recordCommandEvidence,
+    setGateCondition,
     summarizeOutput,
     type RunContext,
 } from '../src/core/pipeline/run-state.js';
 
-const at = (second: number): RunContext => ({
+const at = (second: number, targetFingerprint: string | undefined = 'fp-a'): RunContext => ({
     now: new Date(`2026-01-01T00:00:${String(second).padStart(2, '0')}Z`),
-    targetFingerprint: 'fp-a',
+    targetFingerprint,
 });
 
 function start(
@@ -28,6 +31,12 @@ function start(
 function pass(record: ReturnType<typeof start>, stage: string, sec: number) {
     const entered = enterStage(record, stage, at(sec));
     return completeStage(entered, stage, 'passed', at(sec + 1));
+}
+
+function applyEvidence(record: ReturnType<typeof start>, sec: number, fp = 'fp-a') {
+    let next = recordCommandEvidence(record, 'apply', ['compile'], 0, 'ok', at(sec, fp), 'compile');
+    next = recordCommandEvidence(next, 'apply', ['test'], 0, 'ok', at(sec, fp), 'test');
+    return next;
 }
 
 describe('运行状态', () => {
@@ -106,6 +115,7 @@ describe('运行状态', () => {
             at(9)
         );
         record = enterStage(record, 'apply', at(10));
+        record = applyEvidence(record, 10);
         record = completeStage(
             authorizeStageGate(record, 'apply', 'design-confirmation', at(10)).record,
             'apply',
@@ -135,6 +145,50 @@ describe('运行状态', () => {
         expect(summarizeOutput('x'.repeat(1000), 100)).toContain('已截断');
     });
 
+    it('制品指纹在后续阶段变化，不会让已跨过的历史门失效', () => {
+        const beforeArtifacts = at(1, undefined);
+        let record = createRun({ workflowId: 'workflow', changeName: 'demo', profile: 'guided' });
+        record = enterStage(record, 'explore', beforeArtifacts);
+        record = completeStage(record, 'explore', 'passed', at(2, undefined));
+        record = approveGate(
+            record,
+            { gateId: 'flow-final-confirmation', stageId: 'explore', targetFingerprint: undefined },
+            at(3, undefined)
+        );
+        record = enterStage(record, 'propose', beforeArtifacts);
+        record = completeStage(record, 'propose', 'passed', at(4, 'fp-b'));
+
+        // 进入验证时提案已把制品指纹从无变为 fp-b；探索退出门已消费，不应重检
+        record = enterStage(record, 'verify', at(5, 'fp-b'));
+        record = completeStage(record, 'verify', 'passed', at(6, 'fp-b'));
+
+        record = approveGate(
+            record,
+            { gateId: 'implementation-bridge', stageId: 'apply', targetFingerprint: 'fp-b' },
+            at(7, 'fp-b')
+        );
+        record = enterStage(record, 'apply', at(7, 'fp-b'));
+        record = approveGate(
+            record,
+            { gateId: 'design-confirmation', stageId: 'apply', targetFingerprint: 'fp-b' },
+            at(8, 'fp-b')
+        );
+        record = authorizeStageGate(record, 'apply', 'design-confirmation', at(8, 'fp-b')).record;
+        record = applyEvidence(record, 9, 'fp-b');
+        record = completeStage(record, 'apply', 'passed', at(9, 'fp-b'));
+
+        record = approveGate(
+            record,
+            { gateId: 'archive-confirmation', stageId: 'archive', targetFingerprint: 'fp-b' },
+            at(10, 'fp-b')
+        );
+        record = enterStage(record, 'archive', at(10, 'fp-b'));
+        // 归档再次修改制品后指纹变为 fp-c，历史探索门仍不应导致完成失败
+        record = completeStage(record, 'archive', 'passed', at(11, 'fp-c'));
+        expect(record.status).toBe('completed');
+        expect(listOutstandingGates(record, at(12, 'fp-c'))).toEqual([]);
+    });
+
     it('全部阶段通过并完成退出门后运行自动标记完成', () => {
         let record = pass(start(), 'explore', 1);
         record = approveGate(
@@ -157,7 +211,7 @@ describe('运行状态', () => {
         );
         const checked = authorizeStageGate(record, 'apply', 'design-confirmation', at(12));
         expect(checked.allowed).toBe(true);
-        record = completeStage(checked.record, 'apply', 'passed', at(13));
+        record = completeStage(applyEvidence(checked.record, 13), 'apply', 'passed', at(13));
         record = approveGate(
             record,
             { gateId: 'archive-confirmation', stageId: 'archive' },
@@ -178,6 +232,7 @@ describe('运行状态', () => {
         record = pass(record, 'verify', 7);
         record = approveGate(record, { gateId: 'implementation-bridge', stageId: 'apply' }, at(9));
         record = enterStage(record, 'apply', at(10));
+        record = applyEvidence(record, 10);
         expect(() => completeStage(record, 'apply', 'passed', at(11))).toThrow(
             /design-confirmation/
         );
@@ -192,6 +247,7 @@ describe('运行状态', () => {
         auto = pass(auto, 'propose', 4);
         auto = pass(auto, 'verify', 7);
         auto = enterStage(auto, 'apply', at(8));
+        auto = applyEvidence(auto, 8);
         expect(() => completeStage(auto, 'apply', 'passed', at(9))).toThrow(/gate-check/);
         const autoChecked = authorizeStageGate(auto, 'apply', 'design-confirmation', at(9));
         expect(autoChecked.allowed).toBe(true);
@@ -202,6 +258,39 @@ describe('运行状态', () => {
                 (approval) => approval.gateId === 'design-confirmation' && approval.actor === 'policy'
             )
         ).toBe(true);
+    });
+
+    it('条件门在事实产生后可设置适用性；不适用时不阻塞进入', () => {
+        let record = createRun({ workflowId: 'debug', changeName: 'bug' });
+        record = setGateCondition(record, 'fix-option-confirmation', false, at(1));
+        record = enterStage(record, 'investigate', at(1));
+        record = approveGate(
+            record,
+            { gateId: 'diagnostic-confirmation', stageId: 'investigate' },
+            at(2)
+        );
+        record = completeStage(record, 'investigate', 'passed', at(3));
+        expect(enterStage(record, 'fix', at(4)).currentStage).toBe('fix');
+        expect(() => setGateCondition(record, 'diagnostic-confirmation', false, at(5))).toThrow(
+            /未声明条件/
+        );
+    });
+
+    it('handoff 与分支引用写入运行记录且不复制正文', () => {
+        const record = createRun({ workflowId: 'workflow', changeName: 'demo' });
+        const withHandoff = attachHandoffReference(
+            record,
+            { path: '.openspec-tmp/pipeline-demo/handoff-pack.md', fingerprint: 'sha256:abc' },
+            at(1)
+        );
+        const withBranch = attachBranchReference(
+            withHandoff,
+            { branch: 'iagent/demo', baseBranch: 'main', worktreePath: '.worktrees/demo', branchMode: 'worktree' },
+            at(2)
+        );
+        expect(withBranch.references?.handoff?.fingerprint).toBe('sha256:abc');
+        expect(withBranch.references?.branch?.worktreePath).toBe('.worktrees/demo');
+        expect(JSON.stringify(withBranch)).not.toContain('# 变更摘要');
     });
 
     it('取消只结束运行，不修改阶段与审批', () => {
