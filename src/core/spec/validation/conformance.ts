@@ -18,6 +18,7 @@ import {
     resolveScenarioRefs,
     type ScenarioRefResolution,
 } from '../parser/reference-resolver.js';
+import { deriveBatchPlan } from '../task-plan.js';
 
 /** 一致性缺失项 */
 export interface ConformanceFinding {
@@ -26,7 +27,9 @@ export interface ConformanceFinding {
         | 'scenario-without-test'
         | 'missing-implementation-evidence'
         | 'rules-not-read'
-        | 'change-not-found';
+        | 'change-not-found'
+        | 'dependency-cycle'
+        | 'duplicate-task-id';
     message: string;
     filePath: string;
     line: number;
@@ -117,6 +120,25 @@ export function buildConformance(
     const requirements = specs.flatMap((spec) =>
         spec.requirements.map((requirement) => ({ spec, requirement })),
     );
+
+    // 任务依赖必须可调度；成环或重复编号不能只等到 apply 才暴露
+    const plan = deriveBatchPlan(tasks.map((task) => ({
+        id: task.id,
+        dependencies: task.dependencies,
+        files: task.files,
+        outputs: task.outputs,
+        group: task.group ?? null,
+    })));
+    for (const issue of plan?.issues ?? []) {
+        if (issue.severity !== 'error') continue;
+        if (issue.code !== 'dependency-cycle' && issue.code !== 'duplicate-task-id') continue;
+        findings.push({
+            code: issue.code,
+            message: issue.message,
+            filePath: tasksFilePath,
+            line: tasks.find((task) => issue.tasks.includes(task.id))?.line ?? 1,
+        });
+    }
     const resolutions = new Map<ParsedTask, readonly ScenarioRefResolution[]>();
     for (const task of tasks) {
         resolutions.set(task, resolveScenarioRefs(task.specRefs, task.scenarioRefs));

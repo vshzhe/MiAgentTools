@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:7e825219d082f41da7b85cb568162b1581a2e701eb4a1b5bbf07c2f0c4a3ec5b"
+  generatedFingerprint: "sha256:8c36bee087de178a7f58549dbbb4eae0828cff8bfb5d79d5812e967b13abeb4d"
 ---
 
 **验证前先读取项目规则基线（`.iagent/config.yaml` / `.iagent/rules/*.md` / `CLAUDE.md` / `AGENTS.md`）中的验证标准。** 重点检查未定义数据字段、架构分层违规、前端 UI 状态覆盖。
@@ -67,8 +67,8 @@ metadata:
 6. **D6-D10: 条件维度** — 交互细节 / API 契约 / 数据库映射 / 业务步骤 / 流程图节点覆盖，未触发不计分
 7. **B1-B7 边界清单**：B1 自写制品自证（`independence=self` + WARN，结论必须带 `文件:行`）／B2 FAIL 同上下文修复（禁止新开代理 / 全量重读，≤3）／B3 归档内联失败沿用非阻断语义／B4 debug fix 内联共用预算 ≤3／B5 migration 上下文超限降级子代理 + WARN／B6 spec-bulk-archive 保留并行子代理（≤3）／B7 无 `delegate` 宿主仅阻断 propose/apply
 
-> 阈值：统一 90%；Overall Score = (D1 + D2 + D3 + D4 + D5 + sum(triggered D6-D10)) / (5 + triggered_count)。
-> 本清单由 `src/core/templates/verify-checklist.ts` 单一源渲染，MUST NOT 在各技能正文另写副本。
+> 阈值：统一 90%；Overall Score = (D1 + D2 + D3 + D4 + D5 + sum(triggered D6-D10)) / (5 + triggered_count)。硬错误即 FAIL；PASS 须证据。
+> 单一源 `src/core/templates/verify-checklist.ts`，禁另写副本。
 
   回执写 `executionMode=inline`、`independence=self`（自证记 WARN，可信度由固定清单 + 每条 `文件:行` 证据 + 报告落盘承担）；MUST NOT 为验证启动子代理；**报告路径**：验证报告 MUST 落盘 `.openspec-tmp/pipeline-<change-name>/verify-report.md`。
 - **独立调用三维度 report-only 模式**：用户独立调用（无编排上下文、无 pipeline 工作区）时，按执行步骤 4-8 的 Completeness / Correctness / Coherence 三维度执行 report-only 验证；不要求合并清单产物路径，报告按「输出格式」呈现给用户，MUST NOT 写 pipeline 工作区。
@@ -97,14 +97,15 @@ metadata:
    - `planningHome`、`changeRoot`、`artifactPaths`：路径与范围上下文
    - 该变更存在哪些制品
 
-3. **读取变更制品（Markdown 优先）**
+3. **读取变更制品（Markdown 优先，按阶段查询）**
 
-   运行 `iagent spec status --change "<name>" --json` 获取进度统计（progress），并直接读取 OpenSpec Markdown 制品：
+   运行 `iagent spec status --change "<name>" --json` 获取进度统计（progress），并运行
+   `iagent spec context --change "<name>" --phase verify --max-chars 12000 --json` 读取与验证相关的原文片段：
 
-   - `proposal.md`：需求背景（Why / What Changes / Impact）
-   - `specs/**/*.md`：Requirement / Scenario 清单，用于完整性 / 正确性验证
-   - `design.md`：设计一致性核对（Decisions / Risks）
-   - `tasks.md`：任务复选框状态与 Spec Ref 覆盖关系
+   - 返回的 `sections` 已带路径、行范围和内容；只消费这些片段，不默认整篇读取四类制品
+   - `truncated=true` 或缺少关键 Requirement / Scenario / task 时，按 `path:startLine-endLine` 补读缺少位置
+   - `fingerprint` 用于确认验证期间制品未变化；变化后重新查询
+   - 查询不可用时降级为按结构读取，记 WARN
 
 
 4. **初始化验证报告结构**

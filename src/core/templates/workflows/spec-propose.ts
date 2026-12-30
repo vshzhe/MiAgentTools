@@ -154,7 +154,7 @@ ${renderGateWhitelistSection({ variant: 'no-gate' })}
 
 4. **按依赖关系起草制品直至 apply-ready**
 
-   使用**宿主待办工具（可用时）**跟踪制品创建进度；无待办工具时以文字清单跟踪。制品顺序由 \`artifacts[].requires\` 决定（无待办必需依赖的制品优先）：
+   起草前用 \`iagent spec context --change "<name>" --phase propose --max-chars 10000 --json\` 读取探索决策与已有制品片段；只消费返回的原文与行范围，\`truncated=true\` 时按位置补读，不默认整篇加载。起草期间制品指纹变化后重新查询。使用**宿主待办工具（可用时）**跟踪制品创建进度；无待办工具时以文字清单跟踪。制品顺序由 \`artifacts[].requires\` 决定（无待办必需依赖的制品优先）：
 
    a. **先生成 proposal**（\`status: ready\` 时）：
       - \`iagent spec instructions proposal --change "<name>" --json\` 取 \`template\` 与 \`resolvedOutputPath\`

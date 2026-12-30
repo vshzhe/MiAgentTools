@@ -7,6 +7,18 @@
 
 ## [Unreleased]
 
+## [5.28.0] - 2026-12-30
+
+### Added
+
+- **阶段上下文查询**：新增 `iagent spec context`，按阶段和任务单元返回原文片段、行范围与指纹，超预算明确截断；`spec-propose` / `spec-apply` / `spec-verify` 改用有界上下文。
+- **隔离工作区并行**：新增 `iagent spec workspace create|inspect|integrate|discard`，按任务写集复制当前状态、校验越界与主工作区漂移后再整合，并行派发以隔离能力为前提。
+
+### Changed
+
+- **任务级批调度**：apply 按任务依赖与写集分批，写集冲突进入不同批次；缺写集、通配路径和未知依赖降为独占任务，依赖环与重复编号阻断实现。
+- **验证与审查证据**：硬错误独立于评分，PASS 需可查证据；审查发现按根因合并，未覆盖范围记为未验证。
+
 ## [5.27.0] - 2026-12-30
 
 ### Added
@@ -2709,7 +2721,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.27.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.28.0...HEAD
+[5.28.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.27.0...v5.28.0
 [5.27.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.26.0...v5.27.0
 [5.26.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.24.0...v5.25.0

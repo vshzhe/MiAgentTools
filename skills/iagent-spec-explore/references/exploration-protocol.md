@@ -302,7 +302,7 @@ flowchart TD
 
 - **接入位置**：探索 1.5.5 流程最终确认门同轮呈现 + 提案 5.1.a 压缩自检：读取 `.iagent/scan-baseline.json` 的 `projectType` / `signals.languages` / `build[].facts`（缺失回退 `.iagent/config.yaml` 的 `context`），按 `resolveReviewPlan()` 解析适用性 + 技术栈审查档案，按栈附加检查项检查设计面（数据库表 / 事务 / 索引、API 契约、MVC 分层、鉴权与安全设计、依赖选型）；结论并入既有容器，MUST NOT 新增用户停点
 - **阻断阈值**：P0（必须修复） 阻断；其余分级仅记录
-- **证据要求**：每条发现 MUST 带 `文件:行`（或制品章节锚点）与触发场景；无证据的发现不计级
+- **证据要求**：发现 MUST 带 `文件:行` 或锚点及触发场景；无证据列待证不计级；同根因合并
 - **适用性**：`not-applicable` 维度不计入分母、不判缺陷；判定由 `resolveReviewApplicability()` 给出
 
 审查维度（R1-R9，逐维检查项见 references）：

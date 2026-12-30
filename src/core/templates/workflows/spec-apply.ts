@@ -52,7 +52,7 @@ const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完�
    - \`apply.mergeAdjacent\`（布尔）：相邻简单任务是否合并为一个派发单元，缺省 true
    - \`apply.maxParallelSubagents\`（非负整数）：单批允许派发的子代理上限，缺省 1（= 不派发、纯内联；0 = 显式关闭）
    - **旧位置弃用**：\`openspec/config.yaml\` 的同名字段不再生效（只读一次 WARN 指向迁移目标，MUST NOT 采用其取值）；段或字段缺失时运行 \`iagent config show\` 取生效值
-   - **确定性批计划优先**：\`iagent spec instructions apply --change "<name>" --json\` 返回的 \`batchPlan\`（单元 / 批次 / 串行约束）为本步批计划的**唯一权威来源**；缺失时回退按 \`group\` 串行并记 WARN，MUST NOT 由 AI 从 design 文本推断依赖
+   - **确定性批计划优先**：\`iagent spec instructions apply --change "<name>" --json --brief\` 返回的 \`batchPlan\`（任务单元 / 批次 / 独占标记 / issues）为本步批计划的**唯一权威来源**；\`valid=false\` 时 MUST 停止并修正 \`tasks.md\`，缺失时按任务顺序串行并记 WARN，MUST NOT 由 AI 从 design 文本推断依赖
 
    **加载批后编译检查配置：**
    - 从 \`.iagent/config.yaml\` 读取 \`compileCheck.incremental\`（段或字段缺失时运行 \`iagent config show\` 取生效值）
@@ -61,17 +61,16 @@ const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完�
    - 旧位置 \`openspec/config.yaml\` 的 \`apply.incrementalCheck\` 不再生效（仅一次 WARN，见 Step 8 的配置弃用段）
    - 命令判定 / monorepo 归组去重 / 证据口径见 \`references/compile-check.md\`（执行前 MUST 先 Read）
 
-   **批调度循环**（按 \`batchPlan\` 的批次与串行约束逐批执行；默认主 agent 内联，条件满足时按单元派发子代理）：
+   **批调度循环**（按 \`batchPlan\` 的批次逐批执行；同批即写集不交且依赖已满足，默认主 agent 内联；只有隔离工作区可证明时才能并行派发）：
 
    **批形态判定（每批开始时 强制）：**
-   - 批含 **≥2** 个单元 → 产出或复用 handoff 包（若尚未存在则按同一六节协议产出一次），由主 agent 按单元顺序实现
-   - 批含 **<2** 个单元 → 由主 agent 直接实现，且 MUST NOT **新产出**包（已有 handoff 包仍可只读复用）
+   - 批含 **≥2** 个单元 → 产出或复用 handoff 包（若尚未存在则按同一六节协议产出一次）
+   - 批含 **<2** 个单元 → 可直接实现，且 MUST NOT **新产出**包（已有 handoff 包仍可只读复用）
 
-   1. **单任务批**：由你直接实现该任务 —— 标明「单任务批（串行）」；展示当前任务，完成所需代码改动，保持最小且聚焦
-   2. **多单元批 —— 批状态提示**：输出批位置（Batch N/M）、本批单元数与任务组；说明「批内独立只读可并行、写同一文件串行」
-   3. **批前重叠检查**：跨单元检查本批任务的目标文件；不同单元中会修改同一文件的任务 MUST 串行执行
-   4. **批内并行只读**：同一批内独立 Read / Grep / CodeGraph 查询 MAY 在同一回合并行发起；MUST NOT 声称这是独立上下文的并行实现
-   5. **写入规则与条件派发（强制判定顺序）**：写不同文件的任务 MAY 在同一回合发起；写同一文件的任务 MUST 串行。**仅当同时满足三条件**才 MAY 按单元派发子代理：① 宿主协商声明 \`delegate\`；② 本批单元数 ≥ 3；③ 各单元目标文件集合两两不相交。任一不满足 / 任一子代理失败 / 宿主能力降级 → **立即回退内联**（MUST NOT 重试派发）；\`apply.maxParallelSubagents\` 缺省 1 时完全不派发。派发使用 Stage Envelope（路径 + 结构化字段）与四列回执 \`<task id> | <status> | <output file> | <public signature>\`，主 agent 串行合并回执并集中勾选。MUST NOT 把内联执行表述为委派完成，MUST NOT 把委派执行表述为独立上下文的并行代码生成
+   1. **独占或单任务批**：\`serial=true\` 或本批仅一个单元时直接实现，标明「独占批」；不得与其他任务并行
+   2. **多单元批**：同批已由调度器保证写集两两不交、依赖已满足。**批内并行只读**：独立只读可并行发起；写入按稳定顺序实现后集中勾选。同一文件/写集冲突产生的先后由调度器表现为不同批次，不得把不同批的任务提前并行
+   3. **写入边界**：每个任务只修改其声明的写集；需要写集之外的文件时先停止并更新任务，不得顺手改动。无写集合的任务按独占处理
+   4. **并行派发是降级选项（条件派发）**：隔离缺失时 MUST NOT 派发子代理。只有宿主声明 \`delegate\`、\`apply.maxParallelSubagents\` 大于 1，且每个单元都能建立隔离工作区时才可派发（同批独立只读可并行）。创建命令：\`iagent spec workspace create --change "<name>" --unit <id> --json\`；把返回的 \`workspacePath\` 作为该单元唯一写入根，单元内不得运行编译/测试（它们在整合后串行执行）。单元结束后运行 \`iagent spec workspace inspect --change "<name>" --unit <id> --json\`，由主 agent 按稳定顺序执行 \`workspace integrate\`；写集外、主工作区漂移或整合冲突 → 保留现场并停止，不丢弃、不强合。任一条件不满足、创建/整合失败或回执不完整 → 立即回退内联；MUST NOT 在同一工作区并发写入。派发使用 Stage Envelope 与四列回执 \`<task id> | <status> | <output file> | <public signature>\`。编译、测试和勾选在整合之后串行执行
    6. **批后收束**：对照任务需求核验结果 → 由你集中更新 tasks.md（\`- [ ]\` → \`- [x]\`，仅限已确认完成的任务）→ 向 handoff 包 \`## 已产出（跨单元可见）\` 与 \`apply-progress.md\` 追加本批产出文件与公开签名
    6.5 **批后编译检查**（\`compileCheck.incremental=true\` 时）：复用收尾全量的同一条命令对**本批改动模块**执行检查 → 失败进入自动修复循环（与收尾全量同一重试预算）→ 耗尽即写 \`fail\` 证据并**暂停**（MUST NOT 继续后续批次、MUST NOT 进入 Step 9）；\`incremental=false\` 时跳过并说明「仅做收尾全量检查」→ 通过后进入下一批
    6.6 **批后增量审查（强制，顺序在 6.5 编译检查之后）**：按 R1-R9 审查**本批改动文件**（增量，MUST NOT 全量重扫、MUST NOT 重跑已通过批次），并应用命中的技术栈附加检查项；维度单一源 \`src/core/templates/review-dimensions.ts\`，细则 \`references/review-dimensions.md\`（含技术栈审查档案）。**P0 阻断本批**：同一主上下文按 fixDiff 修复 ≤3 次，耗尽 → 暂停并报告 \`文件:行\`，该批任务 MUST NOT 勾选为 \`[x]\`、MUST NOT 进入后续批次；P1/P2 记录不阻断。结论追加到 \`.openspec-tmp/pipeline-<change-name>/review-report.md\`（\`stage=implement\` 列）。编译失败时审查延后到编译通过后，MUST NOT 叠加双重阻断、MUST NOT 因编译失败跳过审查
@@ -95,7 +94,7 @@ const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完�
    - \`apply.concurrency\` 只表示每批单元数；子代理并发上限由 \`apply.maxParallelSubagents\` 控制
 
    **串行降级（无 batchPlan）：**
-   - 若 \`instructions apply --json\` 未返回 \`batchPlan\`：回退按 \`group\` 串行 —— 对每个待办任务展示当前任务、完成代码改动、把 tasks.md 勾选框置为 \`- [x]\`，继续下一个任务；记 WARN「batchPlan 缺失，已回退 group 串行」
+   - 若 \`instructions apply --json\` 未返回 \`batchPlan\`：按 tasks.md 顺序逐个任务串行 —— 对每个待办任务展示当前任务、完成代码改动、把 tasks.md 勾选框置为 \`- [x]\`，继续下一个任务；记 WARN「batchPlan 缺失，已回退串行」
 
    **任务产出处理规则：**
 
@@ -296,7 +295,7 @@ ${renderDelegationModeContract()}
 
 **执行方式与增量复验（强制）**：
 
-- 本阶段由主 agent 内联执行，回执声明 \`executionMode=inline\` / \`independence=self\` / \`readScope\` / \`skillsRead\` / \`skillsReadDimensions\` / \`skillsIncomplete\`；MUST NOT 派发 \`Agent\` / \`Task\` 子代理。\`iagent_test\` 子阶段以内联技能调用执行。
+- 本阶段默认由主 agent 内联执行，回执声明 \`executionMode=inline\` / \`independence=self\` / \`readScope\` / \`skillsRead\` / \`skillsReadDimensions\` / \`skillsIncomplete\`。只有满足下方隔离条件时才可派发 \`Agent\` / \`Task\` 子代理；未隔离时 MUST 内联。\`iagent_test\` 子阶段以内联技能调用执行。
 - 子代理 MUST FIRST 读 handoff 包「## 制品清单」，按锚点增量读取；回执写 readScope。
 - handoff 包内并列节 \`## 硬约束\` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。
 - 增量复验：验证 FAIL 修复后新开只读代理，传 fixDiff + 上轮 reportPath；只验证增量并对未覆盖范围输出 residual 清单；禁止 resume 充当复验（contextReplay=true 记 WARN）。
@@ -331,22 +330,21 @@ ${renderDelegationModeContract()}
 
 3. **获取任务清单与上下文文件**
 
-   **主路径 —— iagent CLI \`instructions apply\`（优先）：**
+   **主路径 —— iagent CLI \`instructions apply --brief\`（优先）：**
    \`\`\`bash
-   iagent spec instructions apply --change "<name>" --json
+   iagent spec instructions apply --change "<name>" --json --brief
    \`\`\`
    解析 JSON 以获得结构化任务上下文：
-   - \`contextFiles\`：制品 → 文件路径映射（proposal/specs/design/tasks → 各自的绝对路径或变更内相对路径）；以此作为权威文件清单，不要假设标准文件名
    - \`progress\`：任务总数、已完成数、剩余数（用于 Step 5 的进度展示）
-   - \`taskList\`：带勾选状态与分组标签的结构化任务条目（用于 Step 5.5 的批规划）
+   - \`batchPlan\`：任务单元、批次、写集、行号和计划问题（用于 Step 5.5 的批规划）
    - \`instruction\`：动态三态指令：
-     - \`"blocked"\`：制品缺失或不完整 → 建议先运行 \`iagent_spec_verify\` 补全制品；实现前 STOP
-     - \`"ready"\`：制品完整且存在待办任务 → 进入 Step 4（读取上下文文件）
+     - \`"blocked"\`：制品缺失、不完整或计划无效 → 先修复再进入实现；STOP
+     - \`"ready"\`：制品完整且存在待办任务 → 进入 Step 4
      - \`"all_done"\`：全部任务已完成 → 祝贺并建议归档；STOP
 
    **Markdown 制品上下文（所有新变更的主源）：**
 
-   直接读取 CLI 返回的 contextFiles 中的 proposal.md、design.md、specs/**/*.md 与 tasks.md。Markdown 是唯一可编辑的真源；apply 期间只写规范制品，不更新任何旁路格式。
+   Markdown 是唯一可编辑的真源；apply 期间只写规范制品，不更新任何旁路格式。按 Step 4 的阶段查询读取相关片段，不默认整篇读取全部制品。
 
    **任务状态：** 以 tasks.md 的勾选框为唯一权威。完成任务并验证所声明的行为后，只把该任务的勾选框从 \`- [ ]\` 改为 \`- [x]\`。不要创建或更新 tasks.json，也不要运行 render 命令。
 
@@ -359,15 +357,13 @@ ${renderDelegationModeContract()}
    - 全部任务已完成：祝贺并建议归档
    - 其他情况：进入实现
 
-4. **读取上下文文件**
+4. **读取阶段上下文**
 
-   遵循 Step 3 的 Markdown 优先规则 —— 直接读取结构化章节：
-   - **proposal.md**：Why 与 What Changes
-   - **design.md**：Decisions、架构与模块依赖
-   - **specs/**/*.md**：delta 需求与 Scenario
-   - **tasks.md**：带勾选状态的任务清单
-
-   后续步骤中的 proposal/design/specs/tasks 均指这些 Markdown 制品。
+   设计门使用有界视图：\`iagent spec context --change "<name>" --phase review --max-chars 8000 --json\`，只读返回的原文与行范围；需要追加时按返回位置读取。进入某个任务单元前运行
+   \`iagent spec context --change "<name>" --phase apply --unit <id> --json\`，它返回任务片段、命中的 Requirement / Scenario 与相关设计章节。
+   - 仅读取返回片段；\`truncated=true\` 时按 \`路径:起止行\` 补读，不退回整篇读取。
+   - 同一片段在后续批次复用；制品指纹变化时重新查询。
+   - 上下文视图缺失时降级为按引用定位读取，记 WARN，不整篇加载所有制品。
 
 5. **展示当前进度**
 
@@ -383,10 +379,11 @@ ${renderDelegationModeContract()}
 ${DESIGN_GATE_CHECK}
 
    **先构建批计划（消费确定性 batchPlan）：**
-   - 从 \`iagent spec instructions apply --json\` 读取 \`batchPlan\`：单元 / 批次 / 串行约束均为 CLI 确定性派生（按 group 聚合、按 \`依赖:\` 与文件集合冲突划批），MUST NOT 由 AI 从 design 文本另行推断
-   - \`batchPlan\` 缺失时回退按 \`group\` 串行，并在蓝图中注明 "(batchPlan 缺失 - 按 group 串行)"
-   - 批内串行约束（\`serial: true\`）来自 batchPlan 的文件交集判定；主 agent 按批次与串行约束执行
-   - 条件派发判定（三条件同 \`delegate\` / 单元 ≥3 / 文件不交叉）在批调度步骤执行，蓝图只展示批计划不展示派发决策
+   - 从 \`iagent spec instructions apply --json --brief\` 读取 \`batchPlan\`：任务单元、批次、独占标记和 issues 均为 CLI 确定性派生（任务依赖 + 写集冲突 + 无写集/通配/未知依赖的独占降级），MUST NOT 由 AI 从 design 文本另行推断
+   - \`batchPlan.valid=false\` 时 MUST 停止并先修正计划问题；\`batchPlan\` 缺失时按 tasks.md 顺序串行并注明 "(batchPlan 缺失 - 串行)"
+   - 同批意味着写集两两不交且依赖已满足；\`serial=true\` 的任务独占一批。group 只用于展示，不决定批次
+   - 派发需额外满足隔离条件，蓝图只展示批计划不展示派发决策
+   - 批计划只携带任务编号、行号和写集；执行任务前按 \`line\` 读取 tasks.md 中该任务的片段及其缩进子项，不重新读取整份任务表或完整 apply JSON
 
    \`\`\`
    📋 **设计方案确认**
@@ -408,10 +405,10 @@ ${DESIGN_GATE_CHECK}
    ### 任务数: N (0/N 完成)
 
    ### 批计划（来自 batchPlan）
-   <batchPlan 缺失时写 "(batchPlan 缺失 - 按 group 串行)">，否则：
-   | 批号 | 单元 / 任务 | 派生依据 | 串行约束 |
-   |-----|------------|---------|----------|
-   | 1 | <unit id / task ids> | <group / dependencies / fileConflict> | <是 / 否> |
+   <batchPlan 缺失时写 "(batchPlan 缺失 - 串行)">，否则：
+   | 批号 | 任务 | 派生依据 | 独占 |
+   |-----|------|---------|------|
+   | 1 | <task id> | <dependencies / fileConflict / exclusive> | <是 / 否> |
    <派生依据 MUST 照抄 batchPlan 的 reason 字段，MUST NOT 标注为 AI 推断>
 
    ### 补充文档

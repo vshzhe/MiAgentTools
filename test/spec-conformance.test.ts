@@ -342,3 +342,22 @@ describe('不测清单作为覆盖证据（spec-conformance）', () => {
         expect(report).toContain('不测清单豁免');
     });
 });
+
+describe('任务计划作为一致性前置条件', () => {
+    it('任务依赖成环阻断一致性，不等到 apply 才暴露', () => {
+        const root = makeTempProject();
+        const file = writeTasks(root, `## 1. 实现
+
+- [ ] 1.1 实现 A
+  - 文件：\`src/a.ts\`
+  - 依赖：1.2
+
+- [ ] 1.2 实现 B
+  - 文件：\`src/b.ts\`
+  - 依赖：1.1
+`);
+        const tasks = parseTasks(file).tasks;
+        const result = buildConformance([], tasks, { tasksFilePath: file });
+        expect(result.findings.some((finding) => finding.code === 'dependency-cycle')).toBe(true);
+    });
+});
