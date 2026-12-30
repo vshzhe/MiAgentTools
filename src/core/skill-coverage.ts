@@ -28,8 +28,8 @@ export const SKILL_DIMENSIONS = [
 
 export type SkillDimensionId = (typeof SKILL_DIMENSIONS)[number];
 
-/** 维度执行者：两个生成侧技能或编排内联 */
-export type DimensionOwner = 'frontend-skill-gen' | 'backend-skill-gen' | 'project-init';
+/** 维度执行者：统一项目技能生成入口 */
+export type DimensionOwner = 'project-skill-gen';
 
 /** 维度定义 */
 export interface SkillDimension {
@@ -48,7 +48,7 @@ export const SKILL_DIMENSION_DEFS: readonly SkillDimension[] = [
         id: 'domain',
         label: '领域模型与业务规则',
         scope: '术语、核心实体、业务规则与不变量、关键状态机',
-        owner: 'project-init',
+        owner: 'project-skill-gen',
         focusPoints: [
             '核心术语表（逐条给定义与源码锚点；无则写「无新术语」）',
             '核心实体与聚合边界（字段级：名称 / 类型 / 必填 / 约束）',
@@ -61,7 +61,7 @@ export const SKILL_DIMENSION_DEFS: readonly SkillDimension[] = [
         id: 'architecture',
         label: '架构与模块边界',
         scope: '分层、模块职责、依赖方向、接口深度与接缝',
-        owner: 'project-init',
+        owner: 'project-skill-gen',
         focusPoints: [
             '分层结构（层名 / 目录 / 职责，逐层给目录锚点）',
             '模块边界与依赖方向（禁止的反向依赖逐条列出）',
@@ -74,7 +74,7 @@ export const SKILL_DIMENSION_DEFS: readonly SkillDimension[] = [
         id: 'data-contracts',
         label: '数据与接口契约',
         scope: '存储结构、API/RPC/CLI 的请求响应契约、迁移约定',
-        owner: 'project-init',
+        owner: 'project-skill-gen',
         focusPoints: [
             '存储结构（表/集合/文件的字段、类型、可空性、索引与约束）',
             '数据访问方式（SQL / ORM / 文件读写，逐条给调用点）',
@@ -87,7 +87,7 @@ export const SKILL_DIMENSION_DEFS: readonly SkillDimension[] = [
         id: 'frontend',
         label: '前端实现',
         scope: '页面骨架、组件、交互、设计令牌、文案与 i18n、表格分页弹窗',
-        owner: 'frontend-skill-gen',
+        owner: 'project-skill-gen',
         focusPoints: [
             '页面骨架与布局分区（页面 / 路由 / 导航方式，逐条给文件锚点）',
             '常用组件与控件库用法（选择框 / 下拉 / 复选框 / tree / 单选框，不适用须给依据）',
@@ -103,7 +103,7 @@ export const SKILL_DIMENSION_DEFS: readonly SkillDimension[] = [
         id: 'service',
         label: '服务端实现',
         scope: '请求处理、事务、校验、鉴权落点、错误处理',
-        owner: 'backend-skill-gen',
+        owner: 'project-skill-gen',
         focusPoints: [
             '请求入口分层（控制器 / 命令 / 路由 → 业务 → 数据访问，逐层给锚点）',
             '参数接收与校验落点（校验位置 / 方式 / 失败响应形态）',
@@ -117,7 +117,7 @@ export const SKILL_DIMENSION_DEFS: readonly SkillDimension[] = [
         id: 'integration',
         label: '外部集成',
         scope: '三方库、HTTP/RPC/MQ/缓存/定时任务、重试与超时',
-        owner: 'project-init',
+        owner: 'project-skill-gen',
         focusPoints: [
             '三方库清单（名称 / 版本 / 用途，只写源码确有 import 的）',
             'HTTP / RPC 出站调用（地址来源 / 超时 / 重试 / 失败处理）',
@@ -130,7 +130,7 @@ export const SKILL_DIMENSION_DEFS: readonly SkillDimension[] = [
         id: 'testing',
         label: '测试策略',
         scope: '框架、层级、fixture、mock、断言与命名约定',
-        owner: 'project-init',
+        owner: 'project-skill-gen',
         focusPoints: [
             '测试框架与运行命令（框架 / 版本 / 收集路径）',
             '测试层级划分（单元 / 集成 / 端到端，各自目录与命名）',
@@ -144,7 +144,7 @@ export const SKILL_DIMENSION_DEFS: readonly SkillDimension[] = [
         id: 'build-release',
         label: '构建与发布',
         scope: '构建命令、环境变量类别、打包、版本与发布流程',
-        owner: 'project-init',
+        owner: 'project-skill-gen',
         focusPoints: [
             '构建命令与产物形态（命令 / 输出目录 / 清理规则）',
             '环境变量与配置类别（只看键名，MUST NOT 记录取值）',

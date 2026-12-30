@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:c5ae20c4bc996592b1a2f8343d7e1bab532d0980cd02061914106778eee0037e"
+  generatedFingerprint: "sha256:1756dfcba942ed07842ac95f8cda05dd8aa12c4a3ae227a704039285dad15d2c"
 ---
 
 **实现前按三层读取规则与技能（MUST NOT 全量读取）：① `iagent rules --json --type impl` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`coding-rules.md`）MUST 读、`onDemand` 层与本次实现相关时读；② `iagent skills --json --phase implement` → 读取筛选结果（design-only 不要求；可加 `--scope`/`--dimension`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；`validation.status=incomplete` 记 WARN 并列入回执 `skillsIncomplete`；回执携带 `rulesRead` / `rulesSkipped` / `skillsRead` / `skillsReadDimensions` / `skillsSkipped`。细则见 `references/rule-loading.md`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
@@ -36,18 +36,17 @@ metadata:
 
 > 本技能的设计确认门（Step 5.5）是硬性停止点；只读扫描 / 状态查询 / 技能委派不是门。
 
-**Input**: 可选指定变更名；省略时检查能否从对话上下文推断。若含糊或有歧义，MUST 提示可用变更供用户选择。工作流可传入 `gate-skip=design-confirmation` 以跳过设计确认门，实现自动执行（`auto-mode=true` 为同语义的兼容写法；两者都**只**跳过设计确认门）。
+**Input**: 可选指定变更名；省略时检查能否从对话上下文推断。若含糊或有歧义，MUST 提示可用变更供用户选择。父编排传入 `run=<id>` 时，阶段内的确认门以运行记录为准；独立调用时照常向用户确认。
 
-**委托模式契约（双轴正交，不可互换）**
+**委托模式契约（只描述执行归属）**
 
-- 轴一 `mode`（执行归属；指“委托模式 delegation mode”，MUST NOT 与宿主原生 `mode` 字段混同）：`interactive` / `delegated`。`delegated` = 抑制结尾停点、抑制被委派技能自身验证、输出结构化回执、**回执后父编排在同一用户回合内继续**、禁止「等待用户确认」停点；**不豁免任何业务确认门**。
-- 轴二 `gate-skip=<gate-id>`（门承载；概念轴名 `gate-policy` 不是参数键）：声明已由父级确认的门，当前取值 `design-confirmation`；未知 gate id 拒绝或忽略并记 WARN。
-- `auto-mode=true` **仅**映射到门承载轴（≡ `gate-skip=design-confirmation`），`mode` 保持调用方原值；MUST NOT 视为 `mode=delegated` 的等价别名。
-- 两轴正交：仅传 `mode=delegated` 时设计确认门等业务门照常触发；仅传 `gate-skip` 时停点与自验证照常生效。
+- `mode`：`interactive` / `delegated`。`delegated` = 抑制结尾停点、抑制被委派技能自身验证、输出结构化回执、**回执后父编排在同一用户回合内继续**。
+- 委托模式不豁免任何确认门。门是否已授权只看运行记录；阶段调用不携带“跳过门”参数。
+- 父编排传 `run=<id>` 供阶段查询运行状态；阶段技能通过 `iagent spec run gate-check` 判断自身门是否已授权。
 
 **执行方式与增量复验（强制）**：
 
-- 本阶段由主 agent 内联执行，回执声明 `executionMode=inline` / `independence=self` / `readScope` / `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`；MUST NOT 派发 `Agent` / `Task` 子代理；兼容窗内旧 `subagent` 回执记 deprecation WARN。`iagent-test` 子阶段以内联技能调用执行。
+- 本阶段由主 agent 内联执行，回执声明 `executionMode=inline` / `independence=self` / `readScope` / `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`；MUST NOT 派发 `Agent` / `Task` 子代理。`iagent-test` 子阶段以内联技能调用执行。
 - 子代理 MUST FIRST 读 handoff 包「## 制品清单」，按锚点增量读取；回执写 readScope。
 - handoff 包内并列节 `## 硬约束` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。
 - 增量复验：验证 FAIL 修复后新开只读代理，传 fixDiff + 上轮 reportPath；只验证增量并对未覆盖范围输出 residual 清单；禁止 resume 充当复验（contextReplay=true 记 WARN）。
@@ -97,7 +96,7 @@ metadata:
 
    **Markdown 制品上下文（所有新变更的主源）：**
 
-   直接读取 CLI 返回的 contextFiles 中的 proposal.md、design.md、specs/**/*.md 与 tasks.md。Markdown 是唯一可编辑的真源。历史 JSON-only 变更只作只读兼容输入且 MUST 输出 WARN；apply 期间不得更新它们。
+   直接读取 CLI 返回的 contextFiles 中的 proposal.md、design.md、specs/**/*.md 与 tasks.md。Markdown 是唯一可编辑的真源；apply 期间只写规范制品，不更新任何旁路格式。
 
    **任务状态：** 以 tasks.md 的勾选框为唯一权威。完成任务并验证所声明的行为后，只把该任务的勾选框从 `- [ ]` 改为 `- [x]`。不要创建或更新 tasks.json，也不要运行 render 命令。
 
@@ -129,15 +128,15 @@ metadata:
 
 **⛔ GATE: 5.5 设计确认门（强制停止）**
 
-   读完上下文文件后、实现任何任务前，先构建统一并发批计划、展示设计方案摘要，并等待用户确认：
+   读完上下文文件后、实现任何任务前，先检查运行记录中的门授权，再构建统一并发批计划、展示设计方案摘要；未获授权时等待用户确认：
 
-   **门承载参数检查（三级降级链，顺序强制 —— 主通道 → 兜底 → 门照常执行）**：
-
-   1. **主通道 `gate-skip=design-confirmation`（权威）**：若 apply 以 `gate-skip=design-confirmation` 调用（兼容写法 `auto-mode=true`；来自 workflow / auto-workflow 自动 apply 上下文），跳过整个 Step 5.5 确认门 —— 直接进入 Step 6（批调度）。批计划仍在内部构建用于执行，但不向用户展示。该参数**仅**作用于本门，其余门与停点照常生效。主通道存在时 MUST NOT 读取账本作覆盖（`gate-skip` 是唯一权威）。
-   2. **兜底通道 —— 门账本**：未传 `gate-skip` 时，只读变更级 handoff 包（`.openspec-tmp/pipeline-<change-name>/handoff-pack.md`，路径用 `path.join()` 构造，MUST NOT 作为委派参数传入）的 `## 已确认门` 段。段内声明 `design-confirmation` 且与父级阶段回执的 `confirmedGates` 一致 → 跳过 Step 5.5 并记 WARN「使用了门账本兜底通道」（否则无法区分「参数生效」与「账本兜底」）。账本条目 MUST NOT 超出回执声明的已确认门：**不一致 / 条目过期（伪造、人工改写）→ 记 WARN 并视为未确认**，回到第 3 级。
-   3. **两者皆缺 —— 门照常执行（fail-safe）**：既无 `gate-skip` 也无账本条目（段缺失 / 段内无该门）时，Step 5.5 MUST 照常执行并等待用户显式确认；MUST NOT 静默跳过、MUST NOT 以「父流程不会重复确认」推断为已确认。
-
-   **门账本只表达门承载语义**：条目取值域收敛到 `GATE_SKIP_IDS`（当前仅 `design-confirmation`），MUST NOT 写入父级阶段门 id（`implementation-bridge` 不在域内，写入即触发 `invalid-receipt`）；解析跳过表头行与分隔行、剥离首尾 `|`，未知门 id 忽略 + WARN；账本段缺失**不产生 WARN**（无账本属合法 fail-safe 状态）。本技能只读账本，MUST NOT 改写父级已写入的条目，只允许向 `## 阶段结论` 追加行。
+   **5.5 设计确认门（强制停止）（由运行记录授权）**
+   
+   - 以 `run=<id>` 被调用时，先运行 `iagent spec run gate-check --run <id> --stage apply --gate design-confirmation --json`：
+     - `allowed=true`：授权已存在（自动策略的例行预授权会留下审批记录），继续执行；
+     - `allowed=false`：展示需要确认的内容，等待用户明确确认，再运行 `iagent spec run approve --run <id> --stage apply --gate design-confirmation --reason "<用户决定>"` 后重查；用户拒绝或要求修改时不得继续。
+   - 独立调用且没有运行记录时，照常展示并等待用户确认；不得从调用参数、父流程描述或旧文件推断已经确认。
+   - 不得通过任何跳过参数绕过本门；自动运行也不例外。
 
    **先构建批计划（消费确定性 batchPlan）：**
    - 从 `iagent spec instructions apply --json` 读取 `batchPlan`：单元 / 批次 / 串行约束均为 CLI 确定性派生（按 group 聚合、按 `依赖:` 与文件集合冲突划批），MUST NOT 由 AI 从 design 文本另行推断
@@ -180,7 +179,7 @@ metadata:
 
    - 若用户回复 **"确认"**：一次确认覆盖**全部**批 —— 进入 Step 6 开始批调度
    - 若用户回复 **"修改设计"** 或 **"取消"**：STOP 并等待设计更新（不实现任何任务）
-   - **门承载参数覆盖**：`gate-skip=design-confirmation`（兼容写法 `auto-mode=true`）时整道门被跳过 —— 不展示蓝图，直接进入 Step 6。未设置该参数或其为 false 时**不能**跳过本门（唯一例外：Step 5.5 第 2 级的账本兜底通道命中 —— 段内声明 `design-confirmation` 且与回执 `confirmedGates` 一致 → 跳过并记 WARN「使用了门账本兜底通道」；不一致 / 过期 → 视为未确认，本门照常执行）。
+   - 本门只能在运行记录中已有授权时跳过；没有授权就必须展示并等待用户决定。
    - 本门**不能**跳过 —— 未经显式确认不得继续（除非主通道参数或账本兜底通道生效）
 
    **worktree 准入（强制；细则见 `references/branch-isolation.md`）**

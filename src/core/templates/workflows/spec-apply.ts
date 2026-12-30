@@ -17,12 +17,14 @@ import {
     renderApplyBranchAdmission,
     renderBranchStateSection,
 } from '../branch-isolation.js';
-import {
-    GATE_SKIP_IDS,
-    LEGACY_AUTO_MODE_PARAM,
-    renderDelegationModeContract,
-    renderGateSkipOption,
-} from '../../host-orchestration/delegation-contract.js';
+import { renderDelegationModeContract } from '../../host-orchestration/delegation-contract.js';
+import { renderStageGateCheck } from '../run-record-protocol.js';
+
+const DESIGN_GATE_CHECK = renderStageGateCheck(
+    'apply',
+    'design-confirmation',
+    '5.5 设计确认门（强制停止）'
+).split('\n').map((line) => `   ${line}`).join('\n');
 
 const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完成或被阻塞）**
 
@@ -34,17 +36,16 @@ const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完�
    - **头部固定元信息**：\`change: <name>\` / \`producedBy: propose|apply\` / \`producedAt: <ISO>\` / \`sourceFingerprint: <hash>\`
    - **指纹校验**：阶段入口比对当前制品（proposal / design / specs / tasks）的内容指纹；与 \`sourceFingerprint\` 不一致 → 重建整包并记 WARN，MUST NOT 静默沿用陈旧包
    - handoff 包是实现的**只读输入面**：主 agent 只读该包（+ 任务清单），变更目录中的其他内容一律不读
-   - 包内章节固定为六节 + 制品清单（位于契约节之后、规范要点节之前；**与六节并列、不计入六节**）+ \`## 已确认门\`（门账本，**与六节并列、不计入六节**）+ 并列节 \`## 硬约束\`（只读复用、**不计入六节**）+ 可选 \`## 阶段结论\`（六节顺序如下）：
+   - 包内章节固定为六节 + 制品清单（位于契约节之后、规范要点节之前；**与六节并列、不计入六节**）+ 并列节 \`## 硬约束\`（只读复用、**不计入六节**）+ 可选 \`## 阶段结论\`（六节顺序如下）：
      - \`## 变更摘要\` — 从 proposal.md 蒸馏出的变更要点（why/whatChanges）：本变更做什么、为什么
      - \`## 契约\` — 从 specs + design 蒸馏出的接口签名 / 数据结构 / 表字段
      - \`## 规范要点\` — 主 agent 一次性蒸馏出的**全部存在规则源**（\`.iagent/rules/*.md\`、\`CLAUDE.md\`、\`AGENTS.md\`）关键护栏，逐条标注来源路径（绝不由各任务分别蒸馏）
      - \`## 文件归属表\` — 派发单元 → 该单元允许修改的文件
      - \`## Codebase 摘要\` — 预扫描 / 探查摘要结论（分层 / 依赖事实，否则主 agent 需重新推导）
      - \`## 已产出（跨单元可见）\` — 产出登记表：已产出文件 + 公开签名，每批结束后追加
-     - \`## 已确认门\`（门账本；**不是第七个内容节**，不改变六节语义与相对顺序）— 每行一个已确认门：Markdown 表格行 \`| <门承载 id> | <确认阶段> |\`（表头 \`| 门 id | 确认阶段 |\` 与分隔行 \`| --- | --- |\` 由解析侧跳过）。门 id 值域收敛到 \`GATE_SKIP_IDS\`（当前仅 \`design-confirmation\`），条目只表达「该门已由父级承载」，MUST NOT 记录业务决策正文、MUST NOT 写入父级阶段门 id；父级在门确认后立即写、委派前校验存在，本技能（及 verify / archive）**只读**该段，MUST NOT 改写既有条目
      - \`## 硬约束\`（并列节，**不是第七个内容节**）— 由 propose 产出，本技能**只读复用**（MUST NOT 写入、改写或回填），也 MUST NOT 据此新增 grill 纸迹校验、术语写入或 ADR 判定逻辑；缺失时按「无硬约束」处理并记 WARN，MUST NOT 判定整包无效
      - \`## 阶段结论\`（可选，**只追加不改写**）— 每阶段一条，五列：\`phase\` / \`status\` / \`artifact\` / \`nextAllowed\` / \`tokens\`（可用时填 \`tokens=<数值>\`，不可得填 \`—\`）
-   - 产出后编排器 MUST NOT 重产整包 —— 只允许向 \`## 已产出（跨单元可见）\`、\`## 已确认门\`（仅追加新条目，MUST NOT 改写父级既有条目）与 \`## 阶段结论\` **追加**内容（见批后步骤）
+   - 产出后编排器 MUST NOT 重产整包 —— 只允许向 \`## 已产出（跨单元可见）\`与 \`## 阶段结论\` **追加**内容（见批后步骤）
 
    **批前加载批调度配置（权威载体：\`.iagent/config.yaml\` 的 \`apply:\` 段）：**
    - \`apply.concurrency\`（正整数）：**每批单元数**软上限，缺省 3，非法值回退 3 并告警
@@ -88,12 +89,10 @@ const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完�
 
    - 临时工作区不可写时：先降级到系统临时目录（\`iagent-pipeline-<change-name>/\`）；若仍失败，按下方降级
    - handoff 包无法产出，或项目没有 \`.iagent/rules/coding-rules.md\` 时：降级为既有内联读取并记录 WARN —— MUST NOT 阻断实现
-   - \`${renderGateSkipOption(GATE_SKIP_IDS)}\`（门承载参数；\`${LEGACY_AUTO_MODE_PARAM}=true\` 为兼容等价写法）只跳过 Step 5.5 设计确认门 —— 共享资源协议 MUST NOT 因该参数而豁免
 
    **执行方式（强制）：**
    - apply 阶段**默认由主 agent 内联**执行（\`executionMode=inline\`）；仅在上述三条件同时满足时 MAY 按单元派发子代理（\`executionMode\` 回执记实际形态）
    - \`apply.concurrency\` 只表示每批单元数；子代理并发上限由 \`apply.maxParallelSubagents\` 控制
-   - 兼容窗内旧 \`subagent\` 回执记 deprecation WARN 并允许推进（下个 major 收紧）
 
    **串行降级（无 batchPlan）：**
    - 若 \`instructions apply --json\` 未返回 \`batchPlan\`：回退按 \`group\` 串行 —— 对每个待办任务展示当前任务、完成代码改动、把 tasks.md 勾选框置为 \`- [x]\`，继续下一个任务；记 WARN「batchPlan 缺失，已回退 group 串行」
@@ -291,13 +290,13 @@ ${renderGateWhitelistSection()}
 
 > 本技能的设计确认门（Step 5.5）是硬性停止点；只读扫描 / 状态查询 / 技能委派不是门。
 
-**Input**: 可选指定变更名；省略时检查能否从对话上下文推断。若含糊或有歧义，MUST 提示可用变更供用户选择。工作流可传入 \`${renderGateSkipOption(GATE_SKIP_IDS)}\` 以跳过设计确认门，实现自动执行（\`${LEGACY_AUTO_MODE_PARAM}=true\` 为同语义的兼容写法；两者都**只**跳过设计确认门）。
+**Input**: 可选指定变更名；省略时检查能否从对话上下文推断。若含糊或有歧义，MUST 提示可用变更供用户选择。父编排传入 \`run=<id>\` 时，阶段内的确认门以运行记录为准；独立调用时照常向用户确认。
 
 ${renderDelegationModeContract()}
 
 **执行方式与增量复验（强制）**：
 
-- 本阶段由主 agent 内联执行，回执声明 \`executionMode=inline\` / \`independence=self\` / \`readScope\` / \`skillsRead\` / \`skillsReadDimensions\` / \`skillsIncomplete\`；MUST NOT 派发 \`Agent\` / \`Task\` 子代理；兼容窗内旧 \`subagent\` 回执记 deprecation WARN。\`iagent_test\` 子阶段以内联技能调用执行。
+- 本阶段由主 agent 内联执行，回执声明 \`executionMode=inline\` / \`independence=self\` / \`readScope\` / \`skillsRead\` / \`skillsReadDimensions\` / \`skillsIncomplete\`；MUST NOT 派发 \`Agent\` / \`Task\` 子代理。\`iagent_test\` 子阶段以内联技能调用执行。
 - 子代理 MUST FIRST 读 handoff 包「## 制品清单」，按锚点增量读取；回执写 readScope。
 - handoff 包内并列节 \`## 硬约束\` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。
 - 增量复验：验证 FAIL 修复后新开只读代理，传 fixDiff + 上轮 reportPath；只验证增量并对未覆盖范围输出 residual 清单；禁止 resume 充当复验（contextReplay=true 记 WARN）。
@@ -347,7 +346,7 @@ ${renderDelegationModeContract()}
 
    **Markdown 制品上下文（所有新变更的主源）：**
 
-   直接读取 CLI 返回的 contextFiles 中的 proposal.md、design.md、specs/**/*.md 与 tasks.md。Markdown 是唯一可编辑的真源。历史 JSON-only 变更只作只读兼容输入且 MUST 输出 WARN；apply 期间不得更新它们。
+   直接读取 CLI 返回的 contextFiles 中的 proposal.md、design.md、specs/**/*.md 与 tasks.md。Markdown 是唯一可编辑的真源；apply 期间只写规范制品，不更新任何旁路格式。
 
    **任务状态：** 以 tasks.md 的勾选框为唯一权威。完成任务并验证所声明的行为后，只把该任务的勾选框从 \`- [ ]\` 改为 \`- [x]\`。不要创建或更新 tasks.json，也不要运行 render 命令。
 
@@ -379,15 +378,9 @@ ${renderDelegationModeContract()}
 
 **⛔ GATE: 5.5 设计确认门（强制停止）**
 
-   读完上下文文件后、实现任何任务前，先构建统一并发批计划、展示设计方案摘要，并等待用户确认：
+   读完上下文文件后、实现任何任务前，先检查运行记录中的门授权，再构建统一并发批计划、展示设计方案摘要；未获授权时等待用户确认：
 
-   **门承载参数检查（三级降级链，顺序强制 —— 主通道 → 兜底 → 门照常执行）**：
-
-   1. **主通道 \`${renderGateSkipOption(GATE_SKIP_IDS)}\`（权威）**：若 apply 以 \`${renderGateSkipOption(GATE_SKIP_IDS)}\` 调用（兼容写法 \`${LEGACY_AUTO_MODE_PARAM}=true\`；来自 workflow / auto-workflow 自动 apply 上下文），跳过整个 Step 5.5 确认门 —— 直接进入 Step 6（批调度）。批计划仍在内部构建用于执行，但不向用户展示。该参数**仅**作用于本门，其余门与停点照常生效。主通道存在时 MUST NOT 读取账本作覆盖（\`gate-skip\` 是唯一权威）。
-   2. **兜底通道 —— 门账本**：未传 \`gate-skip\` 时，只读变更级 handoff 包（\`.openspec-tmp/pipeline-<change-name>/handoff-pack.md\`，路径用 \`path.join()\` 构造，MUST NOT 作为委派参数传入）的 \`## 已确认门\` 段。段内声明 \`design-confirmation\` 且与父级阶段回执的 \`confirmedGates\` 一致 → 跳过 Step 5.5 并记 WARN「使用了门账本兜底通道」（否则无法区分「参数生效」与「账本兜底」）。账本条目 MUST NOT 超出回执声明的已确认门：**不一致 / 条目过期（伪造、人工改写）→ 记 WARN 并视为未确认**，回到第 3 级。
-   3. **两者皆缺 —— 门照常执行（fail-safe）**：既无 \`gate-skip\` 也无账本条目（段缺失 / 段内无该门）时，Step 5.5 MUST 照常执行并等待用户显式确认；MUST NOT 静默跳过、MUST NOT 以「父流程不会重复确认」推断为已确认。
-
-   **门账本只表达门承载语义**：条目取值域收敛到 \`GATE_SKIP_IDS\`（当前仅 \`design-confirmation\`），MUST NOT 写入父级阶段门 id（\`implementation-bridge\` 不在域内，写入即触发 \`invalid-receipt\`）；解析跳过表头行与分隔行、剥离首尾 \`|\`，未知门 id 忽略 + WARN；账本段缺失**不产生 WARN**（无账本属合法 fail-safe 状态）。本技能只读账本，MUST NOT 改写父级已写入的条目，只允许向 \`## 阶段结论\` 追加行。
+${DESIGN_GATE_CHECK}
 
    **先构建批计划（消费确定性 batchPlan）：**
    - 从 \`iagent spec instructions apply --json\` 读取 \`batchPlan\`：单元 / 批次 / 串行约束均为 CLI 确定性派生（按 group 聚合、按 \`依赖:\` 与文件集合冲突划批），MUST NOT 由 AI 从 design 文本另行推断
@@ -430,7 +423,7 @@ ${renderDelegationModeContract()}
 
    - 若用户回复 **"确认"**：一次确认覆盖**全部**批 —— 进入 Step 6 开始批调度
    - 若用户回复 **"修改设计"** 或 **"取消"**：STOP 并等待设计更新（不实现任何任务）
-   - **门承载参数覆盖**：\`${renderGateSkipOption(GATE_SKIP_IDS)}\`（兼容写法 \`${LEGACY_AUTO_MODE_PARAM}=true\`）时整道门被跳过 —— 不展示蓝图，直接进入 Step 6。未设置该参数或其为 false 时**不能**跳过本门（唯一例外：Step 5.5 第 2 级的账本兜底通道命中 —— 段内声明 \`design-confirmation\` 且与回执 \`confirmedGates\` 一致 → 跳过并记 WARN「使用了门账本兜底通道」；不一致 / 过期 → 视为未确认，本门照常执行）。
+   - 本门只能在运行记录中已有授权时跳过；没有授权就必须展示并等待用户决定。
    - 本门**不能**跳过 —— 未经显式确认不得继续（除非主通道参数或账本兜底通道生效）
 
    **worktree 准入（强制；细则见 \`references/branch-isolation.md\`）**

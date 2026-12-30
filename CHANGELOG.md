@@ -7,6 +7,21 @@
 
 ## [Unreleased]
 
+## [5.26.0] - 2026-12-30
+
+### Added
+
+- **运行记录（`iagent spec run`）**：以版本化记录保存阶段、门审批、命令证据与进度；支持 `start` / `show` / `set-change` / `enter` / `complete` / `gate-check` / `approve` / `exec` / `cancel`，工作流不再靠手写门账本推进。
+- **门分类与技能契约**：新增质量 / 同意 / 安全三类门（自动策略只预授权 `design-confirmation`）与内置技能能力契约，校验阶段唯一所有者。
+- **项目技能生成计划与统一入口**：`iagent skills --plan [--json]` 输出适用维度、关注点、执行者与目标路径；新增 `iagent_project_skill_gen` 统一生成全部维度，`project-init` 只委派该入口，`frontend/backend-skill-gen` 保留为维度筛选入口。
+- **调试与迁移接入运行记录**：`debug` 的 `investigate / fix / verify-close` 与 `migration` 的 `source-scan / implement-and-check` 通过 `iagent spec run` 推进并记录门确认。
+
+### Changed
+
+- `workflow` / `auto-workflow` 改用共享阶段图渲染（`change-pipeline.ts`），策略差异只影响同意门与停顿；阶段步骤留在各自技能，不再互相复述。
+- `spec-apply` 的设计确认改由运行记录授权（`gate-check` / `approve`），移除 `gate-skip` / `auto-mode` 调用参数与门账本分支。
+- 技能正文移除兼容窗、历史 JSON 降级与已移除占位等历史叙述；兼容读取留在 CLI 边界。
+
 ## [5.25.0] - 2026-12-29
 
 ### Changed
@@ -2679,7 +2694,8 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.25.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.26.0...HEAD
+[5.26.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.22.0...v5.23.0

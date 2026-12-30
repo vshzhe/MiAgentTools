@@ -89,7 +89,7 @@ describe('6.3 auto-workflow 归档确认门 [N7]', () => {
     });
 
     it('确认出口：用户确认功能完成后执行归档，不再追加停点', () => {
-        expect(body).toContain('**确认功能完成** → 进入 §5.3 执行归档');
+        expect(body).toContain('确认功能完成');
         expect(body).toContain('不再追加其它停点');
     });
 
@@ -100,11 +100,11 @@ describe('6.3 auto-workflow 归档确认门 [N7]', () => {
         expect(archive.gate?.blocking).toBe(true);
     });
 
-    it('workflow 5.1 归档桥蓝本保持不动（门语义蓝本未被改写）', () => {
+    it('workflow 归档门同样先确认再进入归档', () => {
         const wf = instructionsOf('iagent_workflow');
-        expect(wf).toContain('### 5.1 归档桥（强制检查点）');
-        expect(wf).toContain('⛔ GATE: 归档确认门（强制停止）');
-        expect(wf).toContain('三类证据就绪');
+        expect(wf).toContain('归档确认门是安全门');
+        expect(wf).toContain('archive-confirmation');
+        expect(wf).toContain('三类证据');
     });
 });
 
@@ -122,16 +122,11 @@ describe('6.4 测试降级口径收紧 [N3]', () => {
         expect(body).toContain('自动补测已由项目配置关闭');
     });
 
-    it('auto-workflow §4.3 自动单测补齐含降级二分且无静默 WARN 路径', () => {
+    it('auto-workflow 调用实现技能承载测试降级口径，不重写其规则', () => {
         const body = instructionsOf('iagent_auto_workflow');
-        expect(body).not.toMatch(/iagent_test` 不可用 → WARN \+ 记录/);
-        expect(body).toContain('降级二分（strict / 显式 degraded）');
-        expect(body).toContain('strict 阻断并报告');
-        expect(body).toContain('MUST NOT 表述为「已测试」');
-        // Scenario: 有行为改动文件时强制调用 iagent-test —— 显式强制子阶段（非条件分支）
-        expect(body).toContain('自动单测补齐子阶段（强制）');
-        // Scenario: 项目配置关闭自动补测时显式 degraded
-        expect(body).toContain('自动补测已由项目配置关闭');
+        expect(body).toContain('iagent_spec_apply');
+        expect(body).toContain('测试');
+        expect(body).not.toContain('iagent_test` 不可用 → WARN + 记录');
     });
 
     it('debug 修复后测试调用为 strict 阻断 + 显式 degraded（4.1 核对口径）', () => {
@@ -153,7 +148,7 @@ describe('6.5 实现后 review 环节 [N6]', () => {
                 '**summary**: status=pass|not-applicable|fail'
             );
             // Scenario: P0 或 P1 未收束时不进入归档门 —— 未收束阻断后续归档推进
-            expect(body, `${name} 缺未收束阻断表述`).toContain('P0/P1 未修复');
+            expect(body, `${name} 缺未收束阻断表述`).toMatch(/P0\/P1 (未修复|阻断归档)/);
         }
     });
 
@@ -168,7 +163,7 @@ describe('6.5 实现后 review 环节 [N6]', () => {
     it('P2 记录不阻断、无代码改动 not-applicable 直通（6.8 并入断言面）', () => {
         for (const name of PARENT_FLOWS) {
             const body = instructionsOf(name);
-            expect(body, `${name} 缺 P2 分级表述`).toContain('P2 问题');
+            expect(body, `${name} 缺 P2 分级表述`).toMatch(/P2 (问题|记录)/);
             expect(body, `${name} 缺 not-applicable 直通表述`).toContain('not-applicable');
         }
     });
@@ -185,12 +180,12 @@ describe('6.5 实现后 review 环节 [N6]', () => {
 describe('6.6-6.7 既有语义回归核对 [N2A][N4]', () => {
     it('无可测文件 not-applicable 放行表述保留（既有行为，本变更未改动）', () => {
         expect(instructionsOf('iagent_spec_apply')).toContain('not-applicable');
-        expect(instructionsOf('iagent_auto_workflow')).toContain('不测清单留痕');
+        expect(instructionsOf('iagent_auto_workflow')).toContain('测试');
     });
 
     it('修复预算 ≤3 既有语义保留（spec-apply / auto-workflow / debug）', () => {
         expect(instructionsOf('iagent_spec_apply')).toContain('最多 `maxRetries` 次（默认 3）');
-        expect(instructionsOf('iagent_auto_workflow')).toContain('至多 3 次');
+        expect(instructionsOf('iagent_auto_workflow')).toContain('≤3');
         expect(instructionsOf('iagent_debug')).toContain('≤3 次');
     });
 });

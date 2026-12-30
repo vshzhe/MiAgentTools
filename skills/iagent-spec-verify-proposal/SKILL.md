@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:f80c4a2855529ba7270b6fd2cd0fb03ea6297df223729d8147e52bbee2a717c6"
+  generatedFingerprint: "sha256:347c4d0436ba001e4af63cf6cc440ceefbcce69386ddd041b0a1d0169ca8896b"
 ---
 
 **验证前先阅读 .iagent/rules/coding-rules.md 中的验证标准。**
@@ -47,7 +47,6 @@ metadata:
 ## 执行方式与复验（强制）
 
 - 默认由**主 agent 内联**执行，回执声明 executionMode=inline / independence=self（self 记 WARN；可信度由逐项检查清单 + 每条 `文件:行` 证据 + 报告落盘承担，MUST NOT 要求非作者）。**无证据的结论 MUST NOT 计入通过**。
-- 兼容窗内旧的 subagent 回执记 deprecation WARN 并允许推进（下个 major 收紧为仅 inline）。
 - 回执 SHALL 含 executionMode / independence / readScope / dependsOn；inline 阶段不要求 delegate。
 - **增量复验**：FAIL 修复后在同一主上下文按 fixDiff + 上轮 reportPath + 检查清单增量重跑；禁止新开验证代理或全量重读；禁止以 resume 充当复验（contextReplay=true 记 WARN）。
 
@@ -74,7 +73,6 @@ metadata:
 - `specs/**/*.md`：Requirement（`### Requirement:`）+ Scenario（`#### Scenario:` / WHEN / THEN）
 - `tasks.md`（变更目录根）—— 带 `specRef` 与流程图节点标注的任务条目
 
-**存量 JSON 降级（WARN，仅存量 / 已归档变更）**：若 Markdown 制品缺失且仅有历史 `change.json` / `tasks.json`，记录 WARN（"Markdown 制品缺失 —— 降级为历史 JSON 解析"）并只读读取。对新变更而言，Markdown 是唯一真源。降级非阻断，但 MUST 在验证报告中注明。
 
 ---
 

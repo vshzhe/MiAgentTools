@@ -76,9 +76,10 @@ describe('spec-apply 消费确定性 batchPlan', () => {
         expect(APPLY).toContain('条件派发');
     });
 
-    it('共享资源协议与 auto-mode 仍生效（既有 Scenario 回归）', () => {
+    it('共享资源协议仍生效，跳过参数已退出正文', () => {
         expect(APPLY).toContain('handoff 包');
         expect(APPLY).toContain('apply-progress.md');
-        expect(APPLY).toContain('auto-mode=true');
+        expect(APPLY).not.toContain('auto-mode');
+        expect(APPLY).not.toContain('gate-skip');
     });
 });

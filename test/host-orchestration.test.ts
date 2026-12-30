@@ -786,6 +786,7 @@ describe('4.7 确认门白名单与协议门清单对齐', () => {
             id: 'fix-option-confirmation',
             blocking: true,
             condition: 'multiple-fix-options',
+            timing: 'enter',
         });
         expect(GATE_CONDITION_IDS).toContain('multiple-fix-options');
     });
@@ -818,11 +819,10 @@ describe('3.6 编排注入面派生与四宿主产物', () => {
             }
             expect(derived.delegations[commandId], `${commandId} 派生目标不一致`).toEqual(targets);
         }
-        // project-init 派生后成为编排技能（委派 feature-doc 与两侧生成侧技能）
+        // project-init 派生后成为编排技能（委派 feature-doc 与统一生成入口）
         expect(derived.delegations['project-init']).toEqual([
             'feature-doc',
-            'frontend-skill-gen',
-            'backend-skill-gen',
+            'project-skill-gen',
         ]);
     });
 
@@ -885,7 +885,7 @@ describe('3.6 编排注入面派生与四宿主产物', () => {
         );
         expect(list).toContain('iagent-spec-explore`（mode=delegated）');
         expect(list).toContain('iagent-spec-propose`（mode=delegated）');
-        expect(list).toContain('iagent-spec-apply`（gate-skip=design-confirmation）');
+        expect(list).toContain('iagent-spec-apply`（mode=delegated）');
         // 参数表未声明的目标不凭空填充；默认内联（D3）
         expect(list).toContain('- 经 Skill 工具加载 `iagent-spec-verify`');
         expect(list).not.toContain('iagent-spec-verify`（mode=');
@@ -1207,12 +1207,12 @@ describe('DELEGATION_PARAMETERS 与模板正文一致', () => {
         for (const workflowId of ['workflow', 'auto-workflow']) {
             const body = getSkillTemplates(undefined, [workflowId])[0].template.instructions;
             expect(body).toContain('mode=delegated');
-            expect(body).toContain('gate-skip=design-confirmation');
-            // 参数表取值与正文取值一致
+            expect(body).not.toContain('gate-skip=design-confirmation');
+            // 参数表只保留执行归属；门授权由运行记录承担
             const params = DELEGATION_PARAMETERS[workflowId];
             expect(params['spec-explore']).toEqual({ mode: 'delegated' });
             expect(params['spec-propose']).toEqual({ mode: 'delegated' });
-            expect(params['spec-apply']).toEqual({ 'gate-skip': 'design-confirmation' });
+            expect(params['spec-apply']).toEqual({ mode: 'delegated' });
         }
     });
 });

@@ -13,6 +13,7 @@
  *   iagent spec sync --change <name> [--dry-run] [--json]  delta → 主规格确定性合并（幂等，失败不写盘）
  *   iagent spec render <type> --change <name>         兼容提示（tasks.md 已是真源，不再写入）
  *   iagent spec sidecar init --change <name> [--type] [--json]  历史 JSON 骨架创建（@deprecated 兼容层）
+ *   iagent spec run <action> ...                        运行记录：阶段推进、门审批、命令证据
  *
  * skip_specs 语义（对齐 OpenSpec v1.1.20）：
  *   .openspec.yaml 声明 skip_specs: true 时，specs artifact 视为 skipped（满足态）；
@@ -68,6 +69,7 @@ import {
 } from '../core/spec/retire.js';
 import { collectRuleSources } from './rules.js';
 import { computeChangeFingerprint, resolveChangeRoot } from '../core/spec/fingerprint.js';
+import { buildSpecRunCommand } from './spec-run.js';
 import type { ParsedChange } from '../core/spec/model/artifact-model.js';
 
 /** 变更状态结果类型（从 getChangeStatus 派生） */
@@ -191,7 +193,7 @@ const SIDECAR_INIT_TYPES: readonly string[] = ['change', 'tasks', 'all'];
 /** spec 全部已注册子命令（未知子命令诊断的候选源，与 CLI 注册一致） */
 const SPEC_SUBCOMMANDS = [
     'new', 'status', 'fingerprint', 'migrate', 'validate',
-    'conformance', 'instructions', 'archive', 'sync', 'retire', 'render', 'sidecar',
+    'conformance', 'instructions', 'archive', 'sync', 'retire', 'render', 'sidecar', 'run',
 ] as const;
 
 /** 按编辑距离取最近子命令（≤2 视为拼写近似；无候选返回 undefined） */
@@ -584,6 +586,8 @@ export function buildSpecCommand(): Command {
                 process.exitCode = 1;
             }
         });
+
+    spec.addCommand(buildSpecRunCommand());
 
     // 组级兜底：未知 / 缺失子命令 → 统一诊断（带最近候选与 --help 指引），而非 Commander 裸报错。
     // 注意：allowUnknownOption 会让 Commander 把未知子命令当作多余参数吞掉，因此两层都要接：

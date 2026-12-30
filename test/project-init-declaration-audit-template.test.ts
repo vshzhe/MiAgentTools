@@ -18,15 +18,15 @@ function instructionsOf(name: string): string {
 describe('project-init 声明对账', () => {
     const init = instructionsOf('iagent_project_init');
 
-    it('11.6 为逐条写回语义，不再暗示整段替换', () => {
+    it('注册写入为逐条语义，不使用整段替换', () => {
         expect(init).toContain('注册 = 逐条追加、移除 = 逐条删除');
         expect(init).toContain('MUST NOT 用整段替换丢弃未参与本次操作的既有条目');
     });
 
-    it('11.7 声明对账位于注册之后、覆盖清单之前', () => {
-        const registerIdx = init.indexOf('6. **单点串行注册**');
-        const auditIdx = init.indexOf('7. **声明对账与逐份确认**');
-        const coverageIdx = init.indexOf('8. **落盘覆盖清单**');
+    it('声明对账位于注册之后、覆盖清单之前', () => {
+        const registerIdx = init.indexOf('**单点串行注册**');
+        const auditIdx = init.indexOf('**声明对账**');
+        const coverageIdx = init.indexOf('**覆盖清单**');
         expect(registerIdx).toBeGreaterThan(-1);
         expect(auditIdx).toBeGreaterThan(registerIdx);
         expect(coverageIdx).toBeGreaterThan(auditIdx);
@@ -54,12 +54,14 @@ describe('project-init 声明对账', () => {
     });
 
     it('禁令边界：只约束文件、不约束声明', () => {
-        expect(init).toContain('「存量侧别技能 MUST NOT 删除或改写」只约束文件，不约束声明条目');
+        expect(init).toContain('只约束技能文件');
+        expect(init).toContain('不约束');
+        expect(init).toContain('声明条目');
     });
 });
 
 describe('蒸馏协议常量：不删除边界', () => {
-    for (const name of ['iagent_project_init', 'iagent_frontend_skill_gen', 'iagent_backend_skill_gen']) {
+    for (const name of ['iagent_project_skill_gen', 'iagent_frontend_skill_gen', 'iagent_backend_skill_gen']) {
         it(`${name} 含「禁令只约束技能文件」边界`, () => {
             const content = instructionsOf(name);
             expect(content).toContain('该禁令**只约束技能文件**');

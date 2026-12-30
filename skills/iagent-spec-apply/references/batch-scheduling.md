@@ -8,17 +8,16 @@
    - **头部固定元信息**：`change: <name>` / `producedBy: propose|apply` / `producedAt: <ISO>` / `sourceFingerprint: <hash>`
    - **指纹校验**：阶段入口比对当前制品（proposal / design / specs / tasks）的内容指纹；与 `sourceFingerprint` 不一致 → 重建整包并记 WARN，MUST NOT 静默沿用陈旧包
    - handoff 包是实现的**只读输入面**：主 agent 只读该包（+ 任务清单），变更目录中的其他内容一律不读
-   - 包内章节固定为六节 + 制品清单（位于契约节之后、规范要点节之前；**与六节并列、不计入六节**）+ `## 已确认门`（门账本，**与六节并列、不计入六节**）+ 并列节 `## 硬约束`（只读复用、**不计入六节**）+ 可选 `## 阶段结论`（六节顺序如下）：
+   - 包内章节固定为六节 + 制品清单（位于契约节之后、规范要点节之前；**与六节并列、不计入六节**）+ 并列节 `## 硬约束`（只读复用、**不计入六节**）+ 可选 `## 阶段结论`（六节顺序如下）：
      - `## 变更摘要` — 从 proposal.md 蒸馏出的变更要点（why/whatChanges）：本变更做什么、为什么
      - `## 契约` — 从 specs + design 蒸馏出的接口签名 / 数据结构 / 表字段
      - `## 规范要点` — 主 agent 一次性蒸馏出的**全部存在规则源**（`.iagent/rules/*.md`、`CLAUDE.md`、`AGENTS.md`）关键护栏，逐条标注来源路径（绝不由各任务分别蒸馏）
      - `## 文件归属表` — 派发单元 → 该单元允许修改的文件
      - `## Codebase 摘要` — 预扫描 / 探查摘要结论（分层 / 依赖事实，否则主 agent 需重新推导）
      - `## 已产出（跨单元可见）` — 产出登记表：已产出文件 + 公开签名，每批结束后追加
-     - `## 已确认门`（门账本；**不是第七个内容节**，不改变六节语义与相对顺序）— 每行一个已确认门：Markdown 表格行 `| <门承载 id> | <确认阶段> |`（表头 `| 门 id | 确认阶段 |` 与分隔行 `| --- | --- |` 由解析侧跳过）。门 id 值域收敛到 `GATE_SKIP_IDS`（当前仅 `design-confirmation`），条目只表达「该门已由父级承载」，MUST NOT 记录业务决策正文、MUST NOT 写入父级阶段门 id；父级在门确认后立即写、委派前校验存在，本技能（及 verify / archive）**只读**该段，MUST NOT 改写既有条目
      - `## 硬约束`（并列节，**不是第七个内容节**）— 由 propose 产出，本技能**只读复用**（MUST NOT 写入、改写或回填），也 MUST NOT 据此新增 grill 纸迹校验、术语写入或 ADR 判定逻辑；缺失时按「无硬约束」处理并记 WARN，MUST NOT 判定整包无效
      - `## 阶段结论`（可选，**只追加不改写**）— 每阶段一条，五列：`phase` / `status` / `artifact` / `nextAllowed` / `tokens`（可用时填 `tokens=<数值>`，不可得填 `—`）
-   - 产出后编排器 MUST NOT 重产整包 —— 只允许向 `## 已产出（跨单元可见）`、`## 已确认门`（仅追加新条目，MUST NOT 改写父级既有条目）与 `## 阶段结论` **追加**内容（见批后步骤）
+   - 产出后编排器 MUST NOT 重产整包 —— 只允许向 `## 已产出（跨单元可见）`与 `## 阶段结论` **追加**内容（见批后步骤）
 
    **批前加载批调度配置（权威载体：`.iagent/config.yaml` 的 `apply:` 段）：**
    - `apply.concurrency`（正整数）：**每批单元数**软上限，缺省 3，非法值回退 3 并告警
@@ -62,12 +61,10 @@
 
    - 临时工作区不可写时：先降级到系统临时目录（`iagent-pipeline-<change-name>/`）；若仍失败，按下方降级
    - handoff 包无法产出，或项目没有 `.iagent/rules/coding-rules.md` 时：降级为既有内联读取并记录 WARN —— MUST NOT 阻断实现
-   - `gate-skip=design-confirmation`（门承载参数；`auto-mode=true` 为兼容等价写法）只跳过 Step 5.5 设计确认门 —— 共享资源协议 MUST NOT 因该参数而豁免
 
    **执行方式（强制）：**
    - apply 阶段**默认由主 agent 内联**执行（`executionMode=inline`）；仅在上述三条件同时满足时 MAY 按单元派发子代理（`executionMode` 回执记实际形态）
    - `apply.concurrency` 只表示每批单元数；子代理并发上限由 `apply.maxParallelSubagents` 控制
-   - 兼容窗内旧 `subagent` 回执记 deprecation WARN 并允许推进（下个 major 收紧）
 
    **串行降级（无 batchPlan）：**
    - 若 `instructions apply --json` 未返回 `batchPlan`：回退按 `group` 串行 —— 对每个待办任务展示当前任务、完成代码改动、把 tasks.md 勾选框置为 `- [x]`，继续下一个任务；记 WARN「batchPlan 缺失，已回退 group 串行」

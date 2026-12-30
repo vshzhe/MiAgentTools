@@ -61,9 +61,8 @@ describe('单变更归档自动提交', () => {
 
     it('Scenario: 推送确认门不可跳过', () => {
         expect(text).toContain('destructive-change');
-        expect(text).toContain('MUST NOT 被');
-        expect(text).toContain('gate-skip');
-        expect(text).toContain('跳过');
+        expect(text).toContain('不可豁免');
+        expect(text).toContain('不能被自动策略预授权');
     });
 });
 

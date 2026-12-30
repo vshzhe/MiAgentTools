@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: review
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:a436b609caec59537780b022308bfd9236f4e76ceab8259b6b771f013af99363"
+  generatedFingerprint: "sha256:2c5d8545475a10ebfccd70448fac98b33b1e0d3c9630b9fb896494ddedc0c00c"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -29,7 +29,7 @@ metadata:
 
 ## 执行方式与串联（强制）
 
-- 默认由**主 agent 内联**执行，回执声明 executionMode=inline / independence=self（self 记 WARN；可信度由检查清单 + 每条 `文件:行` 证据承担，MUST NOT 要求非作者）。**无证据的结论 MUST NOT 计入通过**。兼容窗内旧的 subagent 回执记 deprecation WARN 并允许推进（下个 major 收紧为仅 inline）。
+- 默认由**主 agent 内联**执行，回执声明 executionMode=inline / independence=self（self 记 WARN；可信度由检查清单 + 每条 `文件:行` 证据承担，MUST NOT 要求非作者）。**无证据的结论 MUST NOT 计入通过**。
 - **串联**：优先读取 iagent-spec-verify-proposal 的回执 reportPath 作为输入，标 dependsOn: [reportPath]；对报告已覆盖的维度只做增量核对，MUST NOT 重复全量读取或重跑 D1-D10 评分。
 - 报告缺失 / 不可读 → 退化为独立全量复查并记 WARN。
 - **增量复验**：FAIL 修复后在同一主上下文按 fixDiff + 上轮 reportPath 增量重跑；禁止新开验证代理或全量重读；禁止以 resume 充当复验（contextReplay=true 记 WARN）。
@@ -46,9 +46,8 @@ iagent spec status --change "<change-name>" --json
 - `design.md` - 技术设计（Context / Goals / Non-Goals / Decisions / Risks）
 - `specs/**/*.md` - Delta 规格（`### Requirement:` + `#### Scenario:`）
 - `tasks.md` - 实现任务清单（编号 / 类型 / 状态 / Spec Ref / 节点标注）
-- **降级（WARN，仅存量 / 已归档变更）**：变更只有历史 `change.json` / `tasks.json` 时只读降级读取并注明 WARN
 
-下文各阶段提到的 proposal / design / specs / tasks 均按上述 Markdown 优先口径读取（历史 JSON-only 降级时注明 WARN）。
+下文各阶段提到的 proposal / design / specs / tasks 均为规范 Markdown 制品；缺失或格式非法时停止并提示运行 `iagent spec migrate`，不在技能内解析第二套格式。
 
 ## Phase 2: 深度代码库探索（关键改进）
 
@@ -295,7 +294,6 @@ iagent spec status --change "<change-name>" --json
    - 更新 `design.md` 的 Decisions：补充遗漏的设计决策
    - 更新 `tasks.md`：新增对应的实现任务（`Spec Ref` 指向补充的需求）
    - 更新后运行 `iagent spec validate --change "<name>"` 校验
-   - **降级（WARN）**：历史 JSON-only 变更只读解析，MUST NOT 编辑 JSON，并在报告中注明 WARN
    - 示例（写入 specs 段的操作与场景）：
      ```markdown
      ### Requirement: 编辑场景数据处理
@@ -414,7 +412,7 @@ iagent spec status --change "add-order-query" --json
 
 | 改进项 | Phase | 检查内容 |
 |-------|-------|---------|
-| **加载提案** | Phase 1 | 读取 `proposal.md` / `design.md` / `specs/**/*.md` / `tasks.md`；历史 JSON-only 降级（WARN） |
+| **加载提案** | Phase 1 | 读取 `proposal.md` / `design.md` / `specs/**/*.md` / `tasks.md` |
 | **深度探索** | Phase 2-3 | 调用链分析、数据流分析、现有模式对比、8个基础维度检查 |
 | **合规验证** | Phase 4 | 技术栈合规、架构分层合规、命名规范、数据库操作规范 |
 | **特殊功能** | Phase 5 | 导出导入功能、外部回调、并发安全、搜索条件处理 |
@@ -447,5 +445,5 @@ iagent spec status --change "add-order-query" --json
 - **搜索项目现有模式**，确保实现方式一致
 - **对照 `.iagent/config.yaml` 验证**技术栈合规性
 - **对照项目规则基线验证**架构和命名规范
-- **发现P0遗漏立即更新** 对应 Markdown（specs/**/*.md、design.md、tasks.md）；运行 `iagent spec validate` 校验并重新读取文件（历史 JSON-only 变更仅只读降级，WARN）
+- **发现P0遗漏立即更新** 对应 Markdown（specs/**/*.md、design.md、tasks.md）；运行 `iagent spec validate` 校验并重新读取文件
 - **提供可直接使用的Scenario内容**，降低编辑成本

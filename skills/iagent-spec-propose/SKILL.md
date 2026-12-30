@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:a2e4cd2215288662d2f1cd00768e019833b86d7bac374b2add7dbe03f53ff096"
+  generatedFingerprint: "sha256:069efe28493cd8b8d78fd05a4991bf1423a5824e9cf37b6035910b46498013ab"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -27,14 +27,13 @@ metadata:
 
 ---
 
-**Input**: 用户请求应包含变更名（kebab-case）或对想构建内容的描述。编排器可传 `mode=delegated`（委派执行模式）与 `exploration-file=<path>`：delegated 模式下**跳过 Step 0 的用户选择提示**（直接迁移 `exploration-file`）、**抑制结尾规划边界停点**、**抑制自身 Phase 3 验证**（由编排器的验证超集承担），并输出**结构化回执**。默认 `mode=interactive` 行为与既有完全一致（保留 Step 0 提示、自身 Phase 3、结尾停点）。`iagent-spec-apply` 的 `auto-mode=true` **仅**等价于门承载轴的 `gate-skip=design-confirmation`，**不是** `mode=delegated` 的等价别名（两轴不可互换）。
+**Input**: 用户请求应包含变更名（kebab-case）或对想构建内容的描述。编排器可传 `mode=delegated`（委派执行模式）与 `exploration-file=<path>`：delegated 模式下**跳过 Step 0 的用户选择提示**（直接迁移 `exploration-file`）、**抑制结尾规划边界停点**、**抑制自身 Phase 3 验证**（由编排器的验证超集承担），并输出**结构化回执**。默认 `mode=interactive` 行为与既有完全一致（保留 Step 0 提示、自身 Phase 3、结尾停点）。
 
-**委托模式契约（双轴正交，不可互换）**
+**委托模式契约（只描述执行归属）**
 
-- 轴一 `mode`（执行归属；指“委托模式 delegation mode”，MUST NOT 与宿主原生 `mode` 字段混同）：`interactive` / `delegated`。`delegated` = 抑制结尾停点、抑制被委派技能自身验证、输出结构化回执、**回执后父编排在同一用户回合内继续**、禁止「等待用户确认」停点；**不豁免任何业务确认门**。
-- 轴二 `gate-skip=<gate-id>`（门承载；概念轴名 `gate-policy` 不是参数键）：声明已由父级确认的门，当前取值 `design-confirmation`；未知 gate id 拒绝或忽略并记 WARN。
-- `auto-mode=true` **仅**映射到门承载轴（≡ `gate-skip=design-confirmation`），`mode` 保持调用方原值；MUST NOT 视为 `mode=delegated` 的等价别名。
-- 两轴正交：仅传 `mode=delegated` 时设计确认门等业务门照常触发；仅传 `gate-skip` 时停点与自验证照常生效。
+- `mode`：`interactive` / `delegated`。`delegated` = 抑制结尾停点、抑制被委派技能自身验证、输出结构化回执、**回执后父编排在同一用户回合内继续**。
+- 委托模式不豁免任何确认门。门是否已授权只看运行记录；阶段调用不携带“跳过门”参数。
+- 父编排传 `run=<id>` 供阶段查询运行状态；阶段技能通过 `iagent spec run gate-check` 判断自身门是否已授权。
 
 ## 门白名单与 MUST NOT 确认清单
 
@@ -304,7 +303,7 @@ metadata:
 - 完整标签参考见 `schemas/spec-driven/templates/tasks.md` 模板
 
 **测试规划判定（用于 tasks.md 生成）：**
-- 逐个遍历 `specs/**/*.md` 的 Requirement/Scenario 块，判定每个是否可测（历史 JSON-only 变更仅只读降级）
+- 逐个遍历 `specs/**/*.md` 的 Requirement/Scenario 块，判定每个是否可测
 - **可测场景** → MUST 生成一个带层级 + 优先级的 `[测试]` 任务
 - **硬约束覆盖**：handoff `## 硬约束` 每行列出的约束 MUST 至少有一个 `[测试]` 任务覆盖（测试任务覆盖相关硬约束），其 Scenario Ref 或验证描述能与对应 Spec Requirement 对齐
 - **不可测场景**（无可验证行为的纯文档 / 配置变更）→ MUST 汇总到 `tasks.md` 末尾的变更级 `## 不测清单` 段（「已评估、无需测试」的留痕），逐条写 `- <capability> / <Requirement> / <Scenario> — <判定依据>`；MUST NOT 为每个不可测 Scenario 单独产出 `[测试]` 占位任务

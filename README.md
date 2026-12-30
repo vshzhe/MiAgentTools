@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 5.25.0
+iagent --version    # 输出 5.26.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@5.25.0 --version
+npx mi-agent-tools@5.26.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@5.25.0
+npm install --save-dev mi-agent-tools@5.26.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -271,13 +271,13 @@ your-project/
 | `iagent rules` | 枚举项目规则源（`config.yaml` / `rules/*.md` / `CLAUDE.md` / `AGENTS.md`） | `--json` |
 | `iagent codegraph` | 查询 CodeGraph 锁状态并清理已死 PID 的陈旧锁产物（`status` / `cleanup`） | `--json`、`--dry-run` |
 | `iagent lessons` | 教训库：记录使用中发现的问题，后续技能按类型自动加载（`add` / `list` / `verify`） | `--topic`、`--type`、`--scope`、`--json` |
-| `iagent skills` | 枚举项目技能并校验完整性与维度覆盖（`.iagent` 优先、宿主目录回退） | `--json`、`--phase`、`--scope`、`--dimension` |
+| `iagent skills` | 枚举项目技能并校验完整性与维度覆盖（`.iagent` 优先、宿主目录回退）；`--plan` 输出维度生成计划 | `--json`、`--phase`、`--scope`、`--dimension`、`--plan` |
 | `iagent update` | 更新技能到内置模板最新版（手改保护） | `--tools <ids>`、`--force`、`--no-migrate` |
 | `iagent generate` | 按类型生成新技能骨架（写入 `skills/` 并安装） | `--type`、`--name`、`--desc`、`--force` |
 | `iagent uninstall` | 移除 iagent 技能与指令（非 iagent 技能不碰） | `--yes`、`--purge-config` |
 | `iagent completion` | 安装/卸载 shell 补全 | `<install\|uninstall>`、`--shell <bash\|powershell>` |
 | `iagent config` | 查看 / 配置生效 workflow 集 | `--show`、`--set <ids>` |
-| `iagent spec` | 规格驱动工作流子命令（`new` / `status` / `validate` / `conformance` / `instructions` / `archive` / `fingerprint` 等） | `--change <name>` 等 |
+| `iagent spec` | 规格驱动工作流子命令（`new` / `status` / `validate` / `conformance` / `instructions` / `archive` / `fingerprint` / `run` 等）；`run` 管理工作流运行记录与门审批 | `--change <name>` 等 |
 | `iagent version` | 按实际实现影响面判定版本等级（只读） | `--from <ref>`、`--level <major\|minor\|patch>`、`--json` |
 | `iagent version bump` | 递增版本号并归档变更日志 | `--dry-run`、`--level`、`--no-changelog`、`--no-readme` |
 | `iagent --version` | 显示 CLI 版本号 | — |

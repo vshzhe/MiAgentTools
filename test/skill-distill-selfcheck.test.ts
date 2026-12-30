@@ -88,7 +88,7 @@ describe('评分报告协议常量', () => {
 });
 
 describe('三个消费模板均插值自校验协议', () => {
-    const cases = ['iagent_project_init', 'iagent_frontend_skill_gen', 'iagent_backend_skill_gen'];
+    const cases = ['iagent_project_skill_gen', 'iagent_frontend_skill_gen', 'iagent_backend_skill_gen'];
 
     it.each(cases)('%s 正文含自校验、修复循环与评分报告', (skillName) => {
         const body = bodyOf(skillName);

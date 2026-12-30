@@ -167,7 +167,7 @@ describe('Continuation contract', () => {
     it('extends the delegated mode contract with continuation', () => {
         const contract = renderDelegationModeContract();
         expect(contract).toContain('回执后父编排在同一用户回合内继续');
-        expect(contract).toContain('不豁免任何业务确认门');
+        expect(contract).toContain('不豁免任何确认门');
     });
 
     it('removes requirement-doc from conditional delegations and DEPS', () => {
@@ -318,7 +318,6 @@ describe('Template behavior after requirement-doc removal', () => {
     it('auto-workflow has no requirement-doc bridge and no requirement-doc delegation', () => {
         const template = getAutoWorkflowSkillTemplate();
         expect(template.allowedTools).not.toContain('requirement-doc');
-        expect(template.instructions).toContain('需求文档桥已移除');
         expect(template.instructions).toContain('回执是中间状态');
         expect(template.instructions).toContain('Stage Envelope');
         expect(template.instructions).not.toContain('iagent_requirement_doc');
@@ -327,7 +326,7 @@ describe('Template behavior after requirement-doc removal', () => {
     it('workflow implementation bridge has three exits and no document option', () => {
         const template = getWorkflowSkillTemplate();
         expect(template.allowedTools).not.toContain('requirement-doc');
-        expect(template.instructions).toContain('三出口');
+        expect(template.instructions).toContain('实现桥');
         expect(template.instructions).not.toContain('仅生成文档');
         expect(template.instructions).not.toContain('iagent_requirement_doc');
     });

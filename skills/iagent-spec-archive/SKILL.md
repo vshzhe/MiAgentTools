@@ -8,14 +8,14 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:451c4abf51cf57196323c78e5dc4a3094107902f2d5c165516675c52863d8ee5"
+  generatedFingerprint: "sha256:8d8ab6dd3a10e42e7fbfbe7cc075d457c969a73f2c2ea77e02d9acd05bd80381"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
 
 在变更工作流中归档一个已完成的变更。
 
-**handoff 包（只读 + 追加）**：若 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md` 存在，本技能**只读**该包并在收尾时只向 `## 阶段结论` 追加一行（`phase=archive` / `status` / `artifact` / `nextAllowed` / `tokens`，tokens 不可得填 `—`）；MUST NOT 重产整包。包内 `## 已确认门`（门账本）同样**只读** —— MUST NOT 改写、删除或回填父级已写入的条目（取值域 = `GATE_SKIP_IDS`，与六节并列且不计入六节）。包缺失时按需直接读取制品；`sourceFingerprint` 不一致时记 WARN 并以磁盘制品为准。包内 `## 硬约束` 为并列节，**只读复用**（MUST NOT 写入或改写）；`## 阶段结论` 的追加只由具备 `Write` 权限的 apply / archive 执行（verify 只读，不声称已追加）。
+**handoff 包（只读 + 追加）**：若 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md` 存在，本技能**只读**该包并在收尾时只向 `## 阶段结论` 追加一行（`phase=archive` / `status` / `artifact` / `nextAllowed` / `tokens`，tokens 不可得填 `—`）；MUST NOT 重产整包。包缺失时按需直接读取制品；`sourceFingerprint` 不一致时记 WARN 并以磁盘制品为准。包内 `## 硬约束` 为并列节，**只读复用**（MUST NOT 写入或改写）；`## 阶段结论` 的追加只由具备 `Write` 权限的 apply / archive 执行（verify 只读，不声称已追加）。
 
 ## 门白名单与 MUST NOT 确认清单
 
@@ -39,7 +39,7 @@ metadata:
 
 **Input**: 可选指定变更名；省略时检查能否从对话上下文推断。若含糊或有歧义，MUST 提示可用变更供用户选择。工作流也可能为自动执行直接传入变更名。
 
-   **执行方式与读取范围（强制）**：单变更归档由**主 agent 内联**执行（`executionMode=inline`）；MUST NOT 为归档启动子代理；兼容窗内旧 `subagent` 回执记 deprecation WARN 并允许推进（下个 major 收紧为仅 `inline`）。内联前 MUST FIRST 读 handoff 包「## 制品清单」并按锚点增量读取，回执写 `readScope`；「## 阶段结论」5 列（tokens 不可得填 —）；指纹优先 `iagent spec fingerprint --change <name>`。
+   **执行方式与读取范围（强制）**：单变更归档由**主 agent 内联**执行（`executionMode=inline`）；MUST NOT 为归档启动子代理。内联前 MUST FIRST 读 handoff 包「## 制品清单」并按锚点增量读取，回执写 `readScope`；「## 阶段结论」5 列（tokens 不可得填 —）；指纹优先 `iagent spec fingerprint --change <name>`。
 
 **Steps**
 
@@ -179,7 +179,7 @@ metadata:
       - 缺失时：记录日志"跳过探索记忆同步：无探索文件"，并跳过本检查点
 
    2. **确定能力归属**
-      - 从 `specs/<capability>/` 子目录枚举能力（历史 JSON-only 降级时只读 change.json 的 specs 段）
+      - 从 `specs/<capability>/` 子目录枚举能力
       - 若变更没有 delta spec：无法确定能力归属 —— 记录日志"跳过探索记忆同步：无 delta spec"并跳过
 
    3. **对每个涉及的能力 `<capability>`**：
@@ -196,10 +196,6 @@ metadata:
    - 系统 MUST 在移动变更目录前完成探索记忆同步
    - 变更的 exploration.md 仍随变更一起移入归档目录（提取是复制，不是移动）
    - 不得因同步失败而阻塞归档 —— 记录日志并继续
-
-4.8 **（已移除）**
-
-   需求文档桥与只读报告已随 `skill-bridge-optimize` 整体移除；归档不再读取、报告、生成或迁出需求文档。变更目录内若存在 `需求文档.md`，它随目录一起移动，本技能不读取、不处理。
 
 4.9 **归档前 docs 对账（轻微、幂等；强制检查点）**
 
@@ -326,7 +322,7 @@ metadata:
       - **归档日期**：取自实际归档目录名 `YYYY-MM-DD-` 前缀的前 10 位
       - **变更名称**：取自实际归档目录名中日期前缀 `YYYY-MM-DD-` 之后的全段（含唯一化后缀，如 `name-2`）
       - **模块**：先剥离变更名称尾部的 `-<数字>` 唯一化后缀，再从 `{prefix}-{module}-{feature}` 提取，无法判断时用 "general"
-      - **摘要**：`proposal.md` Why 的首段（历史 JSON-only 降级时只读 change.json；最多 50 字符）
+      - **摘要**：`proposal.md` Why 的首段（最多 50 字符）
 
    b. 写入顺序（强制）：先向当月月度索引追加条目（步骤 c），再维护根入口（步骤 d）。
 
@@ -386,7 +382,7 @@ metadata:
       - 已存在时：若「月份导航」缺少当月行则追加 `| YYYY-MM | [ARCHIVE-INDEX-YYYY-MM.md](ARCHIVE-INDEX-YYYY-MM.md) | {条目数} |`；再从全部月度文件确定性重算全局模块统计并更新页脚时间戳
 <!-- /CMD:SKIP -->
 
-   **补充标注的标签白名单（强制）**：读取 `tasks.md`（历史 JSON-only 降级时读 tasks.json），通过**匹配固定标签白名单**收集 `[测试]` / `[DB脚本]` / `[使用说明]`（排除 `[代码]`），把 `[含<type1>/<type2>]` 追加到摘要。只按白名单匹配，不得收集"所有方括号内容"—— `[测试][单元][P0]` 中的 `[单元]`/`[P0]` 不是任务类型。白名单外标签忽略（MAY 记 WARN）；无补充任务则跳过。
+   **补充标注的标签白名单（强制）**：读取 `tasks.md`，通过**匹配固定标签白名单**收集 `[测试]` / `[DB脚本]` / `[使用说明]`（排除 `[代码]`），把 `[含<type1>/<type2>]` 追加到摘要。只按白名单匹配，不得收集"所有方括号内容"—— `[测试][单元][P0]` 中的 `[单元]`/`[P0]` 不是任务类型。白名单外标签忽略（MAY 记 WARN）；无补充任务则跳过。
 
    **跨平台说明**：Windows 上用 `path.join()` 构建路径；注意大小写敏感差异。
 
@@ -397,7 +393,7 @@ metadata:
    1. 收集待提交路径：该变更的制品固定清单（`proposal.md` / `design.md` / `tasks.md` / `exploration.md` / `.openspec.yaml` / `specs` 下全部 `.md`，排除 `attachments` 与 `需求文档.md`）+ 本次变更相关代码改动。无路径 → 跳过并说明
    2. 精确 `git add -- <具体路径>` + `git commit`，提交信息沿用 `iagent-commit` §3 规范，尾行 `提案: <change-name>`；MUST NOT 使用 `git add -A` / `git add .` / `git add openspec` / 目录通配
    3. 失败一律 WARN + 建议并继续（钩子拒绝 / 权限 / 身份未配置 / detached HEAD / 冲突）；工作区无关改动 MUST NOT 被纳入
-   4. **⛔ 推送确认门**（`destructive-change`，不可豁免、不可被 `gate-skip` 跳过）：展示分支与 remote 后询问；确认 → `git push`，拒绝 → 保留本地提交；未配置 remote → WARN 跳过（非失败）
+   4. **⛔ 推送确认门**（`destructive-change`，不可豁免、不能被自动策略预授权）：展示分支与 remote 后询问；确认 → `git push`，拒绝 → 保留本地提交；未配置 remote → WARN 跳过（非失败）
 
 7.6 **归档合并并移除 worktree（强制，见 `references/branch-merge.md`）**
 
@@ -478,7 +474,7 @@ Review the archive if this was not intentional.
 - 移入归档时保留 .openspec.yaml（随目录移动）与 `attachments/` 子目录
 - 为月度索引提取摘要时，按白名单扫描 `tasks.md` 的补充类型标签并追加 `[含xxx]` 标注
 - 归档移动前，为每个涉及的能力把探索记忆同步到 specs/<capability>/explorations.md；exploration.md 或 delta spec 缺失时跳过（并记日志）；绝不因同步失败阻塞归档
-- 需求文档桥与只读报告已移除：归档 MUST NOT 读取、报告、生成、对齐或迁出 `需求文档.md`；文件随变更目录原样保留
+- 归档不读取、报告、生成或迁出 `需求文档.md`；该文件随变更目录原样保留
 - **归档只读**：MUST NOT 修改 `openspec/changes/archive/` 下的既有内容 —— 已归档变更是历史事实；整目录移动（`openspec/changes/<name>/` → `openspec/changes/archive/YYYY-MM-DD-<name>/`）不属于改写；根入口 `ARCHIVE-INDEX.md` 的月份链接与全局统计更新、月度索引 `ARCHIVE-INDEX-YYYY-MM.md` 的**追加**是显式例外（Step 7.6 的分支合并改版本库状态，不属本约束面）；流程末尾保留一次护栏自检
 - 月度索引 `ARCHIVE-INDEX-YYYY-MM.md` 为**纯追加**：结构损坏时保留原文 + 仅追加本批最小条目 + WARN 提示人工修复，MUST NOT 全量重建或整体覆盖，MUST NOT 丢弃既有历史条目
 - 根入口 `ARCHIVE-INDEX.md` 只维护月份链接与全局模块统计（MUST NOT 改写既有条目；统计确定性重算）

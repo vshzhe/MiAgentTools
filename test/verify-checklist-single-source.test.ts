@@ -34,31 +34,13 @@ describe('验证清单单一源：五个技能引用同一清单', () => {
         }
     });
 
-    it('spec-verify / workflow / auto-workflow / debug 生成正文均含同一清单', () => {
-        // workflow 的清单位于 references/verification-protocol.md（渐进披露），正文两处合并断言
-        const workflowSkill = getWorkflowSkillTemplate();
-        const workflowChecklistText = [
-            workflowSkill.instructions,
-            ...(workflowSkill.references ?? []).map((ref) => ref.content),
-        ].join(String.fromCharCode(10));
-        expect(workflowChecklistText).toContain(VERIFY_DIMENSIONS[0].label);
-        expect(workflowChecklistText).toContain(VERIFY_DIMENSIONS[1].label);
-        expect(workflowChecklistText).toContain('B1 自写制品自证');
-
+    it('阶段技能包含同一清单；编排器只引用 D1-D10 + B1-B7 而不复制正文', () => {
+        const verify = getSpecVerifyChangeSkillTemplate().instructions;
+        expect(verify).toContain(ORCHESTRATOR_CHECKLIST);
         const auto = getAutoWorkflowSkillTemplate().instructions;
-        expect(auto).toContain(VERIFY_DIMENSIONS[0].label);
-        expect(auto).toContain('B7 无 `delegate` 宿主仅阻断 propose/apply');
-
-        // spec-verify：插值整段清单
-        expect(getSpecVerifyChangeSkillTemplate().instructions).toContain(ORCHESTRATOR_CHECKLIST);
-
-        // debug：主文件或 references 含清单插值
-        const debugSkill = getDebugSkillTemplate();
-        const debugChecklistText = [
-            debugSkill.instructions,
-            ...(debugSkill.references ?? []).map((ref) => ref.content),
-        ].join(String.fromCharCode(10));
-        expect(debugChecklistText).toContain(VERIFY_DIMENSIONS[0].label);
+        expect(auto).toContain('D1-D10');
+        expect(auto).toContain('B1-B7');
+        expect(auto).not.toContain(VERIFY_DIMENSIONS[0].label);
     });
 
     it('spec-verify-proposal 声明清单单一源，不另写副本', () => {

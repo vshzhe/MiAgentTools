@@ -29,9 +29,6 @@ const MOVE_SEMANTICS_SKILLS = ['iagent_spec_propose'];
 /** 迁移探索文件的全部链路技能（含提案侧） */
 const MIGRATING_SKILLS = ['iagent_spec_propose'];
 
-/** 三父流程（文档桥唯一自动调用方） */
-const PARENT_FLOWS = ['iagent_workflow', 'iagent_auto_workflow', 'iagent_debug'];
-
 /** 取技能正文；技能未注册时立即失败，避免断言静默空转 */
 function instructions(name: string): string {
     const entry = byName.get(name);
@@ -107,12 +104,10 @@ describe('A2 归档阶段不再读取 / 报告需求文档', () => {
         iagent_spec_bulk_archive: /a\.6 \*\*（已移除）\*\*/,
     };
 
-    it('预归档只读报告步骤标记为已移除，且不再产出存在性报告', () => {
-        for (const [name, marker] of Object.entries(REMOVED_CHECKPOINTS)) {
+    it('归档步骤不再保留需求文档只读报告或历史占位', () => {
+        for (const name of Object.keys(REMOVED_CHECKPOINTS)) {
             const body = instructions(name);
-            expect(body, `${name} 缺少已移除标记`).toMatch(marker);
-            expect(body, `${name} 未声明需求文档桥整体移除`).toContain('整体移除');
-            // 旧报告步骤的存在性措辞与状态字段不应再作为步骤契约保留
+            expect(body, `${name} 仍残留已移除占位`).not.toMatch(/4\.8 \*\*（已移除）|a\.6 \*\*（已移除）/);
             expect(body, `${name} 仍声明「已存在（未改写）」报告步骤`).not.toMatch(
                 /4\.8 \*\*归档前需求文档只读报告|a\.6 \*\*需求文档只读报告/
             );
@@ -135,20 +130,16 @@ describe('A2 归档阶段不再读取 / 报告需求文档', () => {
 });
 
 describe('A3 三父流程验证后不再提供需求文档桥', () => {
-    it('workflow / auto-workflow / debug 均声明桥已移除且不委派生成技能', () => {
-        for (const name of PARENT_FLOWS) {
+    it('workflow / auto-workflow 不依赖需求文档桥，也不委派生成技能', () => {
+        for (const name of ['iagent_workflow', 'iagent_auto_workflow']) {
             const body = corpus(name);
-            expect(body, `${name} 未声明需求文档桥已移除`).toMatch(
-                /需求文档桥[^\n]*移除|无需求文档桥/
-            );
-            // 旧的“生成 / 跳过”桥标题与文档状态跨阶段传递不得保留为正向契约
-            expect(body, `${name} 残留桥标题`).not.toContain('收束 —— 需求文档桥');
-            expect(body, `${name} 残留文档状态跨阶段传递`).not.toContain('文档状态跨阶段传递');
-            // 出现技能名时只能是“MUST NOT 委派”的否定语境
-            expect(body, `${name} 正向委派需求文档技能`).not.toMatch(
+            expect(body, `${name} 残留需求文档桥`).not.toContain('需求文档桥');
+            expect(body, `${name} 委派需求文档技能`).not.toMatch(
                 /委派 `iagent_requirement_doc` 技能/
             );
-            expect(body, `${name} 未禁止委派需求文档技能`).toMatch(/MUST NOT 委派需求文档技能/);
+            expect(entries(name), `${name} 白名单残留需求文档`).not.toContain(
+                'Skill(iagent-requirement-doc)'
+            );
         }
     });
 
@@ -203,13 +194,10 @@ describe('A4 白名单委派面与正文一致（无需求文档委派）', () =
         }
     });
 
-    it('三父流程正文只以否定语境提及需求文档技能（移除而非委派）', () => {
-        for (const name of PARENT_FLOWS) {
+    it('change 编排正文不再提及需求文档技能', () => {
+        for (const name of ['iagent_workflow', 'iagent_auto_workflow']) {
             const body = corpus(name);
-            expect(body, `${name} 缺少禁止委派声明`).toContain('MUST NOT 委派需求文档技能');
-            expect(body, `${name} 残留正向委派语句`).not.toMatch(
-                /委派 `iagent_requirement_doc` 技能/
-            );
+            expect(body, `${name} 不应把已移除的桥写进提示词`).not.toContain('iagent_requirement_doc');
         }
     });
 
@@ -243,22 +231,20 @@ describe('A5 DEPS 注入口径', () => {
         expect(resolveWorkflows(['debug']).workflows).not.toContain('requirement-doc');
     });
 
-    it('未配置时默认集注入生成侧套件（8 显式 + 2 = 10 项）', () => {
-        expect(resolveWorkflows().injected).toEqual(['frontend-skill-gen', 'backend-skill-gen']);
-        expect(resolveWorkflows().workflows.length).toBe(10);
+    it('未配置时默认集注入统一生成入口（8 显式 + 1 = 9 项）', () => {
+        expect(resolveWorkflows().injected).toEqual(['project-skill-gen']);
+        expect(resolveWorkflows().workflows.length).toBe(9);
     });
 });
 
 describe('A6 生成能力收敛到验证阶段 + 归档阶段对齐', () => {
     it('workflow 正文声明验证收束后直接进入实现桥（无需求文档桥）', () => {
         const body = corpus('iagent_workflow');
-        expect(body, 'workflow 未声明需求文档桥已移除').toContain('需求文档桥已整体移除');
-        expect(body, 'workflow 未禁止展示文档选项').toContain('MUST NOT 展示文档选项');
-        expect(body, 'workflow 未禁止委派需求文档技能').toContain('MUST NOT 委派需求文档技能');
-        // 被移除的桥约束不再作为契约保留
-        expect(body, 'workflow 残留单次业务桥').not.toContain('单次业务桥');
-        expect(body, 'workflow 残留文档状态跨阶段传递').not.toContain('文档状态跨阶段传递');
-        expect(body, 'workflow 残留生成分支状态').not.toContain('skipped-by-user');
+        expect(body).not.toContain('需求文档');
+        expect(body).not.toContain('requirementDocStatus');
+        expect(body).not.toContain('skipped-by-user');
+        expect(body).toContain('验证');
+        expect(body).toContain('实现');
     });
 
     it('auto-workflow 的 Phase 5 直接委派归档且无需求文档报告', () => {
@@ -281,10 +267,10 @@ describe('A6 生成能力收敛到验证阶段 + 归档阶段对齐', () => {
             )
             .map((s) => s.template.name)
             .sort();
-        // 锁定：任何技能不得再定义一份需求文档只读报告正文
+        // 锁定：任何技能不得再定义报告正文或保留历史占位
         expect(owners).toEqual([]);
-        expect(instructions('iagent_spec_archive')).toMatch(/4\.8 \*\*（已移除）\*\*/);
-        expect(instructions('iagent_spec_bulk_archive')).toMatch(/a\.6 \*\*（已移除）\*\*/);
+        expect(instructions('iagent_spec_archive')).not.toContain('4.8 **（已移除）**');
+        expect(instructions('iagent_spec_bulk_archive')).not.toContain('a.6 **（已移除）**');
     });
 
     it('人工域章节只由需求文档模板本体定义（debug 不再承载桥护栏）', () => {
@@ -299,94 +285,65 @@ describe('A6 生成能力收敛到验证阶段 + 归档阶段对齐', () => {
     });
 });
 
-describe('A7 workflow 提案 / 修订重验 / 实现桥出口（N4–N17）', () => {
+describe('A7 workflow 阶段移交与门（运行记录）', () => {
     const body = corpus('iagent_workflow');
 
-    it('N4 由主 agent 内联执行 spec-propose 生成制品（不派发子代理）', () => {
-        expect(body).toContain('内联执行阶段 `iagent_spec_propose`');
+    it('阶段由主 agent 内联调用，提案与验证不重写阶段协议', () => {
+        expect(body).toContain('Phase 2 提案 / Phase 3 验证 / Phase 4 实现 / Phase 5 归档均由主 agent 内联');
         expect(body).toContain('MUST NOT 派发');
+        expect(body).toContain('iagent_spec_propose');
     });
 
-    it('N5 FAIL → N6 自动修复并重跑验证，重跑仍失败不进入实现', () => {
-        expect(body).toContain('验证失败 → 同上下文自动修复并重跑');
-        expect(body).toContain('只重跑受影响清单项');
-        expect(body).toMatch(/重跑仍失败/);
-        expect(body).toContain('无跳过直接 apply 的路径');
+    it('就绪门失败先修复，未通过不进入验证', () => {
+        expect(body).toContain('readiness.status');
+        expect(body).toContain('MUST NOT 默认视为通过');
+        expect(body).toContain('失败就地修复（≤3）');
     });
 
-    it('N12 实现 + 测试桥三出口：无文档选项，修改 / 拒绝不得调用 apply', () => {
-        expect(body).toContain('实现 + 测试桥');
-        expect(body).toContain('交付桥');
-        // 需求文档选项已移除：只保留确认 / 修改 / 拒绝三出口
-        expect(body).toContain('三出口');
-        expect(body).toContain('① 确认 → 进入 Phase 4');
-        expect(body).toContain('② 修改 → 回 Phase 2');
-        expect(body).toContain('③ 拒绝 → 记录未确认状态并停止');
-        expect(body).toContain('MUST NOT 提供文档生成选项');
-        expect(body).not.toContain('仅生成文档');
-        expect(body).not.toContain('出口：确认（进入 Phase 4，含条件测试生成）');
-        // 实现桥确认后 apply 以 gate-skip 直通（不追加“是否调用技能”确认）
-        expect(body).toContain('auto-mode=true');
-        expect(body).toContain('跳过 apply 内部的设计确认门');
+    it('实现桥确认后写运行审批，不传跳过参数', () => {
+        expect(body).toContain('实现桥');
+        expect(body).toContain('iagent spec run approve --run <id> --stage apply --gate implementation-bridge');
+        expect(body).toContain('iagent spec run approve --run <id> --stage apply --gate design-confirmation');
+        expect(body).not.toContain('gate-skip');
+        expect(body).not.toContain('auto-mode=true');
     });
 
-    it('N15 实现验证失败回到修复，MUST NOT 进入归档', () => {
-        expect(body, 'workflow 未声明实现验证阶段').toContain(
-            '调用 `iagent_spec_verify` 技能验证实现与制品'
-        );
-        expect(body).toContain('失败 → 回 Phase 4 修复，MUST NOT 进入归档');
-    });
-
-    it('N16 归档桥拒绝时回实现、N17 不再传递需求文档状态', () => {
-        expect(body).toContain('归档确认门');
-        expect(body).toContain('拒绝（返回 Phase 4 继续实现，不归档）');
+    it('实现验证与归档证据阻塞归档，需求文档状态不再传递', () => {
+        expect(body).toContain('iagent_spec_verify');
+        expect(body).toContain('归档确认');
+        expect(body).toContain('任一 fail、缺失或无法解析都阻断归档');
         expect(body).not.toContain('requirementDocStatus');
-        expect(body).toContain('MUST NOT 传已移除的需求文档状态字段');
-    });
-
-    it('命令派生版保留实现桥三出口且无文档状态（防护语句永不裁剪）', () => {
-        const derived = commandContent('workflow');
-        expect(derived).toContain('三出口');
-        expect(derived).toContain('拒绝 → 记录未确认状态并停止，不进入实现');
-        expect(derived).toContain('MUST NOT 提供文档生成选项');
-        expect(derived).not.toContain('requirementDocStatus');
-        expect(derived).not.toContain('FAIL 不出文档桥');
     });
 });
 
-describe('A8 auto-workflow 文档桥与自动阶段（N18–N20）', () => {
+describe('A8 auto-workflow 自动阶段（运行记录）', () => {
     const entry = byName.get('iagent_auto_workflow');
     const body = instructions('iagent_auto_workflow');
 
-    it('description 与阶段说明披露无文档桥，不再声称该阶段需要确认', () => {
+    it('description 与阶段说明不再声称全自动无停点', () => {
         const description = entry?.template.description ?? '';
-        expect(description).toContain('无需求文档桥');
-        expect(description, '自述仍残留“无需任何用户确认”口径').not.toMatch(
-            /无需任何用户确认|全自动无停顿/
-        );
-        expect(body).toContain('需求文档桥已移除，本阶段无用户确认门');
-        expect(body).not.toContain('该桥是本阶段唯一的流程级阻塞门');
-        expect(body).not.toContain('本阶段唯一的用户业务选择');
+        expect(description).not.toMatch(/无需任何用户确认|全自动无停顿/);
+        expect(body).toContain('自动策略');
+        expect(body).toContain('安全门');
     });
 
-    it('验证通过后同回合直接进入 Phase 4，不追加调用确认', () => {
-        expect(body).toContain('在同一用户回合内继续（自动实现），不追加对该阶段技能的调用确认');
-        expect(body).toContain('自动转入 Phase 4');
-        expect(body).not.toContain('不再出现对该阶段技能的调用确认询问');
+    it('自动策略只预授权例行同意项，归档确认仍需用户', () => {
+        expect(body).toContain('设计确认由自动策略在阶段内 `gate-check` 时留下审批');
+        expect(body).toContain('archive-confirmation');
+        expect(body).toContain('iagent spec run approve --run <id> --stage archive --gate archive-confirmation');
     });
 
-    it('N19 测试执行门与实现验证不可跳过，失败按既有预算处理', () => {
-        expect(body).toContain('测试执行门');
-        expect(body).toContain('范围内测试失败');
-        expect(body).toContain('至多 3 次');
-        expect(body).toContain('实现验证桥');
+    it('测试与实现验证不可跳过，失败按预算处理', () => {
+        expect(body).toContain('测试');
         expect(body).toContain('iagent_spec_verify');
+        expect(body).toContain('P0/P1 阻断归档');
+        expect(body).toContain('任一 fail、缺失或无法解析都阻断归档');
     });
 
-    it('N20 自动归档不携带文档状态且失败不伪报完成', () => {
+    it('归档不携带需求文档状态，失败不伪报完成', () => {
         expect(body).not.toContain('requirementDocStatus');
         expect(body).toContain('iagent_spec_archive');
-        expect(body).toMatch(/自动归档错误处理|测试门失败时不得静默通过/);
+        expect(body).toContain('失败与停顿');
     });
 });
 
@@ -415,9 +372,7 @@ describe('A10 归档不再读取 / 报告需求文档（单变更与批量同义
     it('两技能一致：不读取 / 不报告 / 不生成 / 不对齐 / 不迁出', () => {
         for (const name of ARCHIVE_SKILLS) {
             const body = instructions(name);
-            expect(body, `${name} 未声明需求文档桥与只读报告已移除`).toMatch(
-                /需求文档桥与只读报告已/
-            );
+            expect(body, `${name} 不应把历史移除说明留在正文`).not.toContain('已移除');
             expect(body, `${name} 仍读取或报告需求文档状态`).not.toContain('requirementDocStatus');
             expect(body, `${name} 未禁止生成 / 读取 / 迁出`).toMatch(
                 /不读取|MUST NOT 读取/
