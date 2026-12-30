@@ -70,14 +70,15 @@ ${renderVerifyChecklist()}
    - \`planningHome\`、\`changeRoot\`、\`artifactPaths\`：路径与范围上下文
    - 该变更存在哪些制品
 
-3. **读取变更制品（Markdown 优先）**
+3. **读取变更制品（Markdown 优先，按阶段查询）**
 
-   运行 \`iagent spec status --change "<name>" --json\` 获取进度统计（progress），并直接读取 OpenSpec Markdown 制品：
+   运行 \`iagent spec status --change "<name>" --json\` 获取进度统计（progress），并运行
+   \`iagent spec context --change "<name>" --phase verify --max-chars 12000 --json\` 读取与验证相关的原文片段：
 
-   - \`proposal.md\`：需求背景（Why / What Changes / Impact）
-   - \`specs/**/*.md\`：Requirement / Scenario 清单，用于完整性 / 正确性验证
-   - \`design.md\`：设计一致性核对（Decisions / Risks）
-   - \`tasks.md\`：任务复选框状态与 Spec Ref 覆盖关系
+   - 返回的 \`sections\` 已带路径、行范围和内容；只消费这些片段，不默认整篇读取四类制品
+   - \`truncated=true\` 或缺少关键 Requirement / Scenario / task 时，按 \`path:startLine-endLine\` 补读缺少位置
+   - \`fingerprint\` 用于确认验证期间制品未变化；变化后重新查询
+   - 查询不可用时降级为按结构读取，记 WARN
 
 
 4. **初始化验证报告结构**

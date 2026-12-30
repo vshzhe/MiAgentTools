@@ -9,7 +9,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { getApplyInstructions, getInstructionsResult, runSpecStatus } from '../src/commands/spec.js';
+import { getApplyBriefInstructions, getApplyInstructions, getInstructionsResult, runSpecStatus } from '../src/commands/spec.js';
 
 /** 创建临时项目根目录 */
 function makeTempProject(): string {
@@ -434,6 +434,19 @@ describe('taskList 结构化字段与 batchPlan（apply-scheduling）', () => {
         expect(result.batchPlan!.units.length).toBeGreaterThan(0);
         expect(result.batchPlan!.units[0]).toHaveProperty('batch');
         expect(result.batchPlan!.units[0]).toHaveProperty('serial');
+    });
+
+    it('精简 apply 上下文不内联整份任务正文，仍给出任务行号', () => {
+        const changeDir = makeChange(projectRoot, 'brief-plan');
+        writeMetadata(changeDir);
+        writeChangeJson(changeDir, { proposal: true, specs: true });
+        writeStructuredTasks(changeDir);
+
+        const brief = getApplyBriefInstructions(projectRoot, 'brief-plan');
+        expect(brief).not.toHaveProperty('taskList');
+        expect(brief.batchPlan?.units.find((unit) => unit.id === '1.1')?.line).toBeGreaterThan(0);
+        expect(JSON.stringify(brief).length)
+            .toBeLessThan(JSON.stringify(getApplyInstructions(projectRoot, 'brief-plan')).length);
     });
 
     it('batchPlan 不可派生时字段缺省（无任务）', () => {

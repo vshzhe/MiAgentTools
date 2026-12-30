@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:5c53cafcc466abb64c952343b5e40813f8b71b0a3dda0345e2263abff0862325"
+  generatedFingerprint: "sha256:df66274ab9b701085bb4f0abb40189f94b393e3f185c5bc81ea6d6780d7cf263"
 ---
 
 **实现前按三层读取规则与技能（MUST NOT 全量读取）：① `iagent rules --json --type impl` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`coding-rules.md`）MUST 读、`onDemand` 层与本次实现相关时读；② `iagent skills --json --phase implement` → 读取筛选结果（design-only 不要求；可加 `--scope`/`--dimension`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；`validation.status=incomplete` 记 WARN 并列入回执 `skillsIncomplete`；回执携带 `rulesRead` / `rulesSkipped` / `skillsRead` / `skillsReadDimensions` / `skillsSkipped`。细则见 `references/rule-loading.md`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
@@ -46,7 +46,7 @@ metadata:
 
 **执行方式与增量复验（强制）**：
 
-- 本阶段由主 agent 内联执行，回执声明 `executionMode=inline` / `independence=self` / `readScope` / `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`；MUST NOT 派发 `Agent` / `Task` 子代理。`iagent-test` 子阶段以内联技能调用执行。
+- 本阶段默认由主 agent 内联执行，回执声明 `executionMode=inline` / `independence=self` / `readScope` / `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`。只有满足下方隔离条件时才可派发 `Agent` / `Task` 子代理；未隔离时 MUST 内联。`iagent-test` 子阶段以内联技能调用执行。
 - 子代理 MUST FIRST 读 handoff 包「## 制品清单」，按锚点增量读取；回执写 readScope。
 - handoff 包内并列节 `## 硬约束` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。
 - 增量复验：验证 FAIL 修复后新开只读代理，传 fixDiff + 上轮 reportPath；只验证增量并对未覆盖范围输出 residual 清单；禁止 resume 充当复验（contextReplay=true 记 WARN）。
@@ -81,22 +81,21 @@ metadata:
 
 3. **获取任务清单与上下文文件**
 
-   **主路径 —— iagent CLI `instructions apply`（优先）：**
+   **主路径 —— iagent CLI `instructions apply --brief`（优先）：**
    ```bash
-   iagent spec instructions apply --change "<name>" --json
+   iagent spec instructions apply --change "<name>" --json --brief
    ```
    解析 JSON 以获得结构化任务上下文：
-   - `contextFiles`：制品 → 文件路径映射（proposal/specs/design/tasks → 各自的绝对路径或变更内相对路径）；以此作为权威文件清单，不要假设标准文件名
    - `progress`：任务总数、已完成数、剩余数（用于 Step 5 的进度展示）
-   - `taskList`：带勾选状态与分组标签的结构化任务条目（用于 Step 5.5 的批规划）
+   - `batchPlan`：任务单元、批次、写集、行号和计划问题（用于 Step 5.5 的批规划）
    - `instruction`：动态三态指令：
-     - `"blocked"`：制品缺失或不完整 → 建议先运行 `iagent-spec-verify` 补全制品；实现前 STOP
-     - `"ready"`：制品完整且存在待办任务 → 进入 Step 4（读取上下文文件）
+     - `"blocked"`：制品缺失、不完整或计划无效 → 先修复再进入实现；STOP
+     - `"ready"`：制品完整且存在待办任务 → 进入 Step 4
      - `"all_done"`：全部任务已完成 → 祝贺并建议归档；STOP
 
    **Markdown 制品上下文（所有新变更的主源）：**
 
-   直接读取 CLI 返回的 contextFiles 中的 proposal.md、design.md、specs/**/*.md 与 tasks.md。Markdown 是唯一可编辑的真源；apply 期间只写规范制品，不更新任何旁路格式。
+   Markdown 是唯一可编辑的真源；apply 期间只写规范制品，不更新任何旁路格式。按 Step 4 的阶段查询读取相关片段，不默认整篇读取全部制品。
 
    **任务状态：** 以 tasks.md 的勾选框为唯一权威。完成任务并验证所声明的行为后，只把该任务的勾选框从 `- [ ]` 改为 `- [x]`。不要创建或更新 tasks.json，也不要运行 render 命令。
 
@@ -109,15 +108,13 @@ metadata:
    - 全部任务已完成：祝贺并建议归档
    - 其他情况：进入实现
 
-4. **读取上下文文件**
+4. **读取阶段上下文**
 
-   遵循 Step 3 的 Markdown 优先规则 —— 直接读取结构化章节：
-   - **proposal.md**：Why 与 What Changes
-   - **design.md**：Decisions、架构与模块依赖
-   - **specs/**/*.md**：delta 需求与 Scenario
-   - **tasks.md**：带勾选状态的任务清单
-
-   后续步骤中的 proposal/design/specs/tasks 均指这些 Markdown 制品。
+   设计门使用有界视图：`iagent spec context --change "<name>" --phase review --max-chars 8000 --json`，只读返回的原文与行范围；需要追加时按返回位置读取。进入某个任务单元前运行
+   `iagent spec context --change "<name>" --phase apply --unit <id> --json`，它返回任务片段、命中的 Requirement / Scenario 与相关设计章节。
+   - 仅读取返回片段；`truncated=true` 时按 `路径:起止行` 补读，不退回整篇读取。
+   - 同一片段在后续批次复用；制品指纹变化时重新查询。
+   - 上下文视图缺失时降级为按引用定位读取，记 WARN，不整篇加载所有制品。
 
 5. **展示当前进度**
 
@@ -139,10 +136,11 @@ metadata:
    - 不得通过任何跳过参数绕过本门；自动运行也不例外。
 
    **先构建批计划（消费确定性 batchPlan）：**
-   - 从 `iagent spec instructions apply --json` 读取 `batchPlan`：单元 / 批次 / 串行约束均为 CLI 确定性派生（按 group 聚合、按 `依赖:` 与文件集合冲突划批），MUST NOT 由 AI 从 design 文本另行推断
-   - `batchPlan` 缺失时回退按 `group` 串行，并在蓝图中注明 "(batchPlan 缺失 - 按 group 串行)"
-   - 批内串行约束（`serial: true`）来自 batchPlan 的文件交集判定；主 agent 按批次与串行约束执行
-   - 条件派发判定（三条件同 `delegate` / 单元 ≥3 / 文件不交叉）在批调度步骤执行，蓝图只展示批计划不展示派发决策
+   - 从 `iagent spec instructions apply --json --brief` 读取 `batchPlan`：任务单元、批次、独占标记和 issues 均为 CLI 确定性派生（任务依赖 + 写集冲突 + 无写集/通配/未知依赖的独占降级），MUST NOT 由 AI 从 design 文本另行推断
+   - `batchPlan.valid=false` 时 MUST 停止并先修正计划问题；`batchPlan` 缺失时按 tasks.md 顺序串行并注明 "(batchPlan 缺失 - 串行)"
+   - 同批意味着写集两两不交且依赖已满足；`serial=true` 的任务独占一批。group 只用于展示，不决定批次
+   - 派发需额外满足隔离条件，蓝图只展示批计划不展示派发决策
+   - 批计划只携带任务编号、行号和写集；执行任务前按 `line` 读取 tasks.md 中该任务的片段及其缩进子项，不重新读取整份任务表或完整 apply JSON
 
    ```
    📋 **设计方案确认**
@@ -164,10 +162,10 @@ metadata:
    ### 任务数: N (0/N 完成)
 
    ### 批计划（来自 batchPlan）
-   <batchPlan 缺失时写 "(batchPlan 缺失 - 按 group 串行)">，否则：
-   | 批号 | 单元 / 任务 | 派生依据 | 串行约束 |
-   |-----|------------|---------|----------|
-   | 1 | <unit id / task ids> | <group / dependencies / fileConflict> | <是 / 否> |
+   <batchPlan 缺失时写 "(batchPlan 缺失 - 串行)">，否则：
+   | 批号 | 任务 | 派生依据 | 独占 |
+   |-----|------|---------|------|
+   | 1 | <task id> | <dependencies / fileConflict / exclusive> | <是 / 否> |
    <派生依据 MUST 照抄 batchPlan 的 reason 字段，MUST NOT 标注为 AI 推断>
 
    ### 补充文档

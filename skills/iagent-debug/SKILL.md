@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:406ff0f427ab83890fdc8779ce1a58ec986ae1a38f1f00e7173ce5501168c3f4"
+  generatedFingerprint: "sha256:7a21d119a6edd31a0d1fb400b35c6a3f763f639df8f3942468df381677e426bd"
 ---
 
 
@@ -335,8 +335,8 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 6. **D6-D10: 条件维度** — 交互细节 / API 契约 / 数据库映射 / 业务步骤 / 流程图节点覆盖，未触发不计分
 7. **B1-B7 边界清单**：B1 自写制品自证（`independence=self` + WARN，结论必须带 `文件:行`）／B2 FAIL 同上下文修复（禁止新开代理 / 全量重读，≤3）／B3 归档内联失败沿用非阻断语义／B4 debug fix 内联共用预算 ≤3／B5 migration 上下文超限降级子代理 + WARN／B6 spec-bulk-archive 保留并行子代理（≤3）／B7 无 `delegate` 宿主仅阻断 propose/apply
 
-> 阈值：统一 90%；Overall Score = (D1 + D2 + D3 + D4 + D5 + sum(triggered D6-D10)) / (5 + triggered_count)。
-> 本清单由 `src/core/templates/verify-checklist.ts` 单一源渲染，MUST NOT 在各技能正文另写副本。；② 内联调用 `iagent-review`，报告落盘 `review-report.md`，P0/P1 未修复 → strict 阻断并报告；P2 问题记录不阻断；③ **验证后自动合并**（见下段）；④ 输出可归档结论（无需求文档桥）。验证/复查失败 → 按 7.2 自动修复循环；内联技能不可用 → strict 阻断或显式 degraded + WARN。
+> 阈值：统一 90%；Overall Score = (D1 + D2 + D3 + D4 + D5 + sum(triggered D6-D10)) / (5 + triggered_count)。硬错误即 FAIL；PASS 须证据。
+> 单一源 `src/core/templates/verify-checklist.ts`，禁另写副本。；② 内联调用 `iagent-review`，报告落盘 `review-report.md`，P0/P1 未修复 → strict 阻断并报告；P2 问题记录不阻断；③ **验证后自动合并**（见下段）；④ 输出可归档结论（无需求文档桥）。验证/复查失败 → 按 7.2 自动修复循环；内联技能不可用 → strict 阻断或显式 degraded + WARN。
 
 **验证后自动合并（强制；语义见 `references/branch-isolation.md`）**
 
