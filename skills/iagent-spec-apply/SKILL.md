@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:df66274ab9b701085bb4f0abb40189f94b393e3f185c5bc81ea6d6780d7cf263"
+  generatedFingerprint: "sha256:0318af2d25d727894faab5b2a1fedb35abf70d0a010bd4ce06f4b3725e1daabb"
 ---
 
 **实现前按三层读取规则与技能（MUST NOT 全量读取）：① `iagent rules --json --type impl` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`coding-rules.md`）MUST 读、`onDemand` 层与本次实现相关时读；② `iagent skills --json --phase implement` → 读取筛选结果（design-only 不要求；可加 `--scope`/`--dimension`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；`validation.status=incomplete` 记 WARN 并列入回执 `skillsIncomplete`；回执携带 `rulesRead` / `rulesSkipped` / `skillsRead` / `skillsReadDimensions` / `skillsSkipped`。细则见 `references/rule-loading.md`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
@@ -186,10 +186,10 @@ metadata:
 
    **worktree 准入（Step 5.5 设计确认门之后、Step 6 批调度之前，强制）**
 
-1. 运行 `iagent git status --json` 探测 Git 可用性与仓库状态：`installed=false` / `isRepo=false` / detached HEAD → 置 `branchMode=none` 并记 WARN，在主工作区照常继续（行为与无 worktree 能力时一致）
-2. 可用 → 运行 `iagent git worktree --create <change-name> --branch iagent/<change-name> --json`（幂等：`created` / `reused` 均视为就绪；已存在 worktree（中断续跑）→ 复用同一 worktree，不重置不覆盖；主工作区存在未提交改动 MUST NOT 阻断；`failed` / 非法名 → 降级 `branchMode=none` + WARN 并继续）
+1. 运行 `iagent git status --json` 探测 Git 可用性与仓库状态：`installed=false` / `repoRoot` 缺失（非仓库）→ 置 `branchMode=none` 并记 WARN，在主工作区照常继续（行为与无 worktree 能力时一致）；`detached=true` → 置 `branchMode=none` 并记 WARN（detached HEAD 无法确定基分支），在主工作区照常继续
+2. 可用 → 运行 `iagent git worktree --create <change-name> --branch iagent/<change-name> --json`（幂等：`created` / `reused` 均视为就绪；已存在 worktree（中断续跑 / 已在目标 worktree 内 / 空目录或失效注册已安全自愈）→ 复用同一 worktree，不重置不覆盖；主工作区存在未提交改动 MUST NOT 阻断；`failed` / 非法名 → MUST 把返回的 `code` / `reason` / `hint` 记入 WARN 并向用户展示，MUST NOT 只写 `branchMode=none` 而不输出原因，随后降级 `branchMode=none` 并继续；`branch-in-use` / `target-dir-exists` 等无法自愈的失败按 `hint` 提示手工处置）
 3. 成功 → 把状态写入 handoff 包 `## 分支状态`（`branch` / `baseBranch` / `worktreePath` / `branchMode=worktree` / `createdAt`）；种子化 warnings 非空时记 WARN 并提示手工修复
-4. worktree 就绪后，后续所有文件读写与命令 cwd MUST 以 `worktreePath` 为根，`.openspec-tmp/` 证据落在 worktree 内
+4. worktree 就绪后，后续所有文件读写与命令 cwd MUST 以 `worktreePath` 为根，`.openspec-tmp/` 证据落在 worktree 内；工作根的解析优先取返回的 `worktreeAbsolutePath`，缺失时以 `repoRoot` + `worktreePath` 拼接，MUST NOT 直接相对当前 cwd 拼接 `worktreePath`
 
 **MUST NOT 在主工作区 `git checkout` 切换分支**、**MUST NOT 自动 `git stash`**、**MUST NOT 覆盖既有同名 worktree / 分支**。`branchMode=none` 时保持主工作区既有行为。
 

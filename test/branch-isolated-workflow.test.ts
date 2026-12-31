@@ -71,6 +71,13 @@ describe('apply worktree 准入（主工作区脏不阻断）', () => {
         expect(text).toContain('branchMode=none');
         expect(text).toMatch(/WARN/);
     });
+
+    it('Scenario: 创建失败必须展示 code / reason / hint（不静默降级）', () => {
+        const text = fullText(APPLY);
+        expect(text).toContain('`code` / `reason` / `hint`');
+        expect(text).toContain('MUST NOT 只写 `branchMode=none` 而不输出原因');
+        expect(text).toContain('worktreeAbsolutePath');
+    });
 });
 
 describe('apply 分支模式下的实现期提交', () => {

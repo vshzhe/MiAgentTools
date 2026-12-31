@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:7a21d119a6edd31a0d1fb400b35c6a3f763f639df8f3942468df381677e426bd"
+  generatedFingerprint: "sha256:900bc7109072806e72c86f9380b84a9e521eedb5146d1961f0224de0e20c3f7d"
 ---
 
 
@@ -218,10 +218,10 @@ bug 无法用自动化测试捕获时（环境相关行为 / 时序 / 仅 UI）�
 
 **worktree 准入（Phase 4 修复前，强制）**
 
-1. 运行 `iagent git status --json` 探测 Git 可用性与仓库状态：`installed=false` / `isRepo=false` / detached HEAD → 置 `branchMode=none` 并记 WARN，在主工作区照常继续（行为与无 worktree 能力时一致）
-2. 可用 → 运行 `iagent git worktree --create <keyword> --branch iagent/debug-<keyword> --json`（幂等：`created` / `reused` 均视为就绪；已存在 worktree（中断续跑）→ 复用同一 worktree，不重置不覆盖；主工作区存在未提交改动 MUST NOT 阻断；`failed` / 非法名 → 降级 `branchMode=none` + WARN 并继续）
+1. 运行 `iagent git status --json` 探测 Git 可用性与仓库状态：`installed=false` / `repoRoot` 缺失（非仓库）→ 置 `branchMode=none` 并记 WARN，在主工作区照常继续（行为与无 worktree 能力时一致）；`detached=true` → 置 `branchMode=none` 并记 WARN（detached HEAD 无法确定基分支），在主工作区照常继续
+2. 可用 → 运行 `iagent git worktree --create <keyword> --branch iagent/debug-<keyword> --json`（幂等：`created` / `reused` 均视为就绪；已存在 worktree（中断续跑 / 已在目标 worktree 内 / 空目录或失效注册已安全自愈）→ 复用同一 worktree，不重置不覆盖；主工作区存在未提交改动 MUST NOT 阻断；`failed` / 非法名 → MUST 把返回的 `code` / `reason` / `hint` 记入 WARN 并向用户展示，MUST NOT 只写 `branchMode=none` 而不输出原因，随后降级 `branchMode=none` 并继续；`branch-in-use` / `target-dir-exists` 等无法自愈的失败按 `hint` 提示手工处置）
 3. 成功 → 把状态写入 handoff 包 `## 分支状态`（`branch` / `baseBranch` / `worktreePath` / `branchMode=worktree` / `createdAt`）；种子化 warnings 非空时记 WARN 并提示手工修复
-4. worktree 就绪后，后续所有文件读写与命令 cwd MUST 以 `worktreePath` 为根，`.openspec-tmp/` 证据落在 worktree 内
+4. worktree 就绪后，后续所有文件读写与命令 cwd MUST 以 `worktreePath` 为根，`.openspec-tmp/` 证据落在 worktree 内；工作根的解析优先取返回的 `worktreeAbsolutePath`，缺失时以 `repoRoot` + `worktreePath` 拼接，MUST NOT 直接相对当前 cwd 拼接 `worktreePath`
 
 **MUST NOT 在主工作区 `git checkout` 切换分支**、**MUST NOT 自动 `git stash`**、**MUST NOT 覆盖既有同名 worktree / 分支**。`branchMode=none` 时保持主工作区既有行为。
 

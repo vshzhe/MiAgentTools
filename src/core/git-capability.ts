@@ -94,6 +94,22 @@ export function isGitRepository(dir: string): boolean {
 }
 
 /**
+ * 向上查找当前目录所属的仓库根（含子目录与 linked worktree，纯只读）。
+ *
+ * 与 `isGitRepository` 的区别：后者只判断目录本身；本函数接受任意子目录，
+ * 返回最近的含 `.git`（目录或文件）的祖先目录。
+ */
+export function findRepositoryRoot(dir: string): string | null {
+    let current = path.resolve(dir);
+    for (;;) {
+        if (fs.existsSync(path.join(current, '.git'))) return current;
+        const parent = path.dirname(current);
+        if (parent === current) return null;
+        current = parent;
+    }
+}
+
+/**
  * 向上查找上级仓库根路径。
  *
  * 用于防止在既有仓库内部创建嵌套仓库（会造成外层无法追踪内层文件）。
@@ -329,6 +345,17 @@ export function validateBranchName(name: string): string | null {
     if (trimmed.startsWith('/') || trimmed.endsWith('/')) return '分支名 MUST NOT 以 `/` 开头或结尾';
     if (trimmed.startsWith('-')) return '分支名 MUST NOT 以 `-` 开头';
     if (/[~^:?*[\\]/.test(trimmed)) return '分支名 MUST NOT 含 `~ ^ : ? * [ \\` 任一字符';
+    if (trimmed.includes('//')) return '分支名 MUST NOT 含连续 `/`';
+    if (trimmed === '@') return '分支名 MUST NOT 为单个 `@`';
+    if (trimmed.includes('@{')) return '分支名 MUST NOT 含 `@{`';
+    if (/[\u0000-\u001f\u007f]/.test(trimmed)) return '分支名 MUST NOT 含控制字符';
+    if (trimmed.endsWith('.')) return '分支名 MUST NOT 以 `.` 结尾';
+    for (const component of trimmed.split('/')) {
+        if (component.startsWith('.') || component.endsWith('.')) {
+            return '分支名各组件 MUST NOT 以 `.` 开头或结尾';
+        }
+        if (component.endsWith('.lock')) return '分支名各组件 MUST NOT 以 `.lock` 结尾';
+    }
     return null;
 }
 
@@ -352,11 +379,24 @@ export function isWorkingTreeClean(
     return { clean: dirty.length === 0, dirty };
 }
 
-/** 读取当前分支名（detached HEAD 时返回 `HEAD` 或原始输出；失败返回 null） */
-function currentBranch(dir: string, runner: GitCommandRunner): string | null {
+/** 读取当前分支状态（区分 detached HEAD 与读取失败） */
+export function readCurrentBranch(
+    dir: string,
+    runner: GitCommandRunner = defaultGitRunner,
+): { branch: string | null; detached: boolean; failed: boolean } {
     const result = runner('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: dir });
-    if (result.status !== 0 || result.error !== undefined) return null;
-    return `${result.stdout ?? ''}`.trim() || null;
+    if (result.status !== 0 || result.error !== undefined) {
+        return { branch: null, detached: false, failed: true };
+    }
+    const raw = `${result.stdout ?? ''}`.trim();
+    if (raw === 'HEAD') return { branch: null, detached: true, failed: false };
+    if (raw === '') return { branch: null, detached: false, failed: true };
+    return { branch: raw, detached: false, failed: false };
+}
+
+/** 读取当前分支名（detached HEAD / 失败均返回 null） */
+function currentBranch(dir: string, runner: GitCommandRunner): string | null {
+    return readCurrentBranch(dir, runner).branch;
 }
 
 /**
@@ -523,6 +563,17 @@ export const WORKTREE_SEED_COPY_ENTRIES = ['.iagent', 'openspec'] as const;
 /** 种子化：以目录联接 / 符号链接共享的依赖目录 */
 export const WORKTREE_SEED_LINK_ENTRIES = ['node_modules', '.venv'] as const;
 
+/** worktree 创建失败的机器可读分类 */
+export type CreateWorktreeFailureCode =
+    | 'invalid-name'
+    | 'invalid-branch'
+    | 'not-a-repo'
+    | 'detached-head'
+    | 'branch-in-use'
+    | 'branch-mismatch'
+    | 'target-dir-exists'
+    | 'worktree-add-failed';
+
 /** worktree 创建结果 */
 export interface CreateWorktreeResult {
     action: 'created' | 'reused' | 'skipped' | 'failed';
@@ -531,6 +582,39 @@ export interface CreateWorktreeResult {
     baseBranch?: string;
     reason?: string;
     warnings?: string[];
+    /** 失败分类（可据此给出恢复/手工处置提示） */
+    code?: CreateWorktreeFailureCode;
+    /** 面向用户/技能的修复提示 */
+    hint?: string;
+    /** 主工作区根（相对路径 worktreePath 的基准） */
+    repoRoot?: string;
+    /** worktree 绝对路径（跨 cwd 时的工作根基准） */
+    worktreeAbsolutePath?: string;
+}
+
+/** Git 注册的单个 worktree（`git worktree list --porcelain` 解析结果） */
+export interface WorktreeEntry {
+    path: string;
+    branch?: string;
+    detached: boolean;
+    prunable: boolean;
+    locked: boolean;
+}
+
+/** 当前目录所属仓库上下文 */
+export interface RepositoryContext {
+    /** 当前 cwd 所属工作树根（`git rev-parse --show-toplevel`，失败时回退 cwd） */
+    toplevel: string;
+    /** 主工作区根（worktree 列表首项；列表不可用时同 toplevel） */
+    mainRoot: string;
+    /** cwd 是否位于 linked worktree 内 */
+    isLinkedWorktree: boolean;
+    branch: string | null;
+    detached: boolean;
+    /** 分支读取是否失败（非仓库 / Git 不可用） */
+    branchFailed: boolean;
+    /** 注册的 worktree 列表；读取失败时为 null（走兼容回退） */
+    worktrees: WorktreeEntry[] | null;
 }
 
 /** worktree 移除结果 */
@@ -604,13 +688,118 @@ function ensureWorktreesIgnored(mainRoot: string): string[] {
     }
 }
 
+/** 路径归一化后比较（Windows 大小写 / 分隔符不敏感） */
+function samePath(left: string, right: string): boolean {
+    const a = path.resolve(left);
+    const b = path.resolve(right);
+    if (process.platform === 'win32') return a.toLowerCase() === b.toLowerCase();
+    return a === b;
+}
+
+/** 解析 `git worktree list --porcelain` 输出（路径保持绝对路径） */
+function parseWorktreeList(output: string, cwd: string): WorktreeEntry[] {
+    const entries: WorktreeEntry[] = [];
+    let current: WorktreeEntry | null = null;
+    const push = (): void => {
+        if (current !== null) entries.push(current);
+        current = null;
+    };
+    for (const line of output.split(/\r?\n/)) {
+        if (line.trim() === '') {
+            push();
+            continue;
+        }
+        if (line.startsWith('worktree ')) {
+            push();
+            const rawPath = line.slice('worktree '.length).trim();
+            current = {
+                path: path.isAbsolute(rawPath) ? path.resolve(rawPath) : path.resolve(cwd, rawPath),
+                detached: false,
+                prunable: false,
+                locked: false,
+            };
+            continue;
+        }
+        if (current === null) continue;
+        if (line.startsWith('branch ')) {
+            const ref = line.slice('branch '.length).trim();
+            current.branch = ref.startsWith('refs/heads/') ? ref.slice('refs/heads/'.length) : ref;
+        } else if (line.trim() === 'detached') {
+            current.detached = true;
+        } else if (line.startsWith('prunable')) {
+            current.prunable = true;
+        } else if (line.startsWith('locked')) {
+            current.locked = true;
+        }
+    }
+    push();
+    return entries;
+}
+
 /**
- * 创建 / 复用 worktree（幂等）。
+ * 读取仓库上下文（cwd 所属工作树根、主工作区根、当前分支、已注册 worktree 列表）。
  *
+ * - `git rev-parse --show-toplevel` 失败或输出非绝对路径时回退 cwd（兼容测试 mock / 旧环境）
+ * - `git worktree list --porcelain` 失败时 `worktrees = null`，调用方退回既有目录探测逻辑
+ */
+export function readRepositoryContext(cwd: string, runner: GitCommandRunner = defaultGitRunner): RepositoryContext {
+    const resolvedCwd = path.resolve(cwd);
+    const topResult = runner('git', ['rev-parse', '--show-toplevel'], { cwd: resolvedCwd });
+    const topRaw = topResult.status === 0 && topResult.error === undefined ? `${topResult.stdout ?? ''}`.trim() : '';
+    const toplevel = topRaw !== '' && path.isAbsolute(topRaw) ? path.resolve(topRaw) : resolvedCwd;
+
+    const listResult = runner('git', ['worktree', 'list', '--porcelain'], { cwd: toplevel });
+    const worktrees =
+        listResult.status === 0 && listResult.error === undefined
+            ? parseWorktreeList(`${listResult.stdout ?? ''}`, toplevel)
+            : null;
+    const mainRoot = worktrees !== null && worktrees.length > 0 ? worktrees[0].path : toplevel;
+
+    const current = readCurrentBranch(toplevel, runner);
+    let branch = current.branch;
+    let detached = current.detached;
+    let branchFailed = current.failed;
+    if (worktrees !== null) {
+        const own = worktrees.find((entry) => samePath(entry.path, toplevel));
+        if (own !== undefined) {
+            if (own.detached) {
+                branch = null;
+                detached = true;
+                branchFailed = false;
+            } else if (own.branch !== undefined) {
+                branch = own.branch;
+                detached = false;
+                branchFailed = false;
+            }
+        }
+    }
+    return {
+        toplevel,
+        mainRoot,
+        isLinkedWorktree: !samePath(mainRoot, toplevel),
+        branch,
+        detached,
+        branchFailed,
+        worktrees,
+    };
+}
+
+/** `git worktree add` 失败输出是否属于失效注册 / 占用（可 prune 后重试一次） */
+function isStaleWorktreeAddError(message: string): boolean {
+    return /already registered|missing but already registered|already checked out|already exists|is a missing but/i.test(
+        message,
+    );
+}
+
+/**
+ * 创建 / 复用 worktree（幂等，安全自愈）。
+ *
+ * - 以主工作区根为基准定位 `.worktrees/<name>`，cwd 为子目录 / linked worktree 时不再嵌套创建
+ * - 以 `git worktree list --porcelain` 注册表为准：失效注册（目录缺失 / prunable）自动 prune 后重试；
+ *   空的目标目录自动移除；非空未注册目录、分支被其他存活 worktree / 主工作区占用时失败并给 hint
  * - 新建：`git worktree add <path> -b <branch> <base>`
- * - 已存在 worktree 且分支一致 → `reused`（不覆盖不重置）
- * - 失败降级返回 `failed` + reason（不抛错）
- * - 成功后从主工作区种子化 `.iagent/` 与 `openspec/` 并链接依赖目录，失败进 `warnings`
+ * - 失败降级返回 `failed` + code/reason/hint（不抛错）
+ * - 成功后从当前项目根种子化 `.iagent/` 与 `openspec/` 并链接依赖目录，失败进 `warnings`
  */
 export function createWorktree(options: {
     name: string;
@@ -624,62 +813,236 @@ export function createWorktree(options: {
     const branch = options.branch ?? `iagent/${options.name}`;
     const invalidName = validateWorktreeName(options.name);
     if (invalidName !== null) {
-        return { action: 'failed', worktreePath: '', branch, reason: invalidName };
+        return { action: 'failed', worktreePath: '', branch, reason: invalidName, code: 'invalid-name' };
     }
     const invalidBranch = validateBranchName(branch);
     if (invalidBranch !== null) {
-        return { action: 'failed', worktreePath: deriveWorktreePath(options.name), branch, reason: invalidBranch };
-    }
-
-    const current = currentBranch(options.cwd, runner);
-    if (current === null) {
         return {
             action: 'failed',
             worktreePath: deriveWorktreePath(options.name),
             branch,
-            reason: '无法解析当前分支（非仓库 / detached HEAD）',
+            reason: invalidBranch,
+            code: 'invalid-branch',
         };
     }
-    const baseBranch = options.baseBranch ?? current;
-    const worktreePath = deriveWorktreePath(options.name);
-    const absWorktree = path.join(options.cwd, worktreePath);
 
-    if (fs.existsSync(absWorktree)) {
-        const existing = runner('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: absWorktree });
+    const context = readRepositoryContext(options.cwd, runner);
+    const worktreePath = deriveWorktreePath(options.name);
+    const mainRoot = context.mainRoot;
+    const worktreeAbsolutePath = path.resolve(path.join(mainRoot, worktreePath));
+    const worktreeLocation = { repoRoot: mainRoot, worktreeAbsolutePath };
+
+    const fail = (
+        code: CreateWorktreeFailureCode,
+        reason: string,
+        extra: Partial<CreateWorktreeResult> = {},
+    ): CreateWorktreeResult => ({
+        action: 'failed',
+        worktreePath,
+        branch,
+        ...worktreeLocation,
+        reason,
+        code,
+        ...extra,
+    });
+
+    if (context.branchFailed) {
+        return fail('not-a-repo', '无法解析仓库上下文（非 Git 仓库或 Git 不可用）', {
+            hint: '请确认当前目录位于 Git 仓库内且 git 可用；确认后将降级 branchMode=none 在主工作区继续',
+        });
+    }
+    if (context.detached) {
+        return fail('detached-head', '当前处于 detached HEAD，无法确定基分支', {
+            hint: '请先切回一个分支后重试',
+        });
+    }
+
+    // 主工作区为 detached 时，linked worktree 内创建仍可回退到当前分支；记录可用基分支
+    const mainEntry = context.worktrees !== null && context.worktrees.length > 0 ? context.worktrees[0] : undefined;
+    let defaultBase: string | null = context.branch;
+    if (context.isLinkedWorktree && mainEntry !== undefined) {
+        defaultBase = mainEntry.detached ? null : (mainEntry.branch ?? null);
+    }
+    const baseBranch = options.baseBranch ?? defaultBase ?? undefined;
+
+    // 已在目标分支的 linked worktree 内：直接复用当前 worktree，MUST NOT 嵌套创建
+    if (context.isLinkedWorktree && context.branch === branch) {
+        const relative = path.relative(mainRoot, context.toplevel).replace(/\\/g, '/');
+        const reusedPath = relative !== '' && !relative.startsWith('..') ? relative : worktreePath;
+        return {
+            action: 'reused',
+            worktreePath: reusedPath,
+            branch,
+            ...(baseBranch === undefined ? {} : { baseBranch }),
+            repoRoot: mainRoot,
+            worktreeAbsolutePath: context.toplevel,
+            reason: '当前已在目标分支的 worktree 内，复用当前 worktree',
+        };
+    }
+
+    let worktrees = context.worktrees;
+    let pruneAttempted = false;
+    const pruneStaleWorktrees = (): string | null => {
+        if (pruneAttempted) return null;
+        pruneAttempted = true;
+        const pruned = runner('git', ['worktree', 'prune', '--expire', 'now'], { cwd: mainRoot });
+        if (pruned.status !== 0 || pruned.error !== undefined) return tailOutput(pruned);
+        return null;
+    };
+
+    // 1) 目标路径已注册
+    const targetEntry = worktrees?.find((entry) => samePath(entry.path, worktreeAbsolutePath));
+    if (targetEntry !== undefined) {
+        const targetExists = fs.existsSync(worktreeAbsolutePath);
+        if (!targetExists || targetEntry.prunable) {
+            const pruneError = pruneStaleWorktrees();
+            if (pruneError !== null) {
+                return fail('worktree-add-failed', `清理失效 worktree 注册失败：${pruneError}`, {
+                    hint: `请手工执行 git worktree prune --expire now（仓库：${mainRoot}）后重试`,
+                });
+            }
+            worktrees = worktrees!.filter((entry) => entry !== targetEntry);
+        } else if (targetEntry.detached || targetEntry.branch !== branch) {
+            return fail(
+                'branch-mismatch',
+                `worktree 已存在但分支不一致：期望 ${branch}，实际 ${targetEntry.branch ?? 'detached HEAD'}`,
+                {
+                    ...(baseBranch === undefined ? {} : { baseBranch }),
+                    hint: `目标路径：${worktreeAbsolutePath}；MUST NOT 覆盖，请先手工确认或移除该 worktree 后重试`,
+                },
+            );
+        } else {
+            return {
+                action: 'reused',
+                worktreePath,
+                branch,
+                ...(baseBranch === undefined ? {} : { baseBranch }),
+                ...worktreeLocation,
+                reason: 'worktree 已注册且分支一致，复用而不覆盖',
+            };
+        }
+    }
+
+    // 2) 注册表不可用（旧 Git / mock 回退）：保留既有「目录存在 + 分支一致即复用」行为
+    if (worktrees === null && fs.existsSync(worktreeAbsolutePath)) {
+        const existing = runner('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: worktreeAbsolutePath });
         const existingBranch =
             existing.status === 0 && existing.error === undefined ? `${existing.stdout ?? ''}`.trim() : '';
         if (existingBranch !== branch) {
-            return {
-                action: 'failed',
-                worktreePath,
-                branch,
-                reason: `worktree 已存在但分支不一致：期望 ${branch}，实际 ${existingBranch || '未知'}`,
-            };
+            return fail(
+                'branch-mismatch',
+                `worktree 已存在但分支不一致：期望 ${branch}，实际 ${existingBranch || '未知'}`,
+                {
+                    ...(baseBranch === undefined ? {} : { baseBranch }),
+                    hint: `目标路径：${worktreeAbsolutePath}；MUST NOT 覆盖，请先手工确认或移除该 worktree 后重试`,
+                },
+            );
         }
-        return { action: 'reused', worktreePath, branch, baseBranch, reason: 'worktree 已存在，复用而不覆盖' };
+        return {
+            action: 'reused',
+            worktreePath,
+            branch,
+            ...(baseBranch === undefined ? {} : { baseBranch }),
+            ...worktreeLocation,
+            reason: 'worktree 已存在，复用而不覆盖',
+        };
     }
 
+    // 3) 目标路径存在但未注册：仅安全清理空目录，非空目录 MUST NOT 递归删除
+    if (worktrees !== null && fs.existsSync(worktreeAbsolutePath)) {
+        let isDir = false;
+        let isNonEmpty = false;
+        try {
+            isDir = fs.lstatSync(worktreeAbsolutePath).isDirectory();
+            isNonEmpty = isDir && fs.readdirSync(worktreeAbsolutePath).length > 0;
+        } catch {
+            isDir = false;
+        }
+        if (!isDir || isNonEmpty) {
+            return fail('target-dir-exists', `目标路径已存在但未注册为 worktree：${worktreePath}`, {
+                hint: `请检查 ${worktreeAbsolutePath}（git worktree list 查看注册情况）并手工清理后重试；MUST NOT 自动递归删除`,
+            });
+        }
+        try {
+            fs.rmdirSync(worktreeAbsolutePath);
+        } catch (error) {
+            return fail('target-dir-exists', `清理残留空目录失败：${(error as Error).message}`, {
+                hint: `请手工删除空目录 ${worktreeAbsolutePath} 后重试`,
+            });
+        }
+    }
+
+    // 4) 目标分支被其他存活 worktree（含主工作区）占用
+    const occupant = worktrees?.find((entry) => entry.branch === branch);
+    if (occupant !== undefined) {
+        const occupantExists = fs.existsSync(occupant.path);
+        if (!occupantExists || occupant.prunable) {
+            const pruneError = pruneStaleWorktrees();
+            if (pruneError !== null) {
+                return fail('worktree-add-failed', `清理失效 worktree 注册失败：${pruneError}`, {
+                    hint: `请手工执行 git worktree prune --expire now 后重试`,
+                });
+            }
+            worktrees = worktrees!.filter((entry) => entry !== occupant);
+        } else {
+            const inMain = samePath(occupant.path, mainRoot);
+            return fail('branch-in-use', `分支 ${branch} 已被检出在 ${occupant.path}，无法重复检出到 ${worktreePath}`, {
+                ...(baseBranch === undefined ? {} : { baseBranch }),
+                hint: inMain
+                    ? `主工作区当前就在分支 ${branch}，请先在主工作区切回基分支后重试；MUST NOT 在本流程中强制 checkout`
+                    : `请先移除占用该分支的 worktree（git worktree remove "${occupant.path}"）或改用其他分支名后重试`,
+            });
+        }
+    }
+
+    // 5) 创建 worktree（失效注册导致的失败 → prune 后重试一次）
     const branchExists = runner('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], {
-        cwd: options.cwd,
+        cwd: mainRoot,
     });
-    const addArgs =
-        branchExists.status === 0 && branchExists.error === undefined
-            ? ['worktree', 'add', worktreePath, branch]
-            : ['worktree', 'add', worktreePath, '-b', branch, baseBranch];
-    const added = runner('git', addArgs, { cwd: options.cwd });
+    const hasBranch = branchExists.status === 0 && branchExists.error === undefined;
+    const baseRef = baseBranch;
+    if (!hasBranch && baseRef === undefined) {
+        return fail('detached-head', '无法确定新分支的基分支（主工作区 detached HEAD 且未指定 --base）', {
+            hint: '请切回一个分支，或显式传入 --base <branch> 后重试',
+        });
+    }
+    const addArgs = hasBranch
+        ? ['worktree', 'add', worktreePath, branch]
+        : ['worktree', 'add', worktreePath, '-b', branch, baseRef as string];
+    const runAdd = () => runner('git', addArgs, { cwd: mainRoot });
+    let added = runAdd();
     if (added.status !== 0 || added.error !== undefined) {
-        return { action: 'failed', worktreePath, branch, baseBranch, reason: tailOutput(added) };
+        const firstMessage = tailOutput(added);
+        if (isStaleWorktreeAddError(firstMessage)) {
+            const pruneError = pruneStaleWorktrees();
+            if (pruneError === null) added = runAdd();
+        }
+        if (added.status !== 0 || added.error !== undefined) {
+            const message = tailOutput(added);
+            const latestOccupant = worktrees?.find((entry) => entry.branch === branch);
+            if (latestOccupant !== undefined && !samePath(latestOccupant.path, worktreeAbsolutePath)) {
+                return fail('branch-in-use', `分支 ${branch} 已被检出在 ${latestOccupant.path}`, {
+                    ...(baseBranch === undefined ? {} : { baseBranch }),
+                    hint: `请先移除占用该分支的 worktree（git worktree remove "${latestOccupant.path}"）后重试`,
+                });
+            }
+            return fail('worktree-add-failed', message, {
+                ...(baseBranch === undefined ? {} : { baseBranch }),
+                hint: `目标路径：${worktreeAbsolutePath}；可运行 git worktree list 查看注册状态后手工处置`,
+            });
+        }
     }
 
     const warnings = [
-        ...(options.seed === false ? [] : seedWorktree(options.cwd, absWorktree)),
-        ...ensureWorktreesIgnored(options.cwd),
+        ...(options.seed === false ? [] : seedWorktree(context.toplevel, worktreeAbsolutePath)),
+        ...ensureWorktreesIgnored(mainRoot),
     ];
     return {
         action: 'created',
         worktreePath,
         branch,
-        baseBranch,
+        ...(baseBranch === undefined ? {} : { baseBranch }),
+        ...worktreeLocation,
         ...(warnings.length > 0 ? { warnings } : {}),
     };
 }

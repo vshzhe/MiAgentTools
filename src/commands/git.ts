@@ -15,8 +15,8 @@ import { Command } from 'commander';
 import * as path from 'node:path';
 import {
     detectGit,
-    findParentRepository,
-    isGitRepository,
+    findRepositoryRoot,
+    readCurrentBranch,
     initRepository,
     probeInstallers,
     defaultGitRunner,
@@ -27,6 +27,7 @@ import {
     mergeWorktreeBranch,
     removeWorktree,
     type GitCommandRunner,
+    type CreateWorktreeResult,
 } from '../core/git-capability.js';
 
 /** status 输出结构 */
@@ -35,6 +36,12 @@ export interface GitStatusOutput {
     version?: string;
     isRepo: boolean;
     parentRepo: string | null;
+    /** 当前目录所属仓库根（含子目录 / linked worktree） */
+    repoRoot?: string;
+    /** 当前分支；detached HEAD 时缺省 */
+    branch?: string;
+    /** 是否处于 detached HEAD */
+    detached?: boolean;
     installers: Array<{ name: string; display: string }>;
 }
 
@@ -69,6 +76,14 @@ export interface GitWorktreeOutput {
     branchDeleted?: boolean;
     reason?: string;
     warnings?: string[];
+    /** 失败分类（机器可读） */
+    code?: CreateWorktreeResult['code'];
+    /** 修复提示 */
+    hint?: string;
+    /** 主工作区根（worktreePath 的基准） */
+    repoRoot?: string;
+    /** worktree 绝对路径（工作根） */
+    worktreeAbsolutePath?: string;
 }
 
 /**
@@ -82,17 +97,27 @@ export function runGitStatus(
     options: {
         detect?: () => ReturnType<typeof detectGit>;
         probInstallers?: () => ReturnType<typeof probeInstallers>;
+        runner?: GitCommandRunner;
     } = {},
 ): GitStatusOutput {
     const status = (options.detect ?? (() => detectGit()))();
     const installers = status.installed
         ? []
         : (options.probInstallers ?? (() => probeInstallers()))();
+    const cwd = path.resolve(projectRoot);
+    const repoRoot = findRepositoryRoot(cwd);
+    const isRepo = repoRoot !== null;
+    const branchInfo = isRepo ? readCurrentBranch(cwd, options.runner ?? defaultGitRunner) : null;
     return {
         installed: status.installed,
         ...(status.version === undefined ? {} : { version: status.version }),
-        isRepo: isGitRepository(projectRoot),
-        parentRepo: isGitRepository(projectRoot) ? null : findParentRepository(projectRoot),
+        isRepo,
+        parentRepo: isRepo && repoRoot !== cwd ? repoRoot : null,
+        ...(repoRoot === null ? {} : { repoRoot }),
+        ...(branchInfo !== null && !branchInfo.failed && branchInfo.detached ? { detached: true } : {}),
+        ...(branchInfo !== null && !branchInfo.failed && branchInfo.branch !== null
+            ? { branch: branchInfo.branch, detached: false }
+            : {}),
         installers: installers.map((item) => ({ name: item.name, display: item.display })),
     };
 }
@@ -198,6 +223,12 @@ export function runGitWorktree(
             ...(result.baseBranch === undefined ? {} : { baseBranch: result.baseBranch }),
             ...(result.reason === undefined ? {} : { reason: result.reason }),
             ...(result.warnings === undefined ? {} : { warnings: result.warnings }),
+            ...(result.code === undefined ? {} : { code: result.code }),
+            ...(result.hint === undefined ? {} : { hint: result.hint }),
+            ...(result.repoRoot === undefined ? {} : { repoRoot: result.repoRoot }),
+            ...(result.worktreeAbsolutePath === undefined
+                ? {}
+                : { worktreeAbsolutePath: result.worktreeAbsolutePath }),
         };
     }
     if (options.remove !== undefined) {
@@ -251,7 +282,14 @@ export function buildGitCommand(): Command {
                 return;
             }
             console.log(`Git：${output.installed ? `已安装（${output.version ?? '版本未知'}）` : '未安装'}`);
-            console.log(`仓库：${output.isRepo ? '是（当前目录）' : output.parentRepo === null ? '否' : `否（上级仓库：${output.parentRepo}）`}`);
+            console.log(
+                `仓库：${output.isRepo ? `是（根：${output.repoRoot ?? output.parentRepo ?? '未知'}）` : output.parentRepo === null ? '否' : `否（上级仓库：${output.parentRepo}）`}`,
+            );
+            if (output.detached === true) {
+                console.log('分支：detached HEAD');
+            } else if (output.branch !== undefined) {
+                console.log(`分支：${output.branch}`);
+            }
             if (output.installers.length > 0) {
                 console.log('可用安装器：');
                 for (const installer of output.installers) console.log(`  - ${installer.name}：${installer.display}`);
@@ -367,7 +405,9 @@ export function buildGitCommand(): Command {
                               ? `worktree 已存在，已复用：${output.worktreePath ?? ''}（${output.reason ?? ''}）`
                               : output.action === 'removed'
                                 ? `worktree 已移除：${output.worktreePath ?? ''}`
-                                : `已跳过：${output.reason ?? ''}`;
+                                : output.action === 'failed'
+                                  ? `worktree 创建失败：${output.reason ?? '未知原因'}${output.code === undefined ? '' : ` [${output.code}]`}${output.hint === undefined ? '' : `；提示：${output.hint}`}`
+                                  : `已跳过：${output.reason ?? ''}`;
                     console.log(text);
                     if (output.warnings !== undefined && output.warnings.length > 0) {
                         for (const warning of output.warnings) console.log(`WARN: ${warning}`);
