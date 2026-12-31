@@ -7,6 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { buildGitCommand, runGitStatus, runGitInit, runGitBranch, runGitMerge, runGitWorktree, runGitWorktreeMerge } from '../src/commands/git.js';
+import type { GitCommandRunner } from '../src/core/git-capability.js';
 
 function makeTempDir(): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), 'iagent-git-cmd-'));
@@ -34,8 +35,41 @@ describe('iagent git status', () => {
             version: '2.42.0',
             isRepo: true,
             parentRepo: null,
+            repoRoot: path.resolve(dir),
             installers: [],
         });
+    });
+
+    it('Scenario: 仓库内子目录视为仓库并输出 repoRoot / branch', () => {
+        const outer = makeTempDir();
+        fs.mkdirSync(path.join(outer, '.git'));
+        const inner = path.join(outer, 'p');
+        fs.mkdirSync(inner);
+        try {
+            const runner: GitCommandRunner = (_cmd, args) => {
+                if (args.join(' ') === 'rev-parse --abbrev-ref HEAD') return { status: 0, stdout: 'feature/x\n' };
+                return { status: 1 };
+            };
+            const output = runGitStatus(inner, { detect: INSTALLED, runner });
+            expect(output.isRepo).toBe(true);
+            expect(output.repoRoot).toBe(path.resolve(outer));
+            expect(output.parentRepo).toBe(path.resolve(outer));
+            expect(output.branch).toBe('feature/x');
+            expect(output.detached).toBe(false);
+        } finally {
+            fs.rmSync(outer, { recursive: true, force: true });
+        }
+    });
+
+    it('Scenario: detached HEAD 输出 detached=true 且不输出 branch', () => {
+        fs.mkdirSync(path.join(dir, '.git'));
+        const runner: GitCommandRunner = (_cmd, args) => {
+            if (args.join(' ') === 'rev-parse --abbrev-ref HEAD') return { status: 0, stdout: 'HEAD\n' };
+            return { status: 1 };
+        };
+        const output = runGitStatus(dir, { detect: INSTALLED, runner });
+        expect(output.detached).toBe(true);
+        expect(output.branch).toBeUndefined();
     });
 
     it('Scenario: 未安装 Git（退出码语义为 0，输出 installed=false）', () => {
@@ -53,15 +87,16 @@ describe('iagent git status', () => {
         expect(fs.existsSync(path.join(dir, '.git'))).toBe(false);
     });
 
-    it('检测到上级仓库时 parentRepo 非空', () => {
+    it('检测到上级仓库时视为仓库并记录 parentRepo / repoRoot', () => {
         const outer = makeTempDir();
         fs.mkdirSync(path.join(outer, '.git'));
         const inner = path.join(outer, 'p');
         fs.mkdirSync(inner);
         try {
             const output = runGitStatus(inner, { detect: INSTALLED });
-            expect(output.isRepo).toBe(false);
+            expect(output.isRepo).toBe(true);
             expect(output.parentRepo).toBe(path.resolve(outer));
+            expect(output.repoRoot).toBe(path.resolve(outer));
         } finally {
             fs.rmSync(outer, { recursive: true, force: true });
         }
@@ -235,5 +270,22 @@ describe('iagent git worktree（worktree 输出契约）', () => {
         const output = runGitWorktree(dir, { create: '../evil', runner: mockRunner({}) });
         expect(output.action).toBe('failed');
         expect(output.reason).toContain('..');
+        expect(output.code).toBe('invalid-name');
+    });
+
+    it('worktree --create 失败透传 code / reason / hint', () => {
+        const runner = mockRunner({
+            'rev-parse --show-toplevel': { status: 0, stdout: `${path.resolve(dir)}\n` },
+            'worktree list --porcelain': {
+                status: 0,
+                stdout: `worktree ${path.resolve(dir)}\nHEAD 0000000\nbranch refs/heads/iagent/x\n`,
+            },
+            'rev-parse --abbrev-ref': { status: 0, stdout: 'iagent/x\n' },
+        });
+        const output = runGitWorktree(path.resolve(dir), { create: 'x', runner });
+        expect(output.action).toBe('failed');
+        expect(output.code).toBe('branch-in-use');
+        expect(output.hint).toContain('主工作区');
+        expect(output.repoRoot).toBe(path.resolve(dir));
     });
 });

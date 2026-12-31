@@ -194,9 +194,12 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //     与 enhance-review-stack-adaptation 合并后 auto_workflow 实测 17817、spec_propose 20738
         //   - 2026-12-29 improve-explore-analysis-followup：spec_propose +175（Step 0.7 增加 Exploration Depth
         //     最小只读消费指针；来自 tasks 2.3 的规格依据功能新增，主文件最小增量）
+        //   - 2026-12-31 worktree-create-recovery：iagent_debug +356 / iagent_spec_apply +345
+        //     （worktree 准入：失败 MUST 输出 code/reason/hint、状态字段判定、工作根优先
+        //     worktreeAbsolutePath；来自 worktree 创建失败加固的规格依据功能新增，主文件最小增量）
         const FROZEN: Record<string, number> = {
-            iagent_debug: 20947,
-            iagent_spec_apply: 20356,
+            iagent_debug: 21303,
+            iagent_spec_apply: 20701,
             iagent_project_init: 22419,
             iagent_spec_propose: 20913,
             iagent_spec_archive: 21213,
