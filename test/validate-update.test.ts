@@ -34,7 +34,7 @@ describe('iagent validate', () => {
     it('init 后全部技能通过校验', () => {
         runInit(tempRoot);
         const result = runValidate(tempRoot);
-        expect(result.total).toBe(23);
+        expect(result.total).toBe(24);
         expect(result.failed).toBe(0);
         expect(result.issues.filter((i) => i.level === 'CRITICAL')).toHaveLength(0);
     });
@@ -42,8 +42,8 @@ describe('iagent validate', () => {
     it('JSON 输出结构合法，退出码 0', () => {
         const { output, exitCode } = runValidateCommand(tempRoot, { json: true });
         const parsed = JSON.parse(output) as { total: number; passed: number; failed: number };
-        expect(parsed.total).toBe(23);
-        expect(parsed.passed).toBe(23);
+        expect(parsed.total).toBe(24);
+        expect(parsed.passed).toBe(24);
         expect(exitCode).toBe(0);
     });
 

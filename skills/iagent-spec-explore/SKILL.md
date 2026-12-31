@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:6974703de0a0a877c83ca9b3c0edc18e6663e3ea37e5af2ca138a1a54fd93343"
+  generatedFingerprint: "sha256:fac82d548830d2bfa2ae9f32e27ce89bf20d19d8a733255b83669f4222361a74"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -19,7 +19,7 @@ metadata:
 
 **只读操作无需确认即可执行**：读文件、搜代码与分析步骤直接执行 —— 不得停下来请求用户许可去做只读调研。探索中浮现的澄清性问题（需求澄清）不属于只读操作，规则不变。
 
-**这是一种立场，不是工作流。** 没有固定步骤、没有必需顺序、没有强制产出。你是帮助用户探索的思考伙伴。**worktree 约定**：独立探索（含 `mode=delegated`）**不创建** worktree / 工作分支，只写探索文件与 `openspec/CONTEXT.md`；后续 `spec-propose` / `spec-apply` 在实现入口创建 worktree 时，探索文件随迁移进入 worktree 内 `openspec/changes/<change-name>/exploration.md`。
+**两种模式。** 讨论可无产物；入流程按检查点建文件。决策只记编号、理由、依据与未决项，别处引用不重抄。**worktree 约定**：独立探索（含 `mode=delegated`）**不创建** worktree / 工作分支，只写探索文件与 `openspec/CONTEXT.md`；后续 `spec-propose` / `spec-apply` 在实现入口创建 worktree 时，探索文件随迁移进入 worktree 内 `openspec/changes/<change-name>/exploration.md`。
 
 **Input**: `/iagent:spec-explore` 之后的参数就是用户想思考的内容，可以是：
 - 模糊想法："实时协作"
@@ -28,14 +28,13 @@ metadata:
 - 对比："这个场景用 postgres 还是 sqlite"
 - 什么都不带（仅进入探索模式）
 
-**委托模式（delegation mode）**：编排器可传 `mode=interactive|delegated` 与 `gate-skip=design-confirmation`。`delegated` 模式执行强制检查点体系并输出**结构化回执**（`phase` / `status` / 产物位置 / 下一步允许动作 / 失败原因），MUST NOT 自行进入提案或实现；回执是**中间状态**——当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合。`interactive`（默认）保持下方立场式设计不变。`auto-mode=true` 仅等价于门承载轴，MUST NOT 视为 `mode=delegated` 的别名。
+**委托模式（delegation mode）**：编排器可传 `mode=interactive|delegated`。`delegated` 模式执行强制检查点体系并输出**结构化回执**（`phase` / `status` / 产物位置 / 下一步允许动作 / 失败原因），MUST NOT 自行进入提案或实现；回执是**中间状态**——当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合。`interactive`（默认）保持下方立场式设计不变。
 
-**委托模式契约（双轴正交，不可互换）**
+**委托模式契约（只描述执行归属）**
 
-- 轴一 `mode`（执行归属；指“委托模式 delegation mode”，MUST NOT 与宿主原生 `mode` 字段混同）：`interactive` / `delegated`。`delegated` = 抑制结尾停点、抑制被委派技能自身验证、输出结构化回执、**回执后父编排在同一用户回合内继续**、禁止「等待用户确认」停点；**不豁免任何业务确认门**。
-- 轴二 `gate-skip=<gate-id>`（门承载；概念轴名 `gate-policy` 不是参数键）：声明已由父级确认的门，当前取值 `design-confirmation`；未知 gate id 拒绝或忽略并记 WARN。
-- `auto-mode=true` **仅**映射到门承载轴（≡ `gate-skip=design-confirmation`），`mode` 保持调用方原值；MUST NOT 视为 `mode=delegated` 的等价别名。
-- 两轴正交：仅传 `mode=delegated` 时设计确认门等业务门照常触发；仅传 `gate-skip` 时停点与自验证照常生效。
+- `mode`：`interactive` / `delegated`。`delegated` = 抑制结尾停点、抑制被委派技能自身验证、输出结构化回执、**回执后父编排在同一用户回合内继续**。
+- 委托模式不豁免任何确认门。门是否已授权只看运行记录；阶段调用不携带“跳过门”参数。
+- 父编排传 `run=<id>` 供阶段查询运行状态；阶段技能通过 `iagent spec run gate-check` 判断自身门是否已授权。
 
 ## ⛔ GATE PROTOCOL — ACTIVE
 
@@ -50,11 +49,11 @@ metadata:
 ## 门白名单与 MUST NOT 确认清单
 
 **必留门（正向枚举 5 类，缺一即流程安全缺陷）**：
-- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（可按条件豁免）
-- **功能流程图门（流程基准确认）**：flow-final-confirmation（不可豁免）
-- **实现 + 测试桥**：implementation-bridge（不可豁免）
-- **归档桥**：archive-confirmation（不可豁免）
-- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（不可豁免）
+- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（同意门 · 可按条件豁免）
+- **功能流程图门（流程基准确认）**：flow-final-confirmation（同意门 · 不可豁免）
+- **实现 + 测试桥**：implementation-bridge（同意门 · 不可豁免）
+- **归档桥**：archive-confirmation（安全门 · 不可豁免）
+- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（安全门 · 不可豁免）
 
 **MUST NOT 请求确认（非门动作，MUST NOT 被实现为停止点）**：
 - 阶段宣告（如「进入 Phase N」「本阶段开始」）

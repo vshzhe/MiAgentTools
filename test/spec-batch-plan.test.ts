@@ -1,124 +1,147 @@
 /**
- * 确定性 batchPlan 派生测试。
+ * 任务级 batchPlan 派生测试。
  *
- * 覆盖能力 `apply-scheduling` 的「确定性 batchPlan 派生」全部 Scenario。
+ * 同批是并行承诺：写集不交、依赖已满足；先后关系只能通过批次顺序表达。
  */
 
 import { describe, it, expect } from 'vitest';
-import { deriveBatchPlan, type TaskListItem } from '../src/commands/spec.js';
+import { deriveBatchPlan, type TaskPlanTask } from '../src/core/spec/task-plan.js';
 
 /** 构造一条结构化任务项 */
-function task(partial: Partial<TaskListItem> & { id: string }): TaskListItem {
+function task(partial: Partial<TaskPlanTask> & { id: string }): TaskPlanTask {
     return {
-        text: `- [ ] ${partial.id}`,
-        checked: false,
-        indent: 0,
         id: partial.id,
-        kind: partial.kind ?? '代码',
-        testLevel: partial.testLevel ?? null,
-        priority: partial.priority ?? null,
-        specRefs: partial.specRefs ?? [],
-        scenarioRefs: partial.scenarioRefs ?? [],
         dependencies: partial.dependencies ?? [],
         files: partial.files ?? [],
         outputs: partial.outputs ?? [],
         group: partial.group ?? null,
-        nodeRefs: partial.nodeRefs ?? [],
     };
 }
 
-describe('确定性 batchPlan 派生', () => {
-    it('Scenario: 按依赖与文件冲突划分批次', () => {
+describe('任务级 batchPlan', () => {
+    it('依赖任务晚于被依赖任务', () => {
         const plan = deriveBatchPlan([
-            task({ id: '1.1', files: ['x.ts'] }),
             task({ id: '1.2', dependencies: ['1.1'], files: ['y.ts'] }),
+            task({ id: '1.1', files: ['x.ts'] }),
         ]);
-        expect(plan).toBeDefined();
-        const [a, b] = plan!.units;
-        expect(a.tasks).toEqual(['1.1']);
-        expect(b.tasks).toEqual(['1.2']);
+        expect(plan?.valid).toBe(true);
+        const a = plan!.units.find((unit) => unit.id === '1.1')!;
+        const b = plan!.units.find((unit) => unit.id === '1.2')!;
         expect(b.batch).toBeGreaterThan(a.batch);
     });
 
-    it('Scenario: 文件交集触发串行约束', () => {
-        const plan = deriveBatchPlan([
-            task({ id: '1.1', group: 'G1', files: ['shared.ts'] }),
-            task({ id: '1.2', group: 'G2', files: ['shared.ts'] }),
-        ]);
-        const units = plan!.units;
-        const g1 = units.find((u) => u.id === 'G1')!;
-        const g2 = units.find((u) => u.id === 'G2')!;
-        expect(g1.serial).toBe(true);
-        expect(g2.serial).toBe(true);
-        expect([g1.reason, g2.reason]).toContain('fileConflict');
-    });
-
-    it('Scenario: 无依赖信息时回退串行', () => {
-        const plan = deriveBatchPlan([
-            task({ id: '1.1' }),
-            task({ id: '2.1' }),
-            task({ id: '3.1' }),
-        ]);
-        // 每单元单独成批，全部标 serial
-        expect(plan!.units).toHaveLength(3);
-        expect(plan!.units.every((u) => u.serial)).toBe(true);
-        expect(new Set(plan!.units.map((u) => u.batch)).size).toBe(3);
-    });
-
-    it('Scenario: 无任务时字段缺省', () => {
-        expect(deriveBatchPlan([])).toBeUndefined();
-    });
-
-    it('同 group 任务聚合为同一单元', () => {
+    it('写集不交的独立任务可同批，group 不强制串行', () => {
         const plan = deriveBatchPlan([
             task({ id: '1.1', group: 'G1', files: ['a.ts'] }),
             task({ id: '1.2', group: 'G1', files: ['b.ts'] }),
         ]);
-        expect(plan!.units).toHaveLength(1);
-        expect(plan!.units[0].tasks).toEqual(['1.1', '1.2']);
-        expect(plan!.units[0].reason).toBe('group');
+        expect(plan!.units).toHaveLength(2);
+        expect(plan!.units.every((unit) => unit.batch === 1)).toBe(true);
+        expect(plan!.units.every((unit) => !unit.serial)).toBe(true);
     });
 
-    it('文件不交叉的同批单元不标串行', () => {
+    it('同写集任务按声明顺序分批，不使用「同批但串行」', () => {
         const plan = deriveBatchPlan([
-            task({ id: '1.1', group: 'G1', files: ['a.ts'] }),
-            task({ id: '2.1', group: 'G2', files: ['b.ts'] }),
+            task({ id: '1.1', files: ['shared.ts'] }),
+            task({ id: '1.2', files: ['shared.ts'] }),
         ]);
-        expect(plan!.units.every((u) => u.serial)).toBe(false);
-    });
-});
-
-describe('依赖顺序与声明顺序相反时仍正确分批（不动点）', () => {
-    it('依赖方先声明也排在依赖之后', () => {
-        const plan = deriveBatchPlan([
-            task({ id: '1.2', group: 'G-dep', dependencies: ['1.1'], files: ['b.ts'] }),
-            task({ id: '1.1', group: 'G-base', files: ['a.ts'] }),
-        ]);
-        const dep = plan!.units.find((u) => u.id === 'G-dep')!;
-        const base = plan!.units.find((u) => u.id === 'G-base')!;
-        expect(dep.batch).toBeGreaterThan(base.batch);
+        const first = plan!.units.find((unit) => unit.id === '1.1')!;
+        const second = plan!.units.find((unit) => unit.id === '1.2')!;
+        expect(second.batch).toBeGreaterThan(first.batch);
+        expect(first.serial).toBe(false);
+        expect(second.reason).toBe('fileConflict');
+        expect(plan!.units.filter((unit) => unit.batch === first.batch)).toHaveLength(1);
     });
 
-    it('三级链式依赖逐级递增', () => {
+    it('显式依赖可覆盖声明顺序，不制造伪环', () => {
         const plan = deriveBatchPlan([
-            task({ id: '3.1', group: 'G3', dependencies: ['2.1'], files: ['c.ts'] }),
-            task({ id: '2.1', group: 'G2', dependencies: ['1.1'], files: ['b.ts'] }),
-            task({ id: '1.1', group: 'G1', files: ['a.ts'] }),
+            task({ id: '1.1', dependencies: ['1.2'], files: ['shared.ts'] }),
+            task({ id: '1.2', files: ['shared.ts'] }),
         ]);
-        const g1 = plan!.units.find((u) => u.id === 'G1')!;
-        const g2 = plan!.units.find((u) => u.id === 'G2')!;
-        const g3 = plan!.units.find((u) => u.id === 'G3')!;
-        expect(g2.batch).toBeGreaterThan(g1.batch);
-        expect(g3.batch).toBeGreaterThan(g2.batch);
+        expect(plan?.valid).toBe(true);
+        expect(plan!.units.find((unit) => unit.id === '1.2')!.batch)
+            .toBeLessThan(plan!.units.find((unit) => unit.id === '1.1')!.batch);
     });
 
-    it('循环依赖不死循环（批次有界）', () => {
+    it('目录与其下文件视为写冲突', () => {
         const plan = deriveBatchPlan([
-            task({ id: '1.1', group: 'A', dependencies: ['2.1'], files: ['a.ts'] }),
-            task({ id: '2.1', group: 'B', dependencies: ['1.1'], files: ['b.ts'] }),
+            task({ id: '1.1', files: ['src'] }),
+            task({ id: '1.2', files: ['src/a.ts'] }),
         ]);
-        for (const unit of plan!.units) {
-            expect(unit.batch).toBeLessThanOrEqual(plan!.units.length);
-        }
+        expect(new Set(plan!.units.map((unit) => unit.batch)).size).toBe(2);
+    });
+
+    it('未声明写集的任务独占，不与其他任务并行', () => {
+        const plan = deriveBatchPlan([
+            task({ id: '1.1' }),
+            task({ id: '1.2' }),
+        ]);
+        expect(plan!.units.every((unit) => unit.serial && unit.reason === 'exclusive')).toBe(true);
+        expect(new Set(plan!.units.map((unit) => unit.batch)).size).toBe(2);
+        expect(plan!.issues.some((issue) => issue.code === 'missing-write-set')).toBe(true);
+    });
+
+    it('通配写集无法静态证明范围，按独占处理', () => {
+        const plan = deriveBatchPlan([
+            task({ id: '1.1', files: ['src/**/*.ts'] }),
+            task({ id: '1.2', files: ['docs/a.md'] }),
+        ]);
+        expect(plan!.units.find((unit) => unit.id === '1.1')!.serial).toBe(true);
+        expect(new Set(plan!.units.map((unit) => unit.batch)).size).toBe(2);
+    });
+
+    it('输出路径也参与写冲突判断', () => {
+        const plan = deriveBatchPlan([
+            task({ id: '1.1', outputs: ['out/a.txt'] }),
+            task({ id: '1.2', files: ['out/a.txt'] }),
+        ]);
+        expect(new Set(plan!.units.map((unit) => unit.batch)).size).toBe(2);
+    });
+
+    it('依赖成环时计划无效且不给出可执行单元', () => {
+        const plan = deriveBatchPlan([
+            task({ id: '1.1', dependencies: ['1.2'], files: ['a.ts'] }),
+            task({ id: '1.2', dependencies: ['1.1'], files: ['b.ts'] }),
+        ]);
+        expect(plan!.valid).toBe(false);
+        expect(plan!.units).toEqual([]);
+        expect(plan!.issues.find((issue) => issue.code === 'dependency-cycle')!.tasks)
+            .toEqual(expect.arrayContaining(['1.1', '1.2']));
+    });
+
+    it('重复任务编号使计划无效', () => {
+        const plan = deriveBatchPlan([
+            task({ id: '1.1', files: ['a.ts'] }),
+            task({ id: '1.1', files: ['b.ts'] }),
+        ]);
+        expect(plan!.valid).toBe(false);
+    });
+
+    it('不存在的依赖给出告警并把任务降为独占', () => {
+        const plan = deriveBatchPlan([
+            task({ id: '1.1', dependencies: ['9.9'], files: ['a.ts'] }),
+            task({ id: '1.2', files: ['b.ts'] }),
+        ]);
+        expect(plan!.valid).toBe(true);
+        expect(plan!.issues.some((issue) => issue.code === 'unknown-dependency')).toBe(true);
+        expect(plan!.units.find((unit) => unit.id === '1.1')!.serial).toBe(true);
+    });
+
+    it('同样输入得到稳定顺序', () => {
+        const tasks = [
+            task({ id: '1.1', files: ['a.ts'] }),
+            task({ id: '1.2', files: ['b.ts'] }),
+            task({ id: '2.1', dependencies: ['1.1'], files: ['c.ts'] }),
+        ];
+        const first = deriveBatchPlan(tasks);
+        const second = deriveBatchPlan([...tasks].reverse());
+        const key = (plan: typeof first): string[] => plan!.units
+            .map((unit) => `${unit.id}:${unit.batch}`)
+            .sort();
+        expect(key(second)).toEqual(key(first));
+    });
+
+    it('无任务时字段缺省', () => {
+        expect(deriveBatchPlan([])).toBeUndefined();
     });
 });

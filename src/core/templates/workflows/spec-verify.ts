@@ -25,7 +25,7 @@ export function getSpecVerifyChangeSkillTemplate(): SkillTemplate {
 
 **规则基线（强制，三层）**：运行 \`iagent rules --json --type spec\` → \`always\` 层（config context / \`CLAUDE.md\` / \`AGENTS.md\`）恒读、\`phase\` 层（\`spec.md\`）MUST 读、\`onDemand\` 层与本次验证相关时读；MUST NOT 全量读取。源缺失记「不存在」，存在但未读须声明不需要读理由，否则记 WARN。
 
-**handoff 包（只读消费，不追加）**：若 \`.openspec-tmp/pipeline-<change-name>/handoff-pack.md\` 存在，本技能**只读**该包（含并列节 \`## 硬约束\` 与 \`## 项目约束\`，只读复用、MUST NOT 写入或改写），MUST NOT 重产整包。\`## 项目约束\` 的 C 表须逐条核对实现（细则见 \`references/project-grounding.md\`）。包内 \`## 已确认门\`（门账本）同样**只读** —— MUST NOT 改写、删除或回填父级已写入的条目（账本条目表达门承载语义，取值域 = \`GATE_SKIP_IDS\`，与六节并列且不计入六节）。**本技能无 \`Write\` 权限**：\`## 阶段结论\` MUST NOT 由本技能追加，也 MUST NOT 声称已追加；结论由父编排转交具备 \`Write\` 权限的 apply / archive 落盘。包缺失时按需直接读取制品（不强制产包）；\`sourceFingerprint\` 与当前制品不一致时记 WARN，并以磁盘制品为准完成验证。
+**handoff 包（只读消费，不追加）**：若 \`.openspec-tmp/pipeline-<change-name>/handoff-pack.md\` 存在，本技能**只读**该包（含并列节 \`## 硬约束\` 与 \`## 项目约束\`，只读复用、MUST NOT 写入或改写），MUST NOT 重产整包。\`## 项目约束\` 的 C 表须逐条核对实现（细则见 \`references/project-grounding.md\`）。**本技能无 \`Write\` 权限**：\`## 阶段结论\` MUST NOT 由本技能追加，也 MUST NOT 声称已追加；结论由父编排转交具备 \`Write\` 权限的 apply / archive 落盘。包缺失时按需直接读取制品（不强制产包）；\`sourceFingerprint\` 与当前制品不一致时记 WARN，并以磁盘制品为准完成验证。
 
 ${renderGateWhitelistSection({ variant: 'readonly' })}
 
@@ -71,16 +71,16 @@ ${renderVerifyChecklist()}
    - \`planningHome\`、\`changeRoot\`、\`artifactPaths\`：路径与范围上下文
    - 该变更存在哪些制品
 
-3. **读取变更制品（Markdown 优先）**
+3. **读取变更制品（Markdown 优先，按阶段查询）**
 
-   运行 \`iagent spec status --change "<name>" --json\` 获取进度统计（progress），并直接读取 OpenSpec Markdown 制品：
+   运行 \`iagent spec status --change "<name>" --json\` 获取进度统计（progress），并运行
+   \`iagent spec context --change "<name>" --phase verify --max-chars 12000 --json\` 读取与验证相关的原文片段：
 
-   - \`proposal.md\`：需求背景（Why / What Changes / Impact）
-   - \`specs/**/*.md\`：Requirement / Scenario 清单，用于完整性 / 正确性验证
-   - \`design.md\`：设计一致性核对（Decisions / Risks）
-   - \`tasks.md\`：任务复选框状态与 Spec Ref 覆盖关系
+   - 返回的 \`sections\` 已带路径、行范围和内容；只消费这些片段，不默认整篇读取四类制品
+   - \`truncated=true\` 或缺少关键 Requirement / Scenario / task 时，按 \`path:startLine-endLine\` 补读缺少位置
+   - \`fingerprint\` 用于确认验证期间制品未变化；变化后重新查询
+   - 查询不可用时降级为按结构读取，记 WARN
 
-   **降级（WARN，仅存量 / 已归档变更）**：变更没有对应 Markdown、仅有历史 \`change.json\` 时只读降级读取并注明 WARN；不得把 JSON 当作新流程真源。
 
 4. **初始化验证报告结构**
 
@@ -103,12 +103,10 @@ ${renderVerifyChecklist()}
 
    **Spec 覆盖（逐需求对比 tasks.md）**：
    - 需求清单来源：\`specs/**/*.md\` 中以 \`### Requirement:\` 标记的需求（ADDED / MODIFIED）
-   - **降级（WARN）**：历史 JSON-only 变更从 \`change.json\` 的 specs 段只读读取
    - 对每条需求，在 tasks.md 中匹配覆盖任务（按以下信号依次判定）：
      1. \`specRef\` 与需求名精确匹配
      2. \`dependencies\` 引用链上存在面向该需求的任务
      3. \`description\` 与需求语义相关（关键词 / 语义匹配）
-     （历史 JSON-only 降级时，覆盖匹配退化为对 tasks.json 任务描述的语义匹配）
    - 输出逐需求的结构化对比（纳入最终报告）：
      \`\`\`
      | 需求 | 覆盖任务 | 任务状态 | 判定 |
@@ -137,7 +135,7 @@ ${renderVerifyChecklist()}
    - **实现改动文件集**：汇总「需求实现映射」收集的 \`文件:行\` 实现证据与 tasks.md 完成任务涉及的文件（Glob / Read 检索）
    - 对比判定：
      - 实现越出声明影响面（改动文件不在声明影响面内）→ 添加 WARNING 并逐条列出："实现越出声明影响面：<file>（提案影响面未声明）"，建议："核对是否需把该文件补入 proposal.md 影响面，或确认实现是否应收敛"（BS-4）；MUST NOT 判 CRITICAL 阻断归档
-     - proposal.md 无影响面分析小节（影响分析未触发或存量 JSON-only 降级无对应字段）→ 本对比检查点 SKIP + WARN（注明原因），三维度其余检查照常，MUST NOT 判 CRITICAL（BS-5）
+     - proposal.md 无影响面分析小节（影响分析未触发）→ 本对比检查点 SKIP + WARN（注明原因），三维度其余检查照常，MUST NOT 判 CRITICAL（BS-5）
    - **结构层分工**：结构层拦截由 \`iagent spec conformance\`（conformance-report.md 的 \`**summary**:\` 行）承担，本检查点为语义层对比，MUST NOT 重复执行结构校验（D2/D4）
 
    **场景覆盖**：
@@ -153,7 +151,6 @@ ${renderVerifyChecklist()}
    **设计遵循**：
    - 若存在 design 制品：
      - 直接读取 \`design.md\` 的 Decisions（决策 / 选择 / 理由）与 Risks / Trade-offs 章节
-     - **降级（WARN，仅存量 / 已归档变更）**：历史 JSON-only 变更从 \`change.json\` 的 design 段只读读取
      - 验证实现是否遵循这些决策
      - 若检测到矛盾：
        - 添加 WARNING："未遵循设计决策：<决策>"
@@ -169,7 +166,7 @@ ${renderVerifyChecklist()}
 
    **数据结构验证**：
    - 检查实现是否引用了 specs/design 中未定义的数据库字段或 API 参数
-   - 参考 \`design.md\` 中的数据库表 / 字段映射（历史 JSON-only 变更降级时只读 change.json）
+   - 参考 \`design.md\` 中的数据库表 / 字段映射
    - 若发现未定义字段：添加 CRITICAL 问题 "数据字段未在 specs 中定义：<field>"
    - 建议："在 specs 中定义字段 <field> 或从实现中移除"
 
@@ -190,13 +187,13 @@ ${renderVerifyChecklist()}
    - 建议："将 <logic> 移至合适层（<建议层>）"
 
    **交互契约验证**：
-   - 参考 \`design.md\` 中的 API 交互契约（历史 JSON-only 变更降级时只读 change.json）
+   - 参考 \`design.md\` 中的 API 交互契约
    - 对实现中的每个 API 端点：
      - 检查实际响应字段是否匹配契约 Response 定义
      - 检查返回的错误码是否匹配契约错误码列表
      - 若发现不匹配：添加 WARNING 问题 "API 响应不匹配：<endpoint> 返回了契约未定义的 <field>"
      - 建议："更新 \`design.md\` 中的 API 契约或修正实现响应"
-   - 参考 \`design.md\` 中的字段-UI 组件映射矩阵（历史 JSON-only 变更降级时只读 change.json）
+   - 参考 \`design.md\` 中的字段-UI 组件映射矩阵
    - 对实现中的每个 UI 组件：
      - 检查组件中使用的字段名是否匹配映射矩阵
      - 若发现不匹配：添加 WARNING 问题 "字段名不匹配：<component> 使用 <field>，契约期望 <expected-field>"
@@ -209,7 +206,7 @@ ${renderVerifyChecklist()}
      - 建议："实现第 <N> 步：<描述>"
 
    **前端 UI 状态覆盖**（若存在前端代码）：
-   - 参考 \`design.md\` 中的 UI 状态覆盖（历史 JSON-only 变更降级时只读 change.json）
+   - 参考 \`design.md\` 中的 UI 状态覆盖
    - 检查数据展示组件是否处理四种必需状态：Loading / Empty / Error / Data
    - 与 \`design.md\` 交叉对照，验证每个列出的组件具备所有状态
    - 若状态处理缺失：添加 SUGGESTION 问题 "缺失 UI 状态处理：<component> 的 <state>"

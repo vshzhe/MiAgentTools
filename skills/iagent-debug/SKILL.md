@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:322ffc59641c25f0cc09127d4f3c3eb273b03e7dcb431131003d2310f612267f"
+  generatedFingerprint: "sha256:f44157749f0b80be15f8c83ce547274b674ff578e493e133f859b0d6a0f2369c"
 ---
 
 
@@ -41,11 +41,11 @@ metadata:
 ## 门白名单与 MUST NOT 确认清单
 
 **必留门（正向枚举 5 类，缺一即流程安全缺陷）**：
-- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（可按条件豁免）
-- **功能流程图门（流程基准确认）**：flow-final-confirmation（不可豁免）
-- **实现 + 测试桥**：implementation-bridge（不可豁免）
-- **归档桥**：archive-confirmation（不可豁免）
-- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（不可豁免）
+- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（同意门 · 可按条件豁免）
+- **功能流程图门（流程基准确认）**：flow-final-confirmation（同意门 · 不可豁免）
+- **实现 + 测试桥**：implementation-bridge（同意门 · 不可豁免）
+- **归档桥**：archive-confirmation（安全门 · 不可豁免）
+- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（安全门 · 不可豁免）
 
 **MUST NOT 请求确认（非门动作，MUST NOT 被实现为停止点）**：
 - 阶段宣告（如「进入 Phase N」「本阶段开始」）
@@ -56,6 +56,15 @@ metadata:
 - 只读校验的「是否运行 <校验>？」询问（如技术栈专项校验）—— 直接执行并在报告中说明校验项
 
 > 跨变更索引重建类动作已随索引能力退役（DEC-2），不构成任何门或动作。
+
+**运行记录（强制）**
+
+- 开始前用 `iagent spec run start --workflow <workflow> --change <name> --profile <guided|auto>` 建立记录；同一条变更不要重复建立。
+- 每个阶段进入前运行 `iagent spec run enter --run <id> --stage <stage>`，阶段完成后运行 `iagent spec run complete --run <id> --stage <stage> --status <passed|failed|blocked>`。命令拒绝时不得继续推进，先处理它报告的阻塞项。
+- 编译、测试等质量结论用 `iagent spec run exec --run <id> --stage <stage> --name <compile|test> --cmd <exe> --arg <arg>` 执行并留证；只有这种带标签的 CLI 观察退出码能满足 apply 的必需证据，执行者的文字断言不能替代。
+- 需要用户同意的门先由 `iagent spec run show --run <id>` 找出待确认项，展示内容并取得用户明确确认后运行 `approve`；用户拒绝时不写审批。
+- 运行策略只在创建记录时选定，不在阶段调用中临时跳过门。阶段技能不接收“跳过确认”参数。
+- 运行记录是状态、审批与引用源；handoff 包只作阅读缓存，用 `iagent spec run attach-handoff` 登记路径与指纹，不手改其中的门或阶段状态。分支 / worktree 用 `run attach-branch` 登记。状态以 `run show` 为准。
 
 ---
 ## Startup
@@ -105,6 +114,12 @@ metadata:
 ## 执行方式与增量复验（强制）
 
 investigate / verify-close 内联；fix（修复 + 编译检查 + 范围内测试）由主 agent 内联执行，共用既有重试预算（≤3）；iagent-test 由主 agent 内联调用。增量复验：验证 FAIL 修复后**在同一主上下文**按 fixDiff 与上轮 reportPath 增量重跑清单，禁止新开验证代理、禁止全量重读；禁止 resume 充当复验（contextReplay=true 记 WARN）；循环上限 3 次。verify-close 内验证 / 复查均为内联（覆盖 D1-D10 + B1-B7 清单，每条结论带 `文件:行` 证据）。内联前先读 handoff 包「## 制品清单」并按锚点增量读取，回执写 readScope；「## 阶段结论」5 列（tokens 不可得填 —）。
+
+**运行记录阶段映射（强制）**：调试与变更流水线共用同一运行内核。开始调试时运行 `iagent spec run start --workflow debug --run <id>`（变更名未定，先不传 `--change`）；2.3.5 判定出 `changeName` 后运行 `iagent spec run set-change --run <id> --name <change>`。
+- **investigate**（Phase 1–3 与 2.4 合并包）：进入排查前 `run enter --stage investigate`；2.4 的「诊断 + 方案」合并包确认后，运行 `iagent spec run approve --stage investigate --gate diagnostic-confirmation`，再 `run complete --stage investigate --status passed`。未确认或证据不足时保持 `blocked`，不得进入修复。
+- **fix**（Phase 4）：进入前先确认方案门——2.4 合并包已确认方案时，先在运行记录里 `approve --stage fix --gate fix-option-confirmation`（记录同一确认，不重复提问）；回退路径存在多个可行方案时必须等待用户选择后再 `approve`。确认完成后才 `run enter --stage fix`。修复与回归测试完成、编译通过后 `run complete --stage fix --status passed`。
+- **verify-close**（Phase 5–7）：`run enter --stage verify-close`；验证、深度复查与分支合并收束后 `run complete --stage verify-close --status passed`，失败则保持失败/阻塞并报告。
+- 阶段门与证据以 `run show` 为准；现有 2.4 合并包等用户交互仍照常执行，同一确认只记一次。
 
 ## Phase 1: 复现（双轨入口：默认复现优先，证据优先为条件轨道）
 
@@ -224,7 +239,7 @@ bug 无法用自动化测试捕获时（环境相关行为 / 时序 / 仅 UI）�
 
 ### 4.0.5 修复循环的执行形态（主 agent 内联，强制）
 
-- **执行方式**：fix 阶段由**主 agent 内联**执行（`executionMode=inline`）—— 修复、编译检查与范围内测试均由同一主上下文完成，MUST NOT 为修复派生 Agent 子代理；兼容窗内旧 `subagent` 回执记 deprecation WARN 并允许推进（下个 major 收紧为仅 `inline`）。
+- **执行方式**：fix 阶段由**主 agent 内联**执行（`executionMode=inline`）—— 修复、编译检查与范围内测试均由同一主上下文完成，MUST NOT 为修复派生 Agent 子代理。
 - **按 bug 顺序处理**：循环内每个 bug 依次在同一上下文修复与验收；同一文件被多个 bug 触及时 MUST 串行处理，不并发写入同一文件。
 - **共享读取范围**：主 agent 只读「`investigation-digest` 摘要 + 本 bug 清单 + 文件归属」与 handoff 包命中范围，MUST NOT 全量重读已覆盖制品或重跑已覆盖的 CodeGraph 查询。
 - **共用重试预算**：修复、编译检查与范围内测试共用既有预算（≤3 次）；超限暂停并报告剩余错误（含 `文件:行`），MUST NOT 静默通过。
@@ -320,12 +335,12 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 6. **D6-D10: 条件维度** — 交互细节 / API 契约 / 数据库映射 / 业务步骤 / 流程图节点覆盖，未触发不计分
 7. **B1-B7 边界清单**：B1 自写制品自证（`independence=self` + WARN，结论必须带 `文件:行`）／B2 FAIL 同上下文修复（禁止新开代理 / 全量重读，≤3）／B3 归档内联失败沿用非阻断语义／B4 debug fix 内联共用预算 ≤3／B5 migration 上下文超限降级子代理 + WARN／B6 spec-bulk-archive 保留并行子代理（≤3）／B7 无 `delegate` 宿主仅阻断 propose/apply
 
-> 阈值：统一 90%；Overall Score = (D1 + D2 + D3 + D4 + D5 + sum(triggered D6-D10)) / (5 + triggered_count)。
-> 本清单由 `src/core/templates/verify-checklist.ts` 单一源渲染，MUST NOT 在各技能正文另写副本。；② 内联调用 `iagent-review`，报告落盘 `review-report.md`，P0/P1 未修复 → strict 阻断并报告；P2 问题记录不阻断；③ **验证后自动合并**（见下段）；④ 输出可归档结论（无需求文档桥）。验证/复查失败 → 按 7.2 自动修复循环；内联技能不可用 → strict 阻断或显式 degraded + WARN。
+> 阈值：统一 90%；Overall Score = (D1 + D2 + D3 + D4 + D5 + sum(triggered D6-D10)) / (5 + triggered_count)。硬错误即 FAIL；PASS 须证据。
+> 单一源 `src/core/templates/verify-checklist.ts`，禁另写副本。；② 内联调用 `iagent-review`，报告落盘 `review-report.md`，P0/P1 未修复 → strict 阻断并报告；P2 问题记录不阻断；③ **验证后自动合并**（见下段）；④ 输出可归档结论（无需求文档桥）。验证/复查失败 → 按 7.2 自动修复循环；内联技能不可用 → strict 阻断或显式 degraded + WARN。
 
 **验证后自动合并（强制；语义见 `references/branch-isolation.md`）**
 
-   读 `## 分支状态`，`branchMode=worktree` 才执行（`branchMode=none` 跳过合并与移除并记日志）。授权 = Phase 7 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`，**MUST NOT 写 `## 已确认门`**（域外 id 触发 `invalid-receipt`）。`iagent git worktree --merge <name> --into <baseBranch> --json` → 成功 `iagent git worktree --remove <name> --json`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
+   读 `## 分支状态`，`branchMode=worktree` 才执行（`branchMode=none` 跳过合并与移除并记日志）。授权 = Phase 7 **验证 PASS**；回执带 `mergeAuthorized` / `mergeResult`；**MUST NOT 手改运行记录或审批**。`iagent git worktree --merge <name> --into <baseBranch> --json` → 成功 `iagent git worktree --remove <name> --json`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 `references/branch-isolation.md`。
 
 ### 7.3.5 收尾自评
 

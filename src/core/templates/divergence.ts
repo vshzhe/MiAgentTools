@@ -113,6 +113,6 @@ ${IMPACT_LENS_TARGETS.map((t) => `- \`${t.container}\` —— ${t.use}`).join('\
 
 - 新变更（\`created >= 2026-11-22\`）缺承接 → \`fail\`（\`impact-handoff-missing\`，\`valid=false\`）
 - 存量变更 → \`skipped\` + WARN（\`impact-handoff-missing-legacy\`，不阻断）
-- \`skip_specs\` / 历史 JSON-only → 按既有豁免口径（proposal 或 specs 缺失时 \`skipped\`）
+- \`skip_specs\` / 制品缺失 → 按既有豁免口径（proposal 或 specs 缺失时 \`skipped\`）
 - **不再读取 \`exploration.md\`**，也不校验 \`## 需求发散\` 段（存量旧段静默忽略）
 `;

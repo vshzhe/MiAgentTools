@@ -29,12 +29,9 @@ import {
     renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
 import {
-    LEGACY_AUTO_MODE_PARAM,
     renderDelegationModeContract,
     renderDelegationModeOption,
     renderDelegationModeOptions,
-    renderGateSkipOption,
-    GATE_SKIP_IDS,
 } from '../../host-orchestration/delegation-contract.js';
 
 /** 需求维度的提示词校验门紧凑版（技能正文内联）；全文细则见 references/prompt-gate.md */
@@ -1106,7 +1103,7 @@ export function getSpecExploreSkillTemplate(): SkillTemplate {
 
 **只读操作无需确认即可执行**：读文件、搜代码与分析步骤直接执行 —— 不得停下来请求用户许可去做只读调研。探索中浮现的澄清性问题（需求澄清）不属于只读操作，规则不变。
 
-**这是一种立场，不是工作流。** 没有固定步骤、没有必需顺序、没有强制产出。你是帮助用户探索的思考伙伴。**worktree 约定**：独立探索（含 \`mode=delegated\`）**不创建** worktree / 工作分支，只写探索文件与 \`openspec/CONTEXT.md\`；后续 \`spec-propose\` / \`spec-apply\` 在实现入口创建 worktree 时，探索文件随迁移进入 worktree 内 \`openspec/changes/<change-name>/exploration.md\`。
+**两种模式。** 讨论可无产物；入流程按检查点建文件。决策只记编号、理由、依据与未决项，别处引用不重抄。**worktree 约定**：独立探索（含 \`mode=delegated\`）**不创建** worktree / 工作分支，只写探索文件与 \`openspec/CONTEXT.md\`；后续 \`spec-propose\` / \`spec-apply\` 在实现入口创建 worktree 时，探索文件随迁移进入 worktree 内 \`openspec/changes/<change-name>/exploration.md\`。
 
 **Input**: \`/iagent:spec-explore\` 之后的参数就是用户想思考的内容，可以是：
 - 模糊想法："实时协作"
@@ -1115,7 +1112,7 @@ export function getSpecExploreSkillTemplate(): SkillTemplate {
 - 对比："这个场景用 postgres 还是 sqlite"
 - 什么都不带（仅进入探索模式）
 
-**委托模式（delegation mode）**：编排器可传 \`${renderDelegationModeOptions()}\` 与 \`${renderGateSkipOption(GATE_SKIP_IDS)}\`。\`delegated\` 模式执行强制检查点体系并输出**结构化回执**（\`phase\` / \`status\` / 产物位置 / 下一步允许动作 / 失败原因），MUST NOT 自行进入提案或实现；回执是**中间状态**——当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合。\`interactive\`（默认）保持下方立场式设计不变。\`${LEGACY_AUTO_MODE_PARAM}=true\` 仅等价于门承载轴，MUST NOT 视为 \`${renderDelegationModeOption('delegated')}\` 的别名。
+**委托模式（delegation mode）**：编排器可传 \`${renderDelegationModeOptions()}\`。\`delegated\` 模式执行强制检查点体系并输出**结构化回执**（\`phase\` / \`status\` / 产物位置 / 下一步允许动作 / 失败原因），MUST NOT 自行进入提案或实现；回执是**中间状态**——当编排器与探索在同一 agent 上下文执行时，收束后 MUST 在同一用户回合内继续编排器的下一阶段，MUST NOT 以回执结束回合。\`interactive\`（默认）保持下方立场式设计不变。
 
 ${renderDelegationModeContract()}
 

@@ -77,7 +77,7 @@ export function renderArchiveMergeSection(): string {
  * 渲染 debug / update 侧的「验证后自动合并」段（主文件精简版；全文在 `BRANCH_ISOLATION_FULL`）。
  */
 export function renderAutoMergeSection(phaseLabel: string): string {
-    return `读 \`${BRANCH_STATE_SECTION}\`，\`branchMode=worktree\` 才执行（\`branchMode=none\` 跳过合并与移除并记日志）。授权 = ${phaseLabel} **验证 PASS**；回执带 \`mergeAuthorized\` / \`mergeResult\`，**MUST NOT 写 \`## 已确认门\`**（域外 id 触发 \`invalid-receipt\`）。\`iagent git worktree --merge <name> --into <baseBranch> --json\` → 成功 \`iagent git worktree --remove <name> --json\`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 \`references/branch-isolation.md\`。`;
+    return `读 \`${BRANCH_STATE_SECTION}\`，\`branchMode=worktree\` 才执行（\`branchMode=none\` 跳过合并与移除并记日志）。授权 = ${phaseLabel} **验证 PASS**；回执带 \`mergeAuthorized\` / \`mergeResult\`；**MUST NOT 手改运行记录或审批**。\`iagent git worktree --merge <name> --into <baseBranch> --json\` → 成功 \`iagent git worktree --remove <name> --json\`（失败仅 WARN）；**冲突暂停列清单，MUST NOT abort**，冲突不构成验证失败；非冲突失败 WARN。不新增停点。全文见 \`references/branch-isolation.md\`。`;
 }
 
 /**

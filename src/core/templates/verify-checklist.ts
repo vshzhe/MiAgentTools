@@ -99,8 +99,8 @@ function renderOrchestratorChecklist(): string {
         ...dimensionLines.map((line, index) => `${index + 1}. ${line}`),
         `${dimensionLines.length + 1}. **B1-B7 边界清单**：${VERIFY_BOUNDARY_RULES.join('／')}`,
         '',
-        `> 阈值：统一 ${VERIFY_THRESHOLD}%；${VERIFY_SCORE_FORMULA}。`,
-        '> 本清单由 `src/core/templates/verify-checklist.ts` 单一源渲染，MUST NOT 在各技能正文另写副本。',
+        `> 阈值：统一 ${VERIFY_THRESHOLD}%；${VERIFY_SCORE_FORMULA}。硬错误即 FAIL；PASS 须证据。`,
+        '> 单一源 `src/core/templates/verify-checklist.ts`，禁另写副本。',
     ].join('\n');
 }
 

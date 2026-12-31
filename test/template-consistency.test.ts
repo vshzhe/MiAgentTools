@@ -12,6 +12,7 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getSkillTemplates, getCommandTemplates } from '../src/core/templates/index.js';
+import { deriveCommandContent } from '../src/core/templates/derive-command.js';
 import { GATE_WHITELIST } from '../src/core/host-orchestration/protocol.js';
 
 const WORKFLOWS_DIR = path.join(process.cwd(), 'src', 'core', 'templates', 'workflows');
@@ -139,19 +140,22 @@ describe('提案验证维度契约唯一', () => {
 });
 
 describe('指令正文派生覆盖度可观测', () => {
-    it('全部 23 个模板均为 skill 单一源（deriveCommandContent）', () => {
-        const derived = fs
-            .readdirSync(WORKFLOWS_DIR)
-            .filter((f) => f.endsWith('.ts'))
-            .filter((f) => fs.readFileSync(path.join(WORKFLOWS_DIR, f), 'utf8').includes('deriveCommandContent'));
-        expect(derived.length).toBe(23);
+    it('全部 24 个模板均为 skill 单一源（指令正文等于 deriveCommandContent）', () => {
+        const commands = new Map(getCommandTemplates().map((entry) => [entry.id, entry.template.content]));
+        const derived: string[] = [];
+        for (const { template, commandId } of skills) {
+            if (commands.get(commandId) === deriveCommandContent(template.instructions)) {
+                derived.push(commandId);
+            }
+        }
+        expect(derived.length).toBe(24);
     });
 });
 
 // 变更 fix-multi-agent-skill-command-generation / 任务 1.3 / 1.4：
 // frontmatter 元数据不含游离 version（产物版本由 metadata.generatedBy 承载）。
 describe('frontmatter 元数据无游离 version', () => {
-    it('全部 23 个技能模板的 metadata 不含 version 字段', () => {
+    it('全部 24 个技能模板的 metadata 不含 version 字段', () => {
         const offenders = skills
             .filter(({ template }) => template.metadata !== undefined && 'version' in template.metadata)
             .map(({ template }) => template.name);
@@ -199,11 +203,9 @@ describe('探索内容分层、门预算与门合并', () => {
 
     it('workflow 实现阶段单门（实现 + 测试桥）', () => {
         const body = skillBody('iagent_workflow');
-        expect(body).toContain('实现 + 测试桥');
-        expect(body).toContain('单一阻塞门');
-        // 交付桥合并：需求文档选项并入同一门，验证阶段不再单独停一次
-        expect(body).toContain('交付桥');
-        expect(body).not.toContain('测试计划确认门 = 桥梁点');
+        expect(body).toContain('implementation-bridge');
+        expect(body).toContain('archive-confirmation');
+        expect(body).not.toContain('gate-skip');
     });
 
     it('spec_explore 专有断言不因下沉丢失', () => {
@@ -342,9 +344,8 @@ describe('10.4 / 10.8 归档执行方式（单变更内联 / 批量并行）', (
             expect(body, `${name} 未声明归档内联`).toContain('主 agent 内联');
             expect(body, `${name} 未标注 executionMode=inline`).toContain('executionMode=inline');
         }
-        // 兼容窗：旧 subagent 回执记 deprecation WARN
-        expect(skillBody('iagent_workflow')).toContain('下个 major 收紧为仅 `inline`');
-        expect(skillBody('iagent_spec_archive')).toContain('deprecation WARN');
+        // 阶段由主 agent 内联；归档技能保留自身回执语义
+        expect(skillBody('iagent_workflow')).not.toContain('gate-skip');
     });
 
     it('批量归档保留并行子代理（≤3 单元，失败隔离）', () => {
@@ -559,8 +560,8 @@ describe('实现细节探索镜头集成（improve-explore-impl-detail）', () =
             'destructive-change',
         ]);
         const auto = skillBody('iagent_auto_workflow');
-        expect(auto).toContain('实现 + 测试桥');
-        expect(auto).toContain('归档确认门');
+        expect(auto).toContain('implementation-bridge');
+        expect(auto).toContain('archive-confirmation');
     });
 
     it('spec-propose 只读消费功能实现细节段且不改写 / 不新增门', () => {

@@ -26,8 +26,8 @@ describe('模板注册表', () => {
     const skills = getSkillTemplates();
     const commands = getCommandTemplates();
 
-    it('内置 23 个技能（9 类类型；release/tools 当前无内置技能）', () => {
-        expect(skills.length).toBe(23);
+    it('内置 24 个技能（9 类类型；release/tools 当前无内置技能）', () => {
+        expect(skills.length).toBe(24);
     });
 
     it('全部技能名以 iagent_ 开头', () => {
@@ -103,6 +103,7 @@ describe('模板注册表', () => {
         ]);
         expect(getCommandTemplates('init').map((c) => c.id)).toEqual([
             'project-init',
+            'project-skill-gen',
             'frontend-skill-gen',
             'backend-skill-gen',
         ]);
@@ -113,7 +114,7 @@ describe('模板注册表', () => {
         expect(counts.size).toBe(9);
         expect(counts.get('tools')).toBe(0);
         expect(counts.get('release')).toBe(0);
-        expect(counts.get('init')).toBe(3);
+        expect(counts.get('init')).toBe(4);
         expect(counts.get('impl')).toBe(4);
         expect(counts.get('review')).toBe(3);
         expect(counts.get('test')).toBe(1);
@@ -297,30 +298,21 @@ function skillCorpus(name: string): string {
 }
 
 describe('需求文档桥已移除（4.1）', () => {
-    it('三父流程均声明桥已移除且不追加调用确认', () => {
-        for (const name of ['iagent_workflow', 'iagent_auto_workflow', 'iagent_debug']) {
+    it('变更编排不依赖需求文档桥且不追加多余调用确认', () => {
+        for (const name of ['iagent_workflow', 'iagent_auto_workflow']) {
             const body = skillCorpus(name);
-            expect(body, `${name} 未声明需求文档桥已移除`).toMatch(
-                /需求文档桥[^\n]*移除|无需求文档桥/
-            );
-            expect(body, `${name} 未声明直接续跑（不追加确认）`).toMatch(
-                /不追加[^\n]*调用确认|不再出现[^\n]*询问|不追加"是否调用该技能"确认|直接续跑|自动转入 Phase 4|同一用户回合内继续/
-            );
+            expect(body, `${name} 残留需求文档`).not.toContain('需求文档');
+            expect(body).toContain('阶段之间不追加“是否调用技能”的确认');
         }
     });
 
-    it('workflow 交付桥三出口：无文档选项、无第二次文档停点', () => {
+    it('workflow 实现桥由运行记录授权，无第二次确认', () => {
         const body = skillCorpus('iagent_workflow');
-        expect(body).toContain('交付桥');
-        expect(body).toContain('实现 + 测试桥');
-        expect(body).toContain('三出口');
-        expect(body).toContain('MUST NOT 提供文档生成选项');
-        expect(body).not.toContain('是否生成需求文档');
-        expect(body).not.toContain('仅生成文档');
-        // 旧的两段式停点已消失（验证阶段不再单独停一次文档桥）
-        expect(body).not.toContain('收束 —— 需求文档桥（⚠️ 单次业务桥，强制）');
-        // 拒绝回退范围在同一门内显式
-        expect(body).toContain('拒绝 → 记录未确认状态并停止');
+        expect(body).toContain('实现桥');
+        expect(body).toContain('implementation-bridge');
+        expect(body).toContain('design-confirmation');
+        expect(body).not.toContain('gate-skip');
+        expect(body).not.toContain('auto-mode');
     });
 
     it('debug 不再持有需求文档桥确认面', () => {
@@ -567,8 +559,8 @@ describe('2.11 spec-explore 既有探索协议回归', () => {
 describe('4.7 spec-archive 归档只读与只读报告', () => {
     const archive = skillCorpus('iagent_spec_archive');
 
-    it('4.8 已移除：不生成 / 不对齐 / 不委派 / 不再读取报告', () => {
-        expect(archive).toContain('4.8 **（已移除）**');
+    it('不保留 4.8 历史占位或需求文档报告', () => {
+        expect(archive).not.toContain('4.8 **（已移除）**');
         expect(archive).not.toMatch(/4\.8 \*\*归档前需求文档只读报告/);
         expect(archive).not.toContain('该报告失败 MUST NOT 阻断归档');
         // 存在性报告不再作为步骤契约（成功输出样例中的旧行不构成读取契约）
@@ -863,8 +855,8 @@ describe('3.3 父流程编译证据就绪检查', () => {
                 '.openspec-tmp/pipeline-<change-name>/compile-report.md'
             );
             expect(body, `${name} 未读取汇总行`).toContain('**summary**:');
-            expect(body, `${name} 未声明放行集合`).toContain('{pass, not-applicable, disabled}');
-            expect(body, `${name} 未声明阻断条件`).toMatch(/status=fail/);
+            expect(body, `${name} 未声明放行集合`).toMatch(/pass\|not-applicable\|disabled/);
+            expect(body, `${name} 未声明阻断条件`).toMatch(/任一 fail/);
             expect(body, `${name} 未声明证据缺失阻断`).toMatch(/证据缺失|missing/);
         }
     });
@@ -889,7 +881,7 @@ describe('3.3 父流程编译证据就绪检查', () => {
         expect(auto?.template.allowedTools).not.toContain('Bash(tsc:*)');
         for (const name of PARENTS) {
             const body = skillCorpus(name);
-            expect(body, `${name} 未声明不自行编译`).toContain('MUST NOT 自行执行编译');
+            expect(body, `${name} 未声明不自行编译`).toContain('MUST NOT 自行执行编译或测试');
         }
     });
 
@@ -909,8 +901,8 @@ describe('3.3 父流程编译证据就绪检查', () => {
         expect(body).not.toContain('兼容生成');
         // 新语义：不再传递 / 读取 / 报告需求文档状态
         expect(body).not.toContain('仅把它当作报告输入');
-        expect(body).toContain('MUST NOT 传已移除的需求文档状态字段');
-        expect(body).toContain('需求文档桥已整体移除');
+        expect(body).not.toContain('requirementDocStatus');
+        expect(body).not.toContain('需求文档');
     });
 
     it('编译终态与回执状态词汇不混用', () => {
@@ -923,11 +915,11 @@ describe('3.3 父流程编译证据就绪检查', () => {
     });
 
     it('编译失败沿用既有暂停语义', () => {
-        const workflowBody = skillCorpus('iagent_workflow');
-        expect(workflowBody).toContain('阻断归档并回到 Phase 4');
-        const autoBody = skillCorpus('iagent_auto_workflow');
-        expect(autoBody).toContain('MUST NOT 自动归档');
-        expect(autoBody).toContain('暂停并向用户报告');
+        for (const name of ['iagent_workflow', 'iagent_auto_workflow']) {
+            const body = skillCorpus(name);
+            expect(body).toContain('任一 fail、缺失或无法解析都阻断归档');
+            expect(body).toContain('失败与停顿');
+        }
     });
 });
 
@@ -954,19 +946,13 @@ describe('7.1 debug 共享编译检查缺省语义与作用域声明', () => {
 // 任务 5.6：spec-bulk-archive 归档只读与只读报告断言。
 describe('5.6 spec-bulk-archive 归档只读', () => {
     const bulk = skillCorpus('iagent_spec_bulk_archive');
-    const a6Start = bulk.indexOf('a.6 **（已移除）**');
-    const a6 = bulk.slice(a6Start, bulk.indexOf('b. **执行归档**'));
     const b5 = bulk.slice(bulk.indexOf('b.5 **探索记忆同步**'), bulk.indexOf('c. **归档只读校验'));
 
-    it('a.6 已移除：无只读报告、无写入分支、无生成技能委派', () => {
-        expect(a6Start).toBeGreaterThanOrEqual(0);
-        expect(a6).toContain('整体移除');
-        expect(a6).toContain('不再读取');
-        expect(a6).not.toContain('需求文档：已存在（未改写）');
-        expect(a6).not.toContain('需求文档：缺失');
-        expect(a6).not.toContain('in-place');
-        expect(a6).not.toMatch(/委派 `iagent_requirement_doc` 技能/);
-        expect(a6).not.toContain('MUST NOT 中止该变更单元');
+    it('不保留 a.6 历史占位、只读报告或写入分支', () => {
+        expect(bulk).not.toContain('a.6 **（已移除）**');
+        expect(bulk).not.toContain('需求文档：已存在（未改写）');
+        expect(bulk).not.toContain('需求文档：缺失');
+        expect(bulk).not.toContain('in-place');
     });
 
     it('b.5 仅保留探索记忆同步（不再迁出 devdocs）', () => {
@@ -988,11 +974,10 @@ describe('5.6 spec-bulk-archive 归档只读', () => {
         expect(bulk).not.toContain('用正确结构重建');
     });
 
-    it('完整单元序列顺序固定（a → a.5 → a.6 → b → b.5 → c → d）', () => {
+    it('完整单元序列顺序固定（a → a.5 → b → b.5 → c → d）', () => {
         const STEPS = [
             'a. **同步规格**',
             'a.5 **CONTEXT.md 同步',
-            'a.6 **（已移除）**',
             'b. **执行归档**',
             'b.5 **探索记忆同步**',
             'c. **归档只读校验 + 流程级工作区清理**',
@@ -1002,7 +987,7 @@ describe('5.6 spec-bulk-archive 归档只读', () => {
         STEPS.forEach((step, index) => {
             expect(positions[index], `缺少步骤「${step}」`).toBeGreaterThanOrEqual(0);
         });
-        // 七个不同位置（防止同一处文本被重复计为多个步骤）
+        // 六个不同位置（防止同一处文本被重复计为多个步骤）
         expect(new Set(positions).size).toBe(STEPS.length);
         expect(positions).toEqual([...positions].sort((left, right) => left - right));
     });
@@ -1124,7 +1109,7 @@ describe('3.5 spec-apply 既有实现流程回归', () => {
     it('实现阶段阻塞门仍为单门（唯一设计确认门）', () => {
         // 门预算的跨技能断言在 4.6（workflow 正文）；本技能只保留单一设计确认门
         expect(apply).toContain('设计确认');
-        expect(apply).toContain('auto-mode');
+        expect(apply).toContain('gate-check');
     });
 });
 
@@ -1174,10 +1159,8 @@ describe('4.6 编排技能门白名单与直通句', () => {
 
     it('workflow 四处阶段委派点含直通句（不停顿、不宣告、不向用户提问）', () => {
         const body = skillCorpus('iagent_workflow');
-        const passes = body.match(/本阶段立即开始 —— 不停顿、不宣告、不向用户提问/g) ?? [];
-        expect(passes.length).toBeGreaterThanOrEqual(4);
-        expect(body).toContain('不停顿');
-        expect(body).toContain('不宣告');
+        expect(body).toContain('不停顿、不宣告、不向用户提问');
+        expect(body).toContain('不追加“是否调用技能”的确认');
     });
 
     it('不含自造门句式（是否调用某技能 / 是否继续 / 是否开始阶段）', () => {
@@ -1212,8 +1195,9 @@ describe('4.6 编排技能门白名单与直通句', () => {
 
     it('门预算：实现阶段仍为单一阻塞门', () => {
         const body = skillCorpus('iagent_workflow');
-        expect(body).toContain('实现 + 测试桥（强制停止，单一阻塞门）');
-        expect((body.match(/⛔ GATE: 实现 \+ 测试桥/g) ?? []).length).toBe(1);
+        expect(body).toContain('implementation-bridge');
+        expect(body).toContain('archive-confirmation');
+        expect(body).not.toContain('gate-skip');
     });
 });
 
@@ -1293,12 +1277,11 @@ describe('7.7 归档步骤序回归', () => {
     });
 });
 
-// spec-workflow-skills / 「spec-archive 归档技能」：归档步骤序（探索记忆同步 →
-// 需求文档只读报告已移除 → 目录迁移 → ARCHIVE-INDEX）。顺序是协议约束，故断言文本相对位置。
-describe('7.7 归档步骤序（探索记忆同步 → 需求文档报告已移除 → 目录迁移 → ARCHIVE-INDEX）', () => {
+// spec-workflow-skills / 「spec-archive 归档技能」：归档步骤序
+// （探索记忆同步 → 目录迁移 → ARCHIVE-INDEX）。顺序是协议约束，故断言文本相对位置。
+describe('7.7 归档步骤序（探索记忆同步 → 目录迁移 → ARCHIVE-INDEX）', () => {
     const STEPS = [
         '4.7 **归档前探索记忆同步',
-        '4.8 **（已移除）**',
         '5. **执行归档**',
         '7. **更新分片归档索引（月度纯追加 + 根入口维护）**',
     ];
@@ -1399,20 +1382,17 @@ describe('分片归档索引：spec-bulk-archive 跨月分组与单点更新', (
 });
 
 describe('编排技能归档阶段引用分片归档索引协议', () => {
-    it('workflow 含根入口 + 月度索引两部分表述且不复述协议', () => {
+    it('workflow 只委派归档，不重述索引协议', () => {
         const workflow = skillCorpus('iagent_workflow');
-        expect(workflow).toContain('根入口 `ARCHIVE-INDEX.md` 的月份导航 + 全局模块统计');
-        expect(workflow).toContain('当月月度索引 `ARCHIVE-INDEX-YYYY-MM.md` 的纯追加');
-        expect(workflow).not.toContain('ARCHIVE-INDEX.md 纯追加');
-        expect(workflow).not.toMatch(/月份 MUST 取|确定性重算|按标准结构创建/);
+        expect(workflow).toContain('iagent_spec_archive');
+        expect(workflow).not.toContain('ARCHIVE-INDEX');
     });
 
-    it('auto-workflow 自动归档阶段含两部分表述且不重复声明协议', () => {
+    it('auto-workflow 只委派归档，不重述索引协议', () => {
         const auto = skillCorpus('iagent_auto_workflow');
-        expect(auto).toContain('根入口 `ARCHIVE-INDEX.md` 的月份导航 + 全局模块统计');
-        expect(auto).toContain('当月月度索引 `ARCHIVE-INDEX-YYYY-MM.md` 的纯追加');
-        expect(auto).toContain('本技能 MUST NOT 重复声明或内联该协议正文');
-        expect(auto).not.toMatch(/月份 MUST 取|确定性重算|按标准结构创建/);
+        expect(auto).toContain('iagent_spec_archive');
+        expect(auto).not.toContain('ARCHIVE-INDEX');
+        expect(auto).toContain('运行记录');
     });
 
     it('debug 不写索引且归档逻辑不变', () => {

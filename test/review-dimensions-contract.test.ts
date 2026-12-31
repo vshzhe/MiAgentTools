@@ -80,8 +80,8 @@ describe('项目技能蒸馏维度未合并', () => {
 });
 
 describe('技能集合不变', () => {
-    it('技能总数为 23', () => {
-        expect(getSkillTemplates()).toHaveLength(23);
+    it('技能总数为 24', () => {
+        expect(getSkillTemplates()).toHaveLength(24);
     });
 
     it('审查相关技能仍只有一个（iagent_review）', () => {

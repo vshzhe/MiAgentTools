@@ -8,7 +8,6 @@
 
 - 判定以**小节标题锚点**为准；语义等价标题（不同措辞指向同一内容）MAY 计为存在，MUST 能指出对应之处，拿不准标「待验证」且 MUST NOT 据此判 FAIL
 - 生成侧来源：三制品由 workflow / auto-workflow 影响分析产出；独立 `iagent-spec-propose` 路径可能无影响面小节 —— 属「影响分析未触发」，合法 SKIP
-- 存量 JSON-only 降级（Markdown 缺失且仅有历史 `change.json` / `tasks.json`）→ SKIP + WARN，不阻断评分，验证报告注明
 
 ## 2. 对齐核查规则（N5）
 
@@ -28,7 +27,6 @@
 | 三制品均存在且全部对齐 | 影响范围一致性 PASS；D2/D3 评分计入该结论（报告标注各制品对齐状态） |
 | 三制品均存在但任一脱节 | 计入评分 **FAIL**，逐条列出偏差模块 |
 | 任一制品缺失（影响分析未触发） | 检查点 **SKIP**，从总分分母排除（不计入 triggered_count），MUST NOT 按 0 分拉低总分、MUST NOT 判 FAIL |
-| 存量 JSON-only 降级 | **SKIP + WARN**（注明降级原因），验证报告注明该处置 |
 
 - 缺失处置与 D10 缺失处理（SKIP 排除分母）同构：缺失向后兼容，脱节才惩罚
 - 本检查点为**只读评分**（本技能无 Write/Edit），修复建议仅呈现给调用方，由 propose 阶段或用户处置

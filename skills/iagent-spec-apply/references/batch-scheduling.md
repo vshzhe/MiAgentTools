@@ -8,25 +8,24 @@
    - **头部固定元信息**：`change: <name>` / `producedBy: propose|apply` / `producedAt: <ISO>` / `sourceFingerprint: <hash>`
    - **指纹校验**：阶段入口比对当前制品（proposal / design / specs / tasks）的内容指纹；与 `sourceFingerprint` 不一致 → 重建整包并记 WARN，MUST NOT 静默沿用陈旧包
    - handoff 包是实现的**只读输入面**：主 agent 只读该包（+ 任务清单），变更目录中的其他内容一律不读
-   - 包内章节固定为六节 + 制品清单（位于契约节之后、规范要点节之前；**与六节并列、不计入六节**）+ `## 已确认门`（门账本，**与六节并列、不计入六节**）+ 并列节 `## 硬约束`（只读复用、**不计入六节**）+ 并列节 `## 项目约束`（只读复用、**不计入六节**）+ 可选 `## 阶段结论`（六节顺序如下）：
+   - 包内章节固定为六节 + 制品清单（位于契约节之后、规范要点节之前；**与六节并列、不计入六节**）+ 并列节 `## 硬约束`（只读复用、**不计入六节**）+ 并列节 `## 项目约束`（只读复用、**不计入六节**）+ 可选 `## 阶段结论`（六节顺序如下）：
      - `## 变更摘要` — 从 proposal.md 蒸馏出的变更要点（why/whatChanges）：本变更做什么、为什么
      - `## 契约` — 从 specs + design 蒸馏出的接口签名 / 数据结构 / 表字段
      - `## 规范要点` — 主 agent 一次性蒸馏出的**全部存在规则源**（`.iagent/rules/*.md`、`CLAUDE.md`、`AGENTS.md`）关键护栏，逐条标注来源路径（绝不由各任务分别蒸馏）
      - `## 文件归属表` — 派发单元 → 该单元允许修改的文件
      - `## Codebase 摘要` — 预扫描 / 探查摘要结论（分层 / 依赖事实，否则主 agent 需重新推导）
      - `## 已产出（跨单元可见）` — 产出登记表：已产出文件 + 公开签名，每批结束后追加
-     - `## 已确认门`（门账本；**不是第七个内容节**，不改变六节语义与相对顺序）— 每行一个已确认门：Markdown 表格行 `| <门承载 id> | <确认阶段> |`（表头 `| 门 id | 确认阶段 |` 与分隔行 `| --- | --- |` 由解析侧跳过）。门 id 值域收敛到 `GATE_SKIP_IDS`（当前仅 `design-confirmation`），条目只表达「该门已由父级承载」，MUST NOT 记录业务决策正文、MUST NOT 写入父级阶段门 id；父级在门确认后立即写、委派前校验存在，本技能（及 verify / archive）**只读**该段，MUST NOT 改写既有条目
      - `## 硬约束`（并列节，**不是第七个内容节**）— 由 propose 产出，本技能**只读复用**（MUST NOT 写入、改写或回填），也 MUST NOT 据此新增 grill 纸迹校验、术语写入或 ADR 判定逻辑；缺失时按「无硬约束」处理并记 WARN，MUST NOT 判定整包无效
      - `## 项目约束`（并列节，**不是第七个内容节**）— 由 propose 原样承接 proposal 的 C 表与「已核对未采用」清单，本技能**只读复用**（MUST NOT 写入、改写或回填）；缺失时记 WARN 并按「无项目约束」继续，MUST NOT 判定整包无效
      - `## 阶段结论`（可选，**只追加不改写**）— 每阶段一条，五列：`phase` / `status` / `artifact` / `nextAllowed` / `tokens`（可用时填 `tokens=<数值>`，不可得填 `—`）
-   - 产出后编排器 MUST NOT 重产整包 —— 只允许向 `## 已产出（跨单元可见）`、`## 已确认门`（仅追加新条目，MUST NOT 改写父级既有条目）与 `## 阶段结论` **追加**内容（见批后步骤）
+   - 产出后编排器 MUST NOT 重产整包 —— 只允许向 `## 已产出（跨单元可见）`与 `## 阶段结论` **追加**内容（见批后步骤）
 
    **批前加载批调度配置（权威载体：`.iagent/config.yaml` 的 `apply:` 段）：**
    - `apply.concurrency`（正整数）：**每批单元数**软上限，缺省 3，非法值回退 3 并告警
    - `apply.mergeAdjacent`（布尔）：相邻简单任务是否合并为一个派发单元，缺省 true
    - `apply.maxParallelSubagents`（非负整数）：单批允许派发的子代理上限，缺省 1（= 不派发、纯内联；0 = 显式关闭）
    - **旧位置弃用**：`openspec/config.yaml` 的同名字段不再生效（只读一次 WARN 指向迁移目标，MUST NOT 采用其取值）；段或字段缺失时运行 `iagent config show` 取生效值
-   - **确定性批计划优先**：`iagent spec instructions apply --change "<name>" --json` 返回的 `batchPlan`（单元 / 批次 / 串行约束）为本步批计划的**唯一权威来源**；缺失时回退按 `group` 串行并记 WARN，MUST NOT 由 AI 从 design 文本推断依赖
+   - **确定性批计划优先**：`iagent spec instructions apply --change "<name>" --json --brief` 返回的 `batchPlan`（任务单元 / 批次 / 独占标记 / issues）为本步批计划的**唯一权威来源**；`valid=false` 时 MUST 停止并修正 `tasks.md`，缺失时按任务顺序串行并记 WARN，MUST NOT 由 AI 从 design 文本推断依赖
 
    **加载批后编译检查配置：**
    - 从 `.iagent/config.yaml` 读取 `compileCheck.incremental`（段或字段缺失时运行 `iagent config show` 取生效值）
@@ -42,17 +41,16 @@
    - 代码锚点失效（文件 / 行号 / 符号已变化）→ 以当前代码为准重新核对并在 `apply-progress.md` 记 WARN；任务要求与约束冲突 → 停在当前批并报告，不得强行实现
    - 批后向 `apply-progress.md` 追加本批 `C<n> → 实际调用点 file:line`；无关联约束的任务记「无」
 
-   **批调度循环**（按 `batchPlan` 的批次与串行约束逐批执行；默认主 agent 内联，条件满足时按单元派发子代理）：
+   **批调度循环**（按 `batchPlan` 的批次逐批执行；同批即写集不交且依赖已满足，默认主 agent 内联；只有隔离工作区可证明时才能并行派发）：
 
    **批形态判定（每批开始时 强制）：**
-   - 批含 **≥2** 个单元 → 产出或复用 handoff 包（若尚未存在则按同一六节协议产出一次），由主 agent 按单元顺序实现
-   - 批含 **<2** 个单元 → 由主 agent 直接实现，且 MUST NOT **新产出**包（已有 handoff 包仍可只读复用）
+   - 批含 **≥2** 个单元 → 产出或复用 handoff 包（若尚未存在则按同一六节协议产出一次）
+   - 批含 **<2** 个单元 → 可直接实现，且 MUST NOT **新产出**包（已有 handoff 包仍可只读复用）
 
-   1. **单任务批**：由你直接实现该任务 —— 标明「单任务批（串行）」；展示当前任务，完成所需代码改动，保持最小且聚焦
-   2. **多单元批 —— 批状态提示**：输出批位置（Batch N/M）、本批单元数与任务组；说明「批内独立只读可并行、写同一文件串行」
-   3. **批前重叠检查**：跨单元检查本批任务的目标文件；不同单元中会修改同一文件的任务 MUST 串行执行
-   4. **批内并行只读**：同一批内独立 Read / Grep / CodeGraph 查询 MAY 在同一回合并行发起；MUST NOT 声称这是独立上下文的并行实现
-   5. **写入规则与条件派发（强制判定顺序）**：写不同文件的任务 MAY 在同一回合发起；写同一文件的任务 MUST 串行。**仅当同时满足三条件**才 MAY 按单元派发子代理：① 宿主协商声明 `delegate`；② 本批单元数 ≥ 3；③ 各单元目标文件集合两两不相交。任一不满足 / 任一子代理失败 / 宿主能力降级 → **立即回退内联**（MUST NOT 重试派发）；`apply.maxParallelSubagents` 缺省 1 时完全不派发。派发使用 Stage Envelope（路径 + 结构化字段）与四列回执 `<task id> | <status> | <output file> | <public signature>`，主 agent 串行合并回执并集中勾选。MUST NOT 把内联执行表述为委派完成，MUST NOT 把委派执行表述为独立上下文的并行代码生成
+   1. **独占或单任务批**：`serial=true` 或本批仅一个单元时直接实现，标明「独占批」；不得与其他任务并行
+   2. **多单元批**：同批已由调度器保证写集两两不交、依赖已满足。**批内并行只读**：独立只读可并行发起；写入按稳定顺序实现后集中勾选。同一文件/写集冲突产生的先后由调度器表现为不同批次，不得把不同批的任务提前并行
+   3. **写入边界**：每个任务只修改其声明的写集；需要写集之外的文件时先停止并更新任务，不得顺手改动。无写集合的任务按独占处理
+   4. **并行派发是降级选项（条件派发）**：隔离缺失时 MUST NOT 派发子代理。只有宿主声明 `delegate`、`apply.maxParallelSubagents` 大于 1，且每个单元都能建立隔离工作区时才可派发（同批独立只读可并行）。创建命令：`iagent spec workspace create --change "<name>" --unit <id> --json`；把返回的 `workspacePath` 作为该单元唯一写入根，单元内不得运行编译/测试（它们在整合后串行执行）。单元结束后运行 `iagent spec workspace inspect --change "<name>" --unit <id> --json`，由主 agent 按稳定顺序执行 `workspace integrate`；写集外、主工作区漂移或整合冲突 → 保留现场并停止，不丢弃、不强合。任一条件不满足、创建/整合失败或回执不完整 → 立即回退内联；MUST NOT 在同一工作区并发写入。派发使用 Stage Envelope 与四列回执 `<task id> | <status> | <output file> | <public signature>`。编译、测试和勾选在整合之后串行执行
    6. **批后收束**：对照任务需求核验结果 → 由你集中更新 tasks.md（`- [ ]` → `- [x]`，仅限已确认完成的任务）→ 向 handoff 包 `## 已产出（跨单元可见）` 与 `apply-progress.md` 追加本批产出文件与公开签名
    6.5 **批后编译检查**（`compileCheck.incremental=true` 时）：复用收尾全量的同一条命令对**本批改动模块**执行检查 → 失败进入自动修复循环（与收尾全量同一重试预算）→ 耗尽即写 `fail` 证据并**暂停**（MUST NOT 继续后续批次、MUST NOT 进入 Step 9）；`incremental=false` 时跳过并说明「仅做收尾全量检查」→ 通过后进入下一批
    6.6 **批后增量审查（强制，顺序在 6.5 编译检查之后）**：按 R1-R9 审查**本批改动文件**（增量，MUST NOT 全量重扫、MUST NOT 重跑已通过批次），并应用命中的技术栈附加检查项；维度单一源 `src/core/templates/review-dimensions.ts`，细则 `references/review-dimensions.md`（含技术栈审查档案）。**P0 阻断本批**：同一主上下文按 fixDiff 修复 ≤3 次，耗尽 → 暂停并报告 `文件:行`，该批任务 MUST NOT 勾选为 `[x]`、MUST NOT 进入后续批次；P1/P2 记录不阻断。结论追加到 `.openspec-tmp/pipeline-<change-name>/review-report.md`（`stage=implement` 列）。编译失败时审查延后到编译通过后，MUST NOT 叠加双重阻断、MUST NOT 因编译失败跳过审查
@@ -70,15 +68,13 @@
 
    - 临时工作区不可写时：先降级到系统临时目录（`iagent-pipeline-<change-name>/`）；若仍失败，按下方降级
    - handoff 包无法产出，或项目没有 `.iagent/rules/coding-rules.md` 时：降级为既有内联读取并记录 WARN —— MUST NOT 阻断实现
-   - `gate-skip=design-confirmation`（门承载参数；`auto-mode=true` 为兼容等价写法）只跳过 Step 5.5 设计确认门 —— 共享资源协议 MUST NOT 因该参数而豁免
 
    **执行方式（强制）：**
    - apply 阶段**默认由主 agent 内联**执行（`executionMode=inline`）；仅在上述三条件同时满足时 MAY 按单元派发子代理（`executionMode` 回执记实际形态）
    - `apply.concurrency` 只表示每批单元数；子代理并发上限由 `apply.maxParallelSubagents` 控制
-   - 兼容窗内旧 `subagent` 回执记 deprecation WARN 并允许推进（下个 major 收紧）
 
    **串行降级（无 batchPlan）：**
-   - 若 `instructions apply --json` 未返回 `batchPlan`：回退按 `group` 串行 —— 对每个待办任务展示当前任务、完成代码改动、把 tasks.md 勾选框置为 `- [x]`，继续下一个任务；记 WARN「batchPlan 缺失，已回退 group 串行」
+   - 若 `instructions apply --json` 未返回 `batchPlan`：按 tasks.md 顺序逐个任务串行 —— 对每个待办任务展示当前任务、完成代码改动、把 tasks.md 勾选框置为 `- [x]`，继续下一个任务；记 WARN「batchPlan 缺失，已回退串行」
 
    **任务产出处理规则：**
 

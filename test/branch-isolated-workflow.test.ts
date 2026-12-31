@@ -175,8 +175,8 @@ describe('debug 与 spec-update 的 worktree 准入与验证后自动合并', ()
             expect(text).toContain('iagent git worktree --remove');
         });
 
-        it(`${label}：MUST NOT 写入 ## 已确认门（域外 id）`, () => {
-            expect(fullText(name)).toContain('MUST NOT 写 `## 已确认门`');
+        it(`${label}：MUST NOT 手改运行记录或审批`, () => {
+            expect(fullText(name)).toContain('MUST NOT 手改运行记录或审批');
         });
 
         it(`${label}：冲突不构成验证失败、不 abort`, () => {

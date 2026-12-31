@@ -33,7 +33,7 @@ const EXPLORE_PHASE: PhaseSpec = {
     execution: { allowed: ['inline'] },
     handoff: ['explorationFile', 'promptBaseline', 'flowBaseline', 'flowBaselineConfirmed', 'paperTrailStatus', 'pendingSymbols'],
     receipt: RECEIPT,
-    gate: { id: 'flow-final-confirmation', blocking: true },
+    gate: { id: 'flow-final-confirmation', blocking: true, timing: 'exit' },
     retry: { maxAttempts: 2, on: ['delegation-failed', 'handoff-incomplete'] },
 };
 
@@ -75,7 +75,7 @@ const APPLY_PHASE: PhaseSpec = {
     // `confirmedGates`：交付桥确认后写入门账本的事实随回执交付（门承载语义，非阶段门 id）
     handoff: ['tasksCompleted', 'compileResult', 'receipts', 'confirmedGates'],
     receipt: RECEIPT,
-    gate: { id: 'implementation-bridge', blocking: true },
+    gate: { id: 'implementation-bridge', blocking: true, timing: 'enter' },
     retry: { maxAttempts: 3, on: ['compile-failed', 'test-failed'] },
 };
 
@@ -88,37 +88,12 @@ const ARCHIVE_PHASE: PhaseSpec = {
     execution: { allowed: ['inline', 'subagent'] },
     handoff: ['archivePath', 'specsSynced'],
     receipt: RECEIPT,
-    gate: { id: 'archive-confirmation', blocking: true },
+    gate: { id: 'archive-confirmation', blocking: true, timing: 'enter' },
     retry: { maxAttempts: 2, on: ['sync-failed'] },
 };
 
-/**
- * auto-workflow 专用实现阶段：模板声明 Phase 4 无用户确认，
- * 故 MUST NOT 声明阻塞门（与 `APPLY_PHASE` 的差异仅在于无门）。
- */
-const AUTO_APPLY_PHASE: PhaseSpec = {
-    id: 'apply',
-    input: { required: ['changeName'], optional: ['autoMode'] },
-    // 自动实现同样由主 agent 内联分批执行（兼容窗同 APPLY_PHASE）。
-    requiredCapabilities: ['receipt', 'state'],
-    execution: { allowed: ['inline', 'subagent'] },
-    handoff: ['tasksCompleted', 'compileResult', 'receipts', 'confirmedGates'],
-    receipt: RECEIPT,
-    retry: { maxAttempts: 3, on: ['compile-failed', 'test-failed'] },
-};
-
-/** auto-workflow 专用归档阶段：模板在归档执行前呈现归档确认门（⛔ GATE，§5.2），与 ARCHIVE_PHASE 同门 */
-const AUTO_ARCHIVE_PHASE: PhaseSpec = {
-    id: 'archive',
-    input: { required: ['changeName'] },
-    // 单变更归档内联优先（兼容窗同 ARCHIVE_PHASE）。
-    requiredCapabilities: ['receipt', 'state'],
-    execution: { allowed: ['inline', 'subagent'] },
-    handoff: ['archivePath', 'specsSynced'],
-    receipt: RECEIPT,
-    gate: { id: 'archive-confirmation', blocking: true },
-    retry: { maxAttempts: 2, on: ['sync-failed'] },
-};
+/** auto-workflow 的实现阶段与引导共用定义，仅不声明实现桥确认门（由自动策略处理例行同意项） */
+const AUTO_APPLY_PHASE: PhaseSpec = { ...APPLY_PHASE, gate: undefined };
 
 /**
  * 调试：根因调查阶段（含「诊断 + 方案」合并确认包与变更归属判定）
@@ -134,7 +109,7 @@ const DEBUG_INVESTIGATE: PhaseSpec = {
     execution: { allowed: ['inline'] },
     handoff: ['rootCause', 'defectChain', 'changeName', 'affectedSymbols', 'fixDecision'],
     receipt: RECEIPT,
-    gate: { id: 'diagnostic-confirmation', blocking: true },
+    gate: { id: 'diagnostic-confirmation', blocking: true, timing: 'exit' },
     retry: { maxAttempts: 2, on: ['investigation-inconclusive'] },
 };
 
@@ -148,7 +123,7 @@ const DEBUG_FIX: PhaseSpec = {
     execution: { allowed: ['inline', 'subagent'] },
     handoff: ['fixApplied', 'regressionTests'],
     receipt: RECEIPT,
-    gate: { id: 'fix-option-confirmation', blocking: true, condition: 'multiple-fix-options' },
+    gate: { id: 'fix-option-confirmation', blocking: true, condition: 'multiple-fix-options', timing: 'enter' },
     retry: { maxAttempts: 3, on: ['compile-failed', 'test-failed'] },
 };
 
@@ -188,7 +163,7 @@ const MIGRATION_CHECK: PhaseSpec = {
     execution: { allowed: ['inline', 'subagent'] },
     handoff: ['implementation', 'migrationReport', 'fixes'],
     receipt: RECEIPT,
-    gate: { id: 'implementation-bridge', blocking: true },
+    gate: { id: 'implementation-bridge', blocking: true, timing: 'enter' },
     retry: { maxAttempts: 3, on: ['compile-failed', 'p0-found', 'p1-found'] },
 };
 
@@ -202,7 +177,7 @@ export const WORKFLOW_PROTOCOLS: Readonly<Record<string, WorkflowProtocol>> = {
     'auto-workflow': {
         workflowId: 'auto-workflow',
         // 自动管线：需求文档桥已移除；VERIFY / APPLY 无阻塞门，ARCHIVE 声明 archive-confirmation
-        phases: [EXPLORE_PHASE, PROPOSE_PHASE, VERIFY_PHASE, AUTO_APPLY_PHASE, AUTO_ARCHIVE_PHASE],
+        phases: [EXPLORE_PHASE, PROPOSE_PHASE, VERIFY_PHASE, AUTO_APPLY_PHASE, ARCHIVE_PHASE],
     },
     debug: {
         workflowId: 'debug',

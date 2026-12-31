@@ -1,6 +1,6 @@
 ---
 name: iagent-frontend-skill-gen
-description: "生成前端维度技能（frontend）。当用户要在目标项目单独生成前端设计与实现技能，或由 project-init 委派执行 frontend 维度蒸馏时使用；触发词\"前端技能蒸馏 / frontend skill gen / 生成前端技能\"；NOT for 服务端维度（改用 iagent-backend-skill-gen）、其余跨切维度与整库初始化（改用 iagent-project-init）。"
+description: "生成前端维度技能（frontend）。当用户要在目标项目单独生成前端设计与实现技能，或作为 frontend 维度快捷入口（project-init 现委派统一入口 `iagent-project-skill-gen`）时使用；触发词\"前端技能蒸馏 / frontend skill gen / 生成前端技能\"；NOT for 服务端维度（改用 iagent-backend-skill-gen）、其余跨切维度与整库初始化（改用 iagent-project-init）。"
 allowed-tools: Read, Write, Glob, Grep, mcp__codegraph, mcp__codegraph__codegraph_status, mcp__codegraph__codegraph_files, mcp__codegraph__codegraph_search, mcp__codegraph__codegraph_context, mcp__codegraph__codegraph_node, mcp__codegraph__codegraph_callers, mcp__codegraph__codegraph_callees, mcp__codegraph__codegraph_impact, mcp__codegraph__codegraph_explore
 license: MIT
 compatibility: 无特殊依赖，通用环境可用。CodeGraph 索引为可选增强，缺失时自动降级为 Glob / Grep / Read。
@@ -8,16 +8,16 @@ metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:2369dad5d1baa9714f64551e22170104f6e003eed1548b8470bd1666f2fd194a"
+  generatedFingerprint: "sha256:3d76df052711642414aed130f140cb92f48596f80f92dae10eb92d69406e3a5a"
 ---
 
 生成前端维度技能（dimension: frontend）—— 读取证据 → 维度关注点逐条采集 → 生成维度技能与设计模板 → C1-C6 自检 → 双态注册。
 
-**维度归属**：本技能只负责 `frontend` 维度（前端实现；页面骨架、组件、交互、设计令牌、文案与 i18n、表格分页弹窗）。其余 7 个维度不属于本技能：`service` 由 `iagent-backend-skill-gen` 承担，`domain` / `architecture` / `data-contracts` / `integration` / `testing` / `build-release` 由 `iagent-project-init` 第 11 步内联承担。**每个维度恰好一个执行者**，MUST NOT 越界写其他维度文件。
+**维度归属**：本技能只负责 `frontend` 维度（前端实现；页面骨架、组件、交互、设计令牌、文案与 i18n、表格分页弹窗）。其余 7 个维度不属于本技能：`service` 与 `domain` / `architecture` / `data-contracts` / `integration` / `testing` / `build-release` 由统一入口 `iagent-project-skill-gen` 承担，本技能仅为 frontend 维度快捷入口。**每个维度恰好一个执行者**，MUST NOT 越界写其他维度文件。
 
 **调用形态双态**：本技能可被**独立调用**（用户直接发起），也可被 `iagent-project-init` **委派**。两种形态共用同一蒸馏协议；差异仅在注册归属（见第 7 步）。
 
-**输入**：`/iagent:frontend-skill-gen`（独立调用，目标项目为当前项目根）；被委派时委派输入含 `integration-mode: project-init` 标记与 Stage Envelope 式最小输入（扫描基线路径 / 五类文档路径 / config 路径 / 输出路径 / 覆盖矩阵结论），MUST NOT 依赖内联制品正文。
+**输入**：`/iagent:frontend-skill-gen`（独立调用，目标项目为当前项目根）；被委派时委派输入含 `integration-mode: project-init` 标记与 Stage Envelope 式最小输入（扫描基线路径 / 五类文档路径 / config 路径 / 输出路径 / 生成计划中的该维度条目），MUST NOT 依赖内联制品正文。优先消费 `iagent skills --plan --json` 的维度条目，自行重算仅作降级。
 
 > 全程**非阻断**：任一步失败记 WARN 并继续，MUST NOT 使流程以失败收场。
 
@@ -61,7 +61,7 @@ metadata:
 
 产物落点：`.iagent/skills/frontend.md`（或 `frontend-design.md` + `frontend-implement.md`），frontmatter `dimension: frontend`、`scope: frontend`。
 
-### 5. 前端设计模板生成
+### 前端设计模板生成
 
 - 依据页面与弹窗相关 **UI 证据**（页面骨架、常用组件用法、弹窗组件用法、主页面与弹窗间数据传递方式）蒸馏设计模板，供后续页面生成 / 弹窗生成 / 主页面与弹窗页面数据交换等技能读取复用
 - 落点 `.iagent/templates/frontend/`，三类产物：

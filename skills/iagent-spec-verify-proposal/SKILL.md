@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:e07ba2dfdbf99cd7a18a61fb13d4f5654afe25ab9e1a7489468c910c80a7354a"
+  generatedFingerprint: "sha256:f59af2c08f896e95ccad3045e4dddad82e653bd80dca25230516ed7c991ce323"
 ---
 
 **验证前先阅读 .iagent/rules/coding-rules.md 中的验证标准。**
@@ -24,11 +24,11 @@ metadata:
 ## 门白名单与 MUST NOT 确认清单
 
 **必留门（正向枚举 5 类，缺一即流程安全缺陷）**：
-- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（可按条件豁免）
-- **功能流程图门（流程基准确认）**：flow-final-confirmation（不可豁免）
-- **实现 + 测试桥**：implementation-bridge（不可豁免）
-- **归档桥**：archive-confirmation（不可豁免）
-- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（不可豁免）
+- **需求澄清（需求 / 方案歧义）**：prompt-gate / grill-batch-confirmation / diagnostic-confirmation / fix-option-confirmation / design-confirmation（同意门 · 可按条件豁免）
+- **功能流程图门（流程基准确认）**：flow-final-confirmation（同意门 · 不可豁免）
+- **实现 + 测试桥**：implementation-bridge（同意门 · 不可豁免）
+- **归档桥**：archive-confirmation（安全门 · 不可豁免）
+- **破坏性改动确认（动作级，不可豁免：删除目录 / 覆盖既有制品 / 改写版本库跟踪 / 不可逆命令）**（安全门 · 不可豁免）
 
 **MUST NOT 请求确认（非门动作，MUST NOT 被实现为停止点）**：
 - 阶段宣告（如「进入 Phase N」「本阶段开始」）
@@ -47,7 +47,6 @@ metadata:
 ## 执行方式与复验（强制）
 
 - 默认由**主 agent 内联**执行，回执声明 executionMode=inline / independence=self（self 记 WARN；可信度由逐项检查清单 + 每条 `文件:行` 证据 + 报告落盘承担，MUST NOT 要求非作者）。**无证据的结论 MUST NOT 计入通过**。
-- 兼容窗内旧的 subagent 回执记 deprecation WARN 并允许推进（下个 major 收紧为仅 inline）。
 - 回执 SHALL 含 executionMode / independence / readScope / dependsOn；inline 阶段不要求 delegate。
 - **增量复验**：FAIL 修复后在同一主上下文按 fixDiff + 上轮 reportPath + 检查清单增量重跑；禁止新开验证代理或全量重读；禁止以 resume 充当复验（contextReplay=true 记 WARN）。
 
@@ -74,7 +73,6 @@ metadata:
 - `specs/**/*.md`：Requirement（`### Requirement:`）+ Scenario（`#### Scenario:` / WHEN / THEN）
 - `tasks.md`（变更目录根）—— 带 `specRef` 与流程图节点标注的任务条目
 
-**存量 JSON 降级（WARN，仅存量 / 已归档变更）**：若 Markdown 制品缺失且仅有历史 `change.json` / `tasks.json`，记录 WARN（"Markdown 制品缺失 —— 降级为历史 JSON 解析"）并只读读取。对新变更而言，Markdown 是唯一真源。降级非阻断，但 MUST 在验证报告中注明。
 
 ---
 

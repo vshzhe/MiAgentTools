@@ -19,37 +19,37 @@ function instructionsOf(name: string): string {
 
 describe('项目技能蒸馏（project-init）', () => {
     const init = instructionsOf('iagent_project_init');
+    const generic = templates.get('iagent_project_skill_gen') ?? '';
 
-    it('包含第 11 步维度技能蒸馏与固定顺序', () => {
+    it('第 11 步委派统一生成入口并消费生成计划', () => {
         expect(init).toContain('### 11. 项目维度技能蒸馏');
         expect(init).toContain('config rules 对齐 → 技能蒸馏');
-        expect(init).toContain('SKILL_DIMENSION_DEFS');
-        expect(init).toContain('resolveCoverage');
+        expect(init).toContain('iagent skills --plan --json');
+        expect(init).toContain('iagent_project_skill_gen');
+        expect(init).toContain('不得内联生成维度技能');
     });
 
-    it('项目类型判定与覆盖矩阵驱动（类型 → 矩阵 → 分派）', () => {
-        expect(init).toContain('项目类型判定');
-        expect(init).toContain('取覆盖矩阵');
-        expect(init).toContain('按执行者分派');
-        expect(init).toContain('每个维度恰好一个执行者');
-        expect(init).toContain('MUST NOT 自行编造');
+    it('统一入口与单一写入者', () => {
+        expect(init).toContain('每个维度恰好一个写入者');
+        expect(init).toContain('MUST NOT 自行推导覆盖矩阵');
+        expect(init).toContain('MUST NOT 再按维度拆给多个生成技能');
     });
 
-    it('覆盖清单落盘与覆盖复核摘要', () => {
+    it('覆盖清单由 CLI 对账落盘并保留复核摘要', () => {
         expect(init).toContain('.iagent/skill-coverage.json');
-        expect(init).toContain('落盘覆盖清单');
+        expect(init).toContain('iagent skills --sync-coverage --json');
         expect(init).toContain('expected');
         expect(init).toContain('missing');
         expect(init).toContain('legacy');
     });
 
     it('维度粒度证据判定：单维度缺失不影响其他维度', () => {
-        expect(init).toContain('单维度证据不足 MUST NOT 影响其他维度生成');
-        expect(init).toContain('只作候选');
+        expect(generic).toContain('单维度失败记 WARN 并继续其余维度');
+        expect(generic).toContain('只作候选');
     });
 
     it('包含 C1-C6 自检与必需章节清单', () => {
-        expect(init).toContain('C1-C6');
+        expect(generic).toContain('C1-C6');
         for (const section of [
             '## 框架与版本',
             '## 目录与分层',
@@ -59,37 +59,37 @@ describe('项目技能蒸馏（project-init）', () => {
             '## 证据索引',
             '## 不适用项',
         ]) {
-            expect(init).toContain(section);
+            expect(generic).toContain(section);
         }
-        expect(init).toContain('不适用 + 探测依据');
-        expect(init).toContain('[待补充]');
-        expect(init).toContain('MUST NOT 写入该维度');
+        expect(generic).toContain('不适用 + 探测依据');
+        expect(generic).toContain('[待补充]');
+        expect(generic).toContain('MUST NOT 写入该维度');
     });
 
     it('包含单侧缺失不生成与候选不等于使用', () => {
-        expect(init).toContain('该维度**不生成**');
-        expect(init).toContain('MUST NOT 据此断言使用');
+        expect(generic).toContain('该维度**不生成**');
+        expect(generic).toContain('MUST NOT 据此断言使用');
     });
 
     it('包含默认单文档 / 拆分判定 / 多框架分节', () => {
-        expect(init).toContain('默认每个适用维度一份');
-        expect(init).toContain('phases: design');
-        expect(init).toContain('phases: implement');
-        expect(init).toContain('frameworks');
+        expect(generic).toContain('默认每个适用维度一份');
+        expect(generic).toContain('phases: design');
+        expect(generic).toContain('phases: implement');
+        expect(generic).toContain('frameworks');
     });
 
     it('包含已存在逐份确认、人工域与自动注册', () => {
-        expect(init).toContain('逐份确认（确认重新生成 / 修改 / 跳过）');
-        expect(init).toContain('人工域标记');
-        expect(init).toContain('skills:');
-        expect(init).toContain('幂等');
+        expect(generic).toContain('逐份确认（确认重新生成 / 修改 / 跳过）');
+        expect(generic).toContain('人工域标记');
+        expect(generic).toContain('iagent skills --register');
+        expect(generic).toContain('幂等');
     });
 
     it('包含安全边界与非阻断报告', () => {
-        expect(init).toContain('MUST NOT 写入凭据值');
-        expect(init).toContain('非阻断');
-        expect(init).toContain('逐维度状态');
-        expect(init).toContain('汇总报告');
+        expect(generic).toContain('MUST NOT 写入凭据值');
+        expect(generic).toContain('非阻断');
+        expect(generic).toContain('逐维度状态');
+        expect(generic).toContain('汇总报告');
     });
 });
 
@@ -166,10 +166,8 @@ describe('编排透传（workflow / auto-workflow）', () => {
         it(`${name} 包含技能基线透传与回执核对`, () => {
             const content = instructionsOf(name);
             expect(content).toContain('项目技能基线');
-            expect(content).toContain('skillsRead');
-            expect(content).toContain('skillsReadDimensions');
-            expect(content).toContain('skillsIncomplete');
-            expect(content).toContain('技能基线状态');
+            expect(content).toContain('回执核对');
+            expect(content).toContain('覆盖缺口');
         });
     }
 });

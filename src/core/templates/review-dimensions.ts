@@ -645,7 +645,7 @@ export function renderReviewSection(stage: ReviewStage): string {
         '',
         `- **接入位置**：${STAGE_ENTRY[stage]}`,
         `- **阻断阈值**：${thresholds} 阻断；其余分级仅记录`,
-        '- **证据要求**：每条发现 MUST 带 `文件:行`（或制品章节锚点）与触发场景；无证据的发现不计级',
+        '- **证据要求**：发现 MUST 带 `文件:行` 或锚点及触发场景；无证据列待证不计级；同根因合并',
         '- **适用性**：`not-applicable` 维度不计入分母、不判缺陷；判定由 `resolveReviewApplicability()` 给出',
         '',
         '审查维度（R1-R9，逐维检查项见 references）：',

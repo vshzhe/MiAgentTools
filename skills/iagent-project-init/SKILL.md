@@ -1,14 +1,14 @@
 ---
 name: iagent-project-init
 description: "初始化项目。当用户要创建新项目、搭建目录结构、生成配置文件、初始化知识文档或准备开发环境时使用；触发词\"初始化项目 / project init / 搭建项目 / 生成配置\"；NOT for 扫描源项目功能模块（改用 iagent-feature-doc）。"
-allowed-tools: Bash(ls:*), Bash(pwd:*), Read, Write, Glob, Grep, Bash(git:*), Bash(ego-browser:*), Bash(codegraph:*), mcp__codegraph, mcp__codegraph__codegraph_status, mcp__codegraph__codegraph_files, mcp__codegraph__codegraph_search, mcp__codegraph__codegraph_context, mcp__codegraph__codegraph_node, mcp__codegraph__codegraph_callers, mcp__codegraph__codegraph_callees, mcp__codegraph__codegraph_impact, mcp__codegraph__codegraph_explore, Skill(iagent-feature-doc), Skill(iagent-frontend-skill-gen), Skill(iagent-backend-skill-gen), Agent, Task
+allowed-tools: Bash(ls:*), Bash(pwd:*), Read, Write, Glob, Grep, Bash(git:*), Bash(ego-browser:*), Bash(codegraph:*), mcp__codegraph, mcp__codegraph__codegraph_status, mcp__codegraph__codegraph_files, mcp__codegraph__codegraph_search, mcp__codegraph__codegraph_context, mcp__codegraph__codegraph_node, mcp__codegraph__codegraph_callers, mcp__codegraph__codegraph_callees, mcp__codegraph__codegraph_impact, mcp__codegraph__codegraph_explore, Skill(iagent-feature-doc), Skill(iagent-project-skill-gen)
 license: MIT
 compatibility: 无特殊依赖，通用环境可用。CodeGraph 索引与文档能力技能均为可选增强，缺失时自动降级。
 metadata:
   author: mi-agent-tools
   type: init
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:a83146c94b281f4902b39b61af8f09f64bbccd4d297544ec2755d42275813981"
+  generatedFingerprint: "sha256:a86200037fc244bc97f9c2cddd10e77939d6a8009a61af5fd65536e4da9fb6b9"
 ---
 
 初始化项目 —— 读扫描基线 → 五类语义扫描 → 逐份确认 → 落盘 → 回写 context → 蒸馏规则。
@@ -241,144 +241,19 @@ ego lite 是 web 前端项目 UI 自动操作验证（`iagent-test` 的 UI 层�
 - **非阻断**：读取失败 / 写入失败记 WARN 并继续第 11 步，MUST NOT 中断初始化
 - **不新增委派与工具授权**：本步骤只用 Read / Grep / Write（及既有 Bash 白名单）
 
-### 11. 项目维度技能蒸馏（编排）
+### 11. 项目维度技能蒸馏（统一入口委派）
 
 第 10.5 步**完成之后**执行（固定顺序：五类文档 → `AGENTS.md` → `context` → 规则蒸馏 → config rules 对齐 → 技能蒸馏）。全程**非阻断**：任一步失败记 WARN 并继续，MUST NOT 中断初始化。
 
-本步骤为**编排者**：分域单位是**维度**（8 个，定义单一源 `src/core/skill-coverage.ts` 的 `SKILL_DIMENSION_DEFS`），不是「前端 / 后端」。两个生成侧技能承担其中两个维度，其余 6 个跨切维度由本步骤内联承担；**每个维度恰好一个执行者**，MUST NOT 两个执行者写同一维度文件。
+本步骤只做编排，**不得内联生成维度技能**：所有维度由唯一入口 `iagent-project-skill-gen` 生成。
 
-**固定执行顺序（MUST NOT 重排）**：
-
-1. **读取扫描基线**（第 1 步已读，此处复用；须取 `projectType` 与 `signals.languages`）
-2. **项目类型判定**：基线含 `projectType` 时直接复用；缺失（旧基线 / 不可解析）时按 `src/core/project-type.ts` 的判定规则用已读信号判定一次并记 WARN。项目类型 MUST 来自确定性判定，AI MUST NOT 自行编造
-3. **取覆盖矩阵**：`resolveCoverage(projectType, apps?)` → 逐维度 `{ status, owner, focusPoints }`；类型为 `unknown` 时回退**通用维度集**（全部 `conditional`）并记 WARN，MUST NOT 阻断。`projectType=monorepo-multi-app` 时 MUST 逐个 app 判定后按 `apps` 传入取**并集**（任一 app 适用即适用；冲突取较强判定并记 WARN）；未传 `apps` 会退化为静态矩阵并记 WARN，MUST NOT 当作已按 app 判定
-4. **按执行者分派**：
-   - `frontend` 维度（`owner=frontend-skill-gen`）→ 委派 `iagent-frontend-skill-gen`
-   - `service` 维度（`owner=backend-skill-gen`）→ 委派 `iagent-backend-skill-gen`
-   - 其余 6 个维度（`owner=project-init`：`domain` / `architecture` / `data-contracts` / `integration` / `testing` / `build-release`）→ 本步骤**内联**执行
-   - `status=not-applicable` 的维度 MUST NOT 被派发，只记报告（含矩阵给出的依据）
-5. **逐维度处理**（每个维度独立走完）：证据采集 → 生成候选 → C1-C6 自检 → 已存在处理（逐份确认 + 人工域逐字保留）→ 写入
-6. **单点串行注册**：全部维度完成后由本步骤统一写 `.iagent/config.yaml` 的 `skills:` 段 —— `frontend` 维度 → frontend 组、`service` 维度 → backend 组、其余维度 → **project 组**；条目 MUST 写**裸名**（文件名主干，如 `frontend-design`，对应 `.iagent/skills/<name>.md`），MUST NOT 写路径形态（`.iagent/skills/<name>.md` 会被当成裸名拼成重复路径而读不到文件）。
-   - **写回语义**：注册 = 逐条追加、移除 = 逐条删除；均走逐行段替换，只改目标条目行，段外注释、空行与未知配置段 MUST 逐字保留；MUST NOT 重新序列化 YAML，MUST NOT 用整段替换丢弃未参与本次操作的既有条目。
-   - 注册失败记 WARN，不回滚已生成文件。
-7. **声明对账与逐份确认**（注册之后、覆盖清单之前）：
-   - 读取 `iagent skills --json` 的 `declarationAudit`：`missing` = 声明了但解析不到文件，`undeclared` = 文件存在但未声明。
-   - `missing` 非空时**逐份**呈现（角色 + 名称 + 「文件不存在」），取得选择：「移除声明」/「保留」。
-   - 「移除声明」→ 调用 `iagent skills --prune <name>`（只接受缺失声明，其余整批拒绝）；失败记 WARN 继续。
-   - 「保留」→ 声明不动，记 WARN 并写明理由。
-   - `undeclared` 非空时**仅报告**，MUST NOT 自动写入 `skills:` 段。
-   - 本子步骤 MUST NOT 删除或改写任何技能文件；「存量侧别技能 MUST NOT 删除或改写」只约束文件，不约束声明条目。
-   - 读取 `declarationAudit` 失败记 WARN 并继续，MUST NOT 中断初始化。
-8. **落盘覆盖清单**：写 `.iagent/skill-coverage.json`（结构见 `src/core/skill-coverage.ts` 的 `writeCoverage`）；写失败记 WARN 并继续
-9. **汇总报告**（见下）
-
-- **委派输入（Stage Envelope 最小输入）**：只传路径与结构化字段 —— `integration-mode: project-init` 标记、扫描基线路径、五类文档路径、`.iagent/config.yaml` 路径、输出路径、该维度的 `focusPoints`；MUST NOT 内联制品正文或蒸馏协议全文（被委派技能自带同源协议）。被委派的生成侧 MUST NOT 写 `.iagent/config.yaml`（注册归第 6 步单点承担）。
-- **并发派发**：宿主具备子代理派发能力时，两个生成侧维度同回合并发派发（MUST NOT 串行等待）；派发失败自动重试一次，仍失败 → 该维度降级内联（见下）。
-- **降级路径（非并发）**：宿主无子代理派发能力，或某维度派发重试仍失败 → 主 agent 按下方共享蒸馏协议**串行内联**执行该维度，并在报告标注「降级路径（非并发）」；降级 MUST NOT 被表述为已并发委派完成。
-- **共享蒸馏协议（全部维度适用：委派时由生成侧自带同源协议，内联时逐步执行）**：
-
-- **证据判定**：依据扫描基线 `signals` / `candidates`、五类 `docs/project/` 文档与源码实际使用证据判定该维度是否适用；依赖或 jar 的存在只作候选，MUST NOT 据此断言使用；证据不足按零猜测补扫，仍不足则该维度**不生成**并标 `not-applicable` + 探测依据（MUST NOT 造占位空壳）。
-
-- **证据采集深度（强制）**：每个维度的关注点 MUST 按下列深度采集，禁止只罗列文件名：
-  - **分层扫描**：入口（路由 / 命令 / 页面 / 定时任务）→ 业务处理 → 数据访问 → 存储，逐层给出 `文件:行` 或 `类.方法`；
-  - **字段级契约**：请求 / 参数 / 响应 / 存储字段逐字段列出名称、类型、必填性与默认值，无法确证标 `[待确认]`；
-  - **全覆盖**：被采集的类 MUST 覆盖全部方法（含 private），分支 MUST 对应真实 if/else/switch；禁止「等 / 大致 / 相关 / 一些」类概括写法；
-  - **反幻觉**：每条结论必须有代码证据；调用外部依赖或无法完全理解的逻辑标 `[待确认：原因]`，MUST NOT 猜测算法、库或表结构。
-
-- **产物形态（维度化）**：默认每个适用维度一份 `.iagent/skills/<dimension>.md`（frontmatter `phases: both`、`scope`、`dimension`、`source: distilled`）。满足任一条件时按阶段拆分：该阶段内容超约 150 行 / 设计与实现约定确有差异 → `<dimension>-design.md`（`phases: design`）+ `<dimension>-implement.md`（`phases: implement`）；单文件 MUST NOT 超过 300 行。多 app 仓库在同侧文档内按 app 分节（`## <app-dir>`），`frameworks` 逐项列出。拆分判据与结论写入报告。MUST NOT 再按「每侧一份 `<side>-design.md`」产出（该形态已退役）。
-
-- **写入前完整性自检 C1-C6**（全部通过才可写入）：
-  - C1 frontmatter 必填：`name` / `description` / `phases` / `scope` / `dimension` / `frameworks` / `source`；`name` 必须等于文件名主干；`dimension` 必须是 8 维度 id 之一且与文件名主干前缀一致；`frameworks` 为检测到的框架逐项列出（能进入该维度即已有框架证据，MUST NOT 留空）；
-  - C2 必需章节齐全：`## 框架与版本` / `## 目录与分层` / `## 维度关注点` / `## 设计规范` / `## 实现规范` / `## 约定与禁止项` / `## 证据索引` / `## 不适用项`；`## 维度关注点` 须逐条回答该维度 `focusPoints`；无内容须写「不适用 + 探测依据」，不得删章节或留空（拆分文件按 `phases` 计算：design 可把实现规范标不适用，implement 可把设计规范标不适用）；
-  - C3 每条规则行必须带证据锚点（`文件:行` / 类.方法 / `docs/project/` 章节），无证据不写入；
-  - C4 禁止占位符：`[待补充]` / `TODO` / `TBD` / `<...>`（`[待确认]` 为合法标注，不属占位符）；
-  - C5 与 `.iagent/rules/*.md` 冲突时以代码事实为准并记 WARN，冲突项在 `## 证据索引` 标注；
-  - C6 单文件超约 300 行时按关注点下沉或再拆分，禁止超长无结构文件；
-  - 自检不通过先补齐；无法补齐时 MUST NOT 写入该维度，报告列出缺失章节 / 证据 / 不适用依据。
-
-- **已存在处理**：复用逐份确认（确认重新生成 / 修改 / 跳过）与人工域标记（`<!-- 人工域:开始 -->` 与 `<!-- 人工域:结束 -->` 区间**逐字保留**，破损取保留侧——未闭合由开始标记至文末整体保留，嵌套或乱序取最外层最大连续区间）；全部跳过时正常结束。存量侧别技能（如 `frontend-design.md` / `backend-design.md`）MUST NOT 删除或改写，由覆盖复核归入 `legacy`。该禁令**只约束技能文件**；`.iagent/config.yaml` 的 `skills:` 声明条目按第 11 步声明对账逐份确认处置（缺失声明可经 `iagent skills --prune` 移除），MUST NOT 被解读为「声明永不可移除」。
-
-- **安全边界**：MUST NOT 写入凭据值（口令、密钥、令牌、连接串中的口令段，只写键名与位置），MUST NOT 写入可利用的绕过细节。
-
-- **覆盖清单**：全部维度处理完毕后 MUST 落盘 `.iagent/skill-coverage.json`（`{ version, projectType, confidence, generatedAt, dimensions: [{ id, status, path?, reason? }] }`；写法与结构见 `src/core/skill-coverage.ts` 的 `writeCoverage`）；写失败记 WARN 并继续，MUST NOT 回滚已生成文件。该文件为本机产物（随 `.iagent/` 不入库）。
-
-- **生成后自校验（写入后强制，区别于 C1-C6）**：全部维度写入完成后 MUST 运行 `iagent skills --score`（程序化时为 `iagent skills --json` 读 `validation.score`），对每份维度技能做四项**内容**核验并评分：
-  - **计数声明核对**：正文「N 个/张/条 + 文件类名词」按同行反引号内的路径或 glob 定位作用域后实算比对（多作用域取并集；定位不到作用域或名词非文件类 → 记 `skipped`）；
-  - **锚点内容核对**：取规则行内的代码标识符（含下划线 / 全大写 / 驼峰 / 数字）与锚点**范围内**的实际内容比对（中文不参与；多跳链路行任一跳命中即可）；
-  - **覆盖矩阵一致性**：维度技能集合与覆盖复核的 `expected` 集比对，检出「适用但缺文件」；
-  - **负向断言反向核实**：`MUST NOT 假定 X` 类断言，在**排除依赖目录**（`.venv` / `site-packages` / `__pycache__` / `node_modules`）后检索 X。
-  - **评分口径**：等权 `通过项 / 参与项 × 100`，`skipped` 不进分母；阈值 **90**（与 `VERIFY_THRESHOLD` 同值，MUST NOT 另立第二个数字）；全部项 `skipped` 时评分为「无法评估」，MUST NOT 报 100 分。
-  - **自校验 MUST NOT 修改产物**：它只读产物与源码给出评分与缺陷清单。
-
-- **缺陷驱动的修复循环**（评分低于阈值时）：
-  - **只重蒸馏失败维度**：MUST 只对评分 < 90 的维度重新采集证据并重写，MUST NOT 触碰得分已达标的维度（与「单维度失败隔离」同语义；全量重蒸馏会重写已正确的产物并引入新错误）；
-  - **缺陷清单即修复输入**：每份失败维度 MUST 按 `defects[]` 逐条修正（`count-mismatch` 改数字或改作用域、`anchor-content` 换锚点或改结论、`coverage-missing` 补该维度文件、`negative-assertion` 核实断言方向），修正后重跑 `iagent skills --score`；
-  - **轮次上限 3**：同一维度连续 3 轮仍 < 90 → MUST 停止循环，保留三轮中**得分最高**的一轮产物，并在报告中标注该维度未达标及残留缺陷；
-  - **全部达标即直通**：全部维度 ≥ 90 时 MUST 直接进入落盘覆盖清单与汇总报告，MUST NOT 进入循环；
-  - 修复 MUST NOT 通过放宽检查项、删除证据锚点或缩小结论范围来「凑分」。
-
-- **自校验报告（汇总报告必备）**：逐维度给出 `评分 / 100`、是否达标、参与项数、缺陷数；未达标维度 MUST 逐条列出缺陷（检查类型 / 正文行号 / 声称值 / 实际值 / 证据位置）。MUST NOT 只报「C1-C6 通过」而不报自校验结论 —— 结构齐全不等于内容正确。多轮修复后收敛的维度 MUST 记录修复轮次与最终评分。
-
-- **维度关注点（逐条采集，全部回答；无证据标「不适用 + 探测依据」）**：
-
-- **domain**（领域模型与业务规则；执行者 `project-init`；术语、核心实体、业务规则与不变量、关键状态机）
-  - 核心术语表（逐条给定义与源码锚点；无则写「无新术语」）
-  - 核心实体与聚合边界（字段级：名称 / 类型 / 必填 / 约束）
-  - 业务规则与不变量（触发条件 / 校验位置 / 违反后果）
-  - 关键状态机（状态集合 / 允许迁移 / 禁止迁移）
-  - 不可逆决策（满足三条件时提议 ADR）
-- **architecture**（架构与模块边界；执行者 `project-init`；分层、模块职责、依赖方向、接口深度与接缝）
-  - 分层结构（层名 / 目录 / 职责，逐层给目录锚点）
-  - 模块边界与依赖方向（禁止的反向依赖逐条列出）
-  - 删除测试结论：只写「删除后复杂度回升」的模块，禁止目录树罗列
-  - 接口深度与接缝（对外接口 / 可替换点 / 单适配器不算真实接缝）
-  - 高频变更模块（近期提交热点，优先写入）
-- **data-contracts**（数据与接口契约；执行者 `project-init`；存储结构、API/RPC/CLI 的请求响应契约、迁移约定）
-  - 存储结构（表/集合/文件的字段、类型、可空性、索引与约束）
-  - 数据访问方式（SQL / ORM / 文件读写，逐条给调用点）
-  - 对外契约清单（API / RPC / CLI 子命令与参数）
-  - 字段级请求/响应契约（字段 / 类型 / 必填 / 默认值 / 校验）
-  - 契约变更与迁移约定（版本策略 / 兼容规则 / 弃用流程）
-- **frontend**（前端实现；执行者 `frontend-skill-gen`；页面骨架、组件、交互、设计令牌、文案与 i18n、表格分页弹窗）
-  - 页面骨架与布局分区（页面 / 路由 / 导航方式，逐条给文件锚点）
-  - 常用组件与控件库用法（选择框 / 下拉 / 复选框 / tree / 单选框，不适用须给依据）
-  - 表格与列表（列定义 / 数据绑定 / 空态与错误态）
-  - 分页（页大小常量 / 参数形态 / 翻页重置语义）
-  - 弹窗（遮罩 / 关闭方式 / 主页面与弹窗间数据交换）
-  - 设计令牌与主题（颜色 / 间距 / 圆角，禁止硬编码）
-  - 文案与 i18n（文案真源 / 新增文案流程）
-  - 前后端交互（请求封装 / 数据获取与提交 / 错误处理）
-- **service**（服务端实现；执行者 `backend-skill-gen`；请求处理、事务、校验、鉴权落点、错误处理）
-  - 请求入口分层（控制器 / 命令 / 路由 → 业务 → 数据访问，逐层给锚点）
-  - 参数接收与校验落点（校验位置 / 方式 / 失败响应形态）
-  - 业务处理与事务边界（事务开启位置 / 回滚条件）
-  - 鉴权与权限判定落点（认证方式 / 判定位置 / 越权防护）
-  - 错误处理与错误码约定（异常类型 / 统一响应 / 日志落点）
-  - 外部依赖调用方式（超时 / 重试 / 降级）
-- **integration**（外部集成；执行者 `project-init`；三方库、HTTP/RPC/MQ/缓存/定时任务、重试与超时）
-  - 三方库清单（名称 / 版本 / 用途，只写源码确有 import 的）
-  - HTTP / RPC 出站调用（地址来源 / 超时 / 重试 / 失败处理）
-  - 消息队列 / 事件（生产与消费位置 / 幂等策略）
-  - 缓存（键设计 / 失效策略 / 一致性处理）
-  - 定时任务与批处理（触发方式 / 幂等 / 失败恢复）
-- **testing**（测试策略；执行者 `project-init`；框架、层级、fixture、mock、断言与命名约定）
-  - 测试框架与运行命令（框架 / 版本 / 收集路径）
-  - 测试层级划分（单元 / 集成 / 端到端，各自目录与命名）
-  - fixture 与测试数据（构造方式 / 隔离策略）
-  - mock 与打桩方式（框架 / 边界 / 禁止破坏真实性的做法）
-  - 断言风格与命名约定（断言库 / 用例命名）
-  - 不测清单（不可测或明确不测的区域与理由）
-- **build-release**（构建与发布；执行者 `project-init`；构建命令、环境变量类别、打包、版本与发布流程）
-  - 构建命令与产物形态（命令 / 输出目录 / 清理规则）
-  - 环境变量与配置类别（只看键名，MUST NOT 记录取值）
-  - 打包与分发（打包工具 / 产物格式 / 需要排除的内容）
-  - 版本策略（版本号来源 / 递增规则 / 变更日志）
-  - 发布流程与门禁（CI 步骤 / 必需检查 / 回滚方式）
-
-- **单维度失败隔离**：某维度失败或证据不足 → 该维度标 `not-applicable` / `failed` 并写明原因，其余维度继续完成；注册只登记成功维度。
-- **证据判定泛化**：原「单侧缺失」语义泛化为「单维度缺失」—— 单维度证据不足 MUST NOT 影响其他维度生成。
-- **汇总报告**：项目类型与置信度、逐维度状态（`generated` / `not-applicable` / `skipped` / `failed` / `legacy`）与产出文件、C1-C6 结论、设计模板清单（`frontend` 维度）、不适用项依据、覆盖复核摘要（`expected` / `missing` / `notApplicable` / `legacy` 计数）、降级与失败原因、冲突项。
-- **覆盖复核**：报告须给出 `iagent skills --json` 复核要点 —— `missing` 非空时列出缺失维度与期望路径；`legacy` 列出存量侧别技能（如 `frontend-design.md` / `backend-design.md`），MUST NOT 删除或改写它们。
+1. 运行 `iagent skills --plan --json`，把计划作为唯一维度输入（`action` / `applicability` / `focusPoints` / `targetPath`）；MUST NOT 自行推导覆盖矩阵。`not-applicable` 跳过并记依据，`generated` 不重复生成，`needs-evidence` 由生成入口按证据判定，`generate` 处理。
+2. 委派 `iagent-project-skill-gen`（`mode=delegated`、`integration-mode: project-init`，以 Stage Envelope 最小输入传计划路径与基线路径，MUST NOT 内联制品正文）。一次调用处理计划中全部待生成维度，每个维度恰好一个写入者；MUST NOT 再按维度拆给多个生成技能。入口不可用时记 WARN 并跳过技能蒸馏，其余初始化继续。
+3. **单点串行注册**：全部维度完成后，用 `iagent skills --register <names> --json` 统一登记生成入口返回的技能文件（frontend → frontend 组、service → backend 组、其余 → project 组；裸名）。CLI 负责逐条追加、逐行段替换并保留注释、空行与其他段，MUST NOT 重新序列化 YAML；注册失败记 WARN，不回滚已生成文件。
+4. **声明对账**：读取 `iagent skills --json` 的 `declarationAudit`，区分 `missing` / `undeclared`；`missing` 逐份确认「移除声明」/「保留」（移除走 `iagent skills --prune <name>`，保留记 WARN 并写明理由），`undeclared` 仅报告、MUST NOT 自动写入。读取 `declarationAudit` 失败记 WARN 并继续。本步骤只约束技能文件，不约束「存量侧别技能 MUST NOT 删除或改写」的声明条目。
+5. **覆盖清单**：运行 `iagent skills --sync-coverage --json`，由扫描基线与磁盘产物对账落盘 `.iagent/skill-coverage.json`；失败记 WARN 继续，不手工编造证据状态。
+6. **登记后自校验**：运行 `iagent skills --score --json`，覆盖刚登记的新维度；低于阈值时逐条列出缺陷与位置并报告，不在本步骤静默通过。
+7. **汇总报告**：项目类型、逐维度状态与产出文件、C1-C6 与自校验结论、设计模板清单（frontend）、不适用依据、覆盖复核摘要（expected / missing / notApplicable / legacy）、降级与失败原因。存量侧别技能只报告，MUST NOT 删除或改写。
 
 ## 参考文件（references/）
 

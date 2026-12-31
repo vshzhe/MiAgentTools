@@ -18,6 +18,7 @@ import * as path from 'node:path';
 import { getSpecVerifyProposalSkillTemplate } from '../src/core/templates/workflows/spec-verify-proposal.js';
 import { getSpecVerifyChangeSkillTemplate } from '../src/core/templates/workflows/spec-verify.js';
 import { getReviewSkillTemplate } from '../src/core/templates/workflows/review.js';
+import { getAutoWorkflowSkillTemplate } from '../src/core/templates/workflows/auto-workflow.js';
 
 const CHANGE_NAME = 'improve-verify-review';
 
@@ -153,10 +154,11 @@ describe('spec-verify-proposal：影响范围一致性检查（N3 存在性 / N5
         expect(ref?.content).toContain('MUST NOT 按 0 分拉低总分');
     });
 
-    it('存量 JSON-only 降级：SKIP + WARN 且不阻断评分（细则保留）', () => {
+    it('影响分析未触发：检查点 SKIP 且不拉低总分（细则保留）', () => {
         const template = getSpecVerifyProposalSkillTemplate();
         const ref = template.references?.find((r) => r.path === 'references/impact-consistency.md');
-        expect(ref?.content).toContain('SKIP + WARN');
+        expect(ref?.content).toContain('**SKIP**');
+        expect(ref?.content).not.toContain('JSON-only');
     });
 
     it('references/impact-consistency.md 细则条目存在且含判定矩阵三节', () => {
@@ -170,7 +172,7 @@ describe('spec-verify-proposal：影响范围一致性检查（N3 存在性 / N5
         // 处置口径与主文件一致（SKIP 排除分母 / SKIP + WARN / 语义等价）
         expect(ref?.content).toContain('从总分分母排除（不计入 triggered_count）');
         expect(ref?.content).toContain('MUST NOT 按 0 分拉低总分');
-        expect(ref?.content).toContain('SKIP + WARN');
+        expect(ref?.content).toContain('**SKIP**');
         expect(ref?.content).toContain('MUST NOT 笼统放行');
         // 主文件优先级声明（细则与主 SKILL 的冲突消解）
         expect(ref?.content).toContain('主 SKILL 正文是唯一执行顺序');
@@ -245,7 +247,7 @@ describe('spec-verify：Correctness 并入实现影响面对比（N12）', () =>
     });
 
     it('提案无影响面制品：对比检查点 SKIP + WARN 且三维度其余检查照常（BS-5）', () => {
-        expect(instructions).toContain('proposal.md 无影响面分析小节（影响分析未触发或存量 JSON-only 降级无对应字段）');
+        expect(instructions).toContain('proposal.md 无影响面分析小节（影响分析未触发）');
         expect(instructions).toContain('本对比检查点 SKIP + WARN（注明原因），三维度其余检查照常，MUST NOT 判 CRITICAL（BS-5）');
     });
 
@@ -437,12 +439,10 @@ describe('改动边界守护（D1 / D2 / D3 硬约束）', () => {
     });
 
     it('auto-workflow 维度清单经单一源渲染且维度编号未被改写（扩展不改名）', () => {
-        // 清单正文已抽到 verify-checklist.ts 单一源；auto-workflow 只引用渲染函数
-        const auto = fs.readFileSync(
-            path.join(process.cwd(), 'src', 'core', 'templates', 'workflows', 'auto-workflow.ts'),
-            'utf8'
-        );
-        expect(auto).toContain('renderVerifyChecklist()');
+        // 清单正文只在 verify-checklist.ts 维护；编排器只引用维度名
+        const auto = getAutoWorkflowSkillTemplate().instructions;
+        expect(auto).toContain('D1-D10');
+        expect(auto).toContain('B1-B7');
         // 维度编号不变：单一源仍为 D1-D10（未新增 D11+）
         const checklist = fs.readFileSync(
             path.join(process.cwd(), 'src', 'core', 'templates', 'verify-checklist.ts'),

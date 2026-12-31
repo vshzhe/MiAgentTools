@@ -11,11 +11,8 @@ import { BRANCH_ISOLATION_FULL } from '../branch-isolation.js';
 import { PROJECT_GROUNDING_FULL } from '../project-grounding.js';
 
 import {
-    GATE_SKIP_IDS,
-    LEGACY_AUTO_MODE_PARAM,
     renderDelegationModeOption,
     renderDelegationModeContract,
-    renderGateSkipOption,
 } from '../../host-orchestration/delegation-contract.js';
 
 export function getSpecProposeSkillTemplate(): SkillTemplate {
@@ -40,7 +37,7 @@ export function getSpecProposeSkillTemplate(): SkillTemplate {
 
 ---
 
-**Input**: 用户请求应包含变更名（kebab-case）或对想构建内容的描述。编排器可传 \`${renderDelegationModeOption('delegated')}\`（委派执行模式）与 \`exploration-file=<path>\`：delegated 模式下**跳过 Step 0 的用户选择提示**（直接迁移 \`exploration-file\`）、**抑制结尾规划边界停点**、**抑制自身 Phase 3 验证**（由编排器的验证超集承担），并输出**结构化回执**。默认 \`${renderDelegationModeOption('interactive')}\` 行为与既有完全一致（保留 Step 0 提示、自身 Phase 3、结尾停点）。\`iagent_spec_apply\` 的 \`${LEGACY_AUTO_MODE_PARAM}=true\` **仅**等价于门承载轴的 \`${renderGateSkipOption(GATE_SKIP_IDS)}\`，**不是** \`${renderDelegationModeOption('delegated')}\` 的等价别名（两轴不可互换）。
+**Input**: 用户请求应包含变更名（kebab-case）或对想构建内容的描述。编排器可传 \`${renderDelegationModeOption('delegated')}\`（委派执行模式）与 \`exploration-file=<path>\`：delegated 模式下**跳过 Step 0 的用户选择提示**（直接迁移 \`exploration-file\`）、**抑制结尾规划边界停点**、**抑制自身 Phase 3 验证**（由编排器的验证超集承担），并输出**结构化回执**。默认 \`${renderDelegationModeOption('interactive')}\` 行为与既有完全一致（保留 Step 0 提示、自身 Phase 3、结尾停点）。
 
 ${renderDelegationModeContract()}
 
@@ -157,7 +154,8 @@ ${renderGateWhitelistSection({ variant: 'no-gate' })}
 
 4. **按依赖关系起草制品直至 apply-ready**
    **项目现实承接（强制，起草制品前）**：读 \`references/project-grounding.md\`，运行 \`iagent knowledge --json\`；消费并独立复核 \`exploration.md\` 的 \`## 项目现实基线\`（缺失 → 自行补做 + WARN；代码为准）。产出 proposal \`## 项目约束\`（C 表 + 已核对未采用）、design \`## 项目约束落实\` / \`## 实现设计细节\`、tasks \`约定：C<n>（<复用点>）\`；每条非 \`不适用\` 约束至少映射一个任务。无知识源记「无文档知识源」，不阻断。
-   使用**宿主待办工具（可用时）**跟踪制品创建进度；无待办工具时以文字清单跟踪。制品顺序由 \`artifacts[].requires\` 决定（无待办必需依赖的制品优先）：
+
+   起草前用 \`iagent spec context --change "<name>" --phase propose --max-chars 10000 --json\` 读取探索决策与已有制品片段；只消费返回的原文与行范围，\`truncated=true\` 时按位置补读，不默认整篇加载。起草期间制品指纹变化后重新查询。使用**宿主待办工具（可用时）**跟踪制品创建进度；无待办工具时以文字清单跟踪。制品顺序由 \`artifacts[].requires\` 决定（无待办必需依赖的制品优先）：
    a. **先生成 proposal**（\`status: ready\` 时）：
       - \`iagent spec instructions proposal --change "<name>" --json\` 取 \`template\` 与 \`resolvedOutputPath\`
       - **写入 Markdown 真源**：\`resolvedOutputPath\` 即可直接写入的目标（proposal → proposal.md；specs → specs 目录；design → design.md；tasks → tasks.md），MUST NOT 再做 glob 展开或路径猜测
@@ -284,7 +282,7 @@ ${renderVerifyChecklist({ variant: 'propose-selfcheck' })}
 - 完整标签参考见 \`schemas/spec-driven/templates/tasks.md\` 模板
 
 **测试规划判定（用于 tasks.md 生成）：**
-- 逐个遍历 \`specs/**/*.md\` 的 Requirement/Scenario 块，判定每个是否可测（历史 JSON-only 变更仅只读降级）
+- 逐个遍历 \`specs/**/*.md\` 的 Requirement/Scenario 块，判定每个是否可测
 - **可测场景** → MUST 生成一个带层级 + 优先级的 \`[测试]\` 任务
 - **硬约束覆盖**：handoff \`## 硬约束\` 每行列出的约束 MUST 至少有一个 \`[测试]\` 任务覆盖（测试任务覆盖相关硬约束），其 Scenario Ref 或验证描述能与对应 Spec Requirement 对齐
 - **不可测场景**（无可验证行为的纯文档 / 配置变更）→ MUST 汇总到 \`tasks.md\` 末尾的变更级 \`## 不测清单\` 段（「已评估、无需测试」的留痕），逐条写 \`- <capability> / <Requirement> / <Scenario> — <判定依据>\`；MUST NOT 为每个不可测 Scenario 单独产出 \`[测试]\` 占位任务

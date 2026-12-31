@@ -290,9 +290,9 @@ describe('调用类白名单条目（MCP / Skill 委派 / 子代理派发）', (
             ({ template }) => /codegraph_/.test(template.instructions) || parseEntries(template.allowedTools).includes('mcp__codegraph')
         );
         // 判据自检：命中数不得为 0，否则断言静默空转
-        // 13 = 既有 10 项 + 生成侧套件（frontend/backend-skill-gen 正文含 codegraph_explore）+ spec-update
+        // 14 = 既有 10 项 + 生成侧技能（统一入口与两个维度入口）+ spec-update
         // spec-update 改为全内联后仍保留 CodeGraph 双写（偏差定位需检索实现）
-        expect(derived.length).toBe(13);
+        expect(derived.length).toBe(14);
         for (const { template } of derived) {
             expectCodegraphEntries(template);
         }
@@ -359,12 +359,10 @@ describe('调用类白名单条目（MCP / Skill 委派 / 子代理派发）', (
         const dispatching = skills.filter(({ template }) =>
             parseEntries(template.allowedTools).includes('Agent')
         );
-        // 派发技能集合（回归锁）：migration（阈值降级）、spec-bulk-archive（并行单元）、
-        // project-init（第 11 步并发派发两侧生成侧技能）与 spec-apply（条件多 agent：
-        // delegate + 单元≥3 + 文件不交叉）保留子代理派发
+        // 派发技能集合（回归锁）：migration（阈值降级）、spec-bulk-archive（并行单元）
+        // 与 spec-apply（条件多 agent）保留子代理派发；project-init 已收敛为单入口委派
         expect(dispatching.map((s) => s.commandId).sort()).toEqual([
             'migration',
-            'project-init',
             'spec-apply',
             'spec-bulk-archive',
         ]);

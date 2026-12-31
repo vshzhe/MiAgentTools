@@ -1,10 +1,7 @@
 /**
  * apply 条件多 agent 派发与并行安全边界。
  *
- * 覆盖能力 `apply-scheduling`：
- * - 条件多 agent 派发与 fail-safe 降级（4 Scenario）
- * - 批内并行写入的安全边界（2 Scenario）
- * - spec-apply 正文消费 batchPlan 与派发协议（spec-workflow-skills）
+ * 新约束：同批写集不交由调度器保证；并行派发还必须有隔离工作区。
  */
 
 import { describe, it, expect } from 'vitest';
@@ -12,50 +9,47 @@ import { getSpecApplyChangeSkillTemplate } from '../src/core/templates/workflows
 import { SUBAGENT_DISPATCH } from '../src/core/templates/tool-whitelist.js';
 
 const applySkill = getSpecApplyChangeSkillTemplate();
-// 批调度细则下沉 references/batch-scheduling.md；正文与引用合并断言
 const APPLY = [applySkill.instructions, ...(applySkill.references ?? []).map((ref) => ref.content)].join('\n');
 
 describe('条件多 agent 派发与 fail-safe 降级', () => {
-    it('Scenario: 三条件满足时按单元派发', () => {
-        expect(APPLY).toContain('宿主协商声明 `delegate`');
-        expect(APPLY).toContain('本批单元数 ≥ 3');
-        expect(APPLY).toContain('两两不相交');
+    it('Scenario: 具备宿主能力、配置和隔离工作区时才按单元派发', () => {
+        expect(APPLY).toContain('宿主声明 `delegate`');
+        expect(APPLY).toContain('apply.maxParallelSubagents` 大于 1');
+        expect(APPLY).toContain('每个单元都能建立隔离工作区');
+        expect(APPLY).toContain('workspace create');
         expect(APPLY).toContain('Stage Envelope');
         expect(APPLY).toContain('<task id> | <status> | <output file> | <public signature>');
     });
 
-    it('Scenario: 条件不满足回退内联', () => {
-        expect(APPLY).toContain('任一不满足');
+    it('Scenario: 任一条件不满足、整合冲突或回执不完整时回退内联', () => {
+        expect(APPLY).toContain('任一条件不满足');
+        expect(APPLY).toContain('整合冲突');
         expect(APPLY).toContain('立即回退内联');
-    });
-
-    it('Scenario: 派发失败回退内联（MUST NOT 重试派发）', () => {
-        expect(APPLY).toContain('MUST NOT 重试派发');
-        expect(APPLY).toContain('降级原因');
+        expect(APPLY).toContain('MUST NOT 在同一工作区并发写入');
     });
 
     it('Scenario: 派发关闭时纯内联', () => {
         expect(APPLY).toContain('maxParallelSubagents');
         expect(APPLY).toContain('缺省 1');
-        expect(APPLY).toContain('完全不派发');
+        expect(APPLY).toContain('纯内联');
     });
 
-    it('allowedTools 含 SUBAGENT_DISPATCH（正文确有派发段）', () => {
-        const skill = getSpecApplyChangeSkillTemplate();
-        expect(skill.allowedTools).toContain(SUBAGENT_DISPATCH);
+    it('allowedTools 含 SUBAGENT_DISPATCH', () => {
+        expect(applySkill.allowedTools).toContain(SUBAGENT_DISPATCH);
         expect(APPLY).toContain('派发子代理');
     });
 });
 
-describe('批内并行写入的安全边界', () => {
-    it('Scenario: 不同文件同回合写', () => {
-        expect(APPLY).toContain('写不同文件的任务 MAY 在同一回合发起');
-        expect(APPLY).toContain('MUST NOT 声称这是独立上下文的并行实现');
+describe('并行写入的安全边界', () => {
+    it('Scenario: 写集冲突通过批次先后解决，不放在同批', () => {
+        expect(APPLY).toContain('写集冲突');
+        expect(APPLY).toContain('写集两两不交');
+        expect(APPLY).not.toContain('同批但串行');
     });
 
-    it('Scenario: 同文件强制串行', () => {
-        expect(APPLY).toContain('写同一文件的任务 MUST 串行');
-        expect(APPLY).toContain('批前重叠检查');
+    it('Scenario: 无写集任务独占，不能与其他任务并行', () => {
+        expect(APPLY).toContain('无写集合的任务按独占处理');
+        expect(APPLY).toContain('独占或单任务批');
     });
 });
 
@@ -71,14 +65,15 @@ describe('spec-apply 消费确定性 batchPlan', () => {
         expect(APPLY).toContain('openspec/config.yaml` 的同名字段不再生效');
     });
 
-    it('默认内联、条件派发', () => {
+    it('默认内联、隔离是派发前提', () => {
         expect(APPLY).toContain('默认由主 agent 内联');
-        expect(APPLY).toContain('条件派发');
+        expect(APPLY).toContain('隔离条件');
     });
 
-    it('共享资源协议与 auto-mode 仍生效（既有 Scenario 回归）', () => {
+    it('共享资源协议仍生效，跳过参数已退出正文', () => {
         expect(APPLY).toContain('handoff 包');
         expect(APPLY).toContain('apply-progress.md');
-        expect(APPLY).toContain('auto-mode=true');
+        expect(APPLY).not.toContain('auto-mode');
+        expect(APPLY).not.toContain('gate-skip');
     });
 });

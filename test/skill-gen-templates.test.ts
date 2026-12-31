@@ -16,13 +16,15 @@ import {
     getBackendSkillGenSkillTemplate,
 } from '../src/core/templates/workflows/backend-skill-gen.js';
 import { getProjectInitSkillTemplate } from '../src/core/templates/workflows/project-init.js';
+import { getProjectSkillGenSkillTemplate } from '../src/core/templates/workflows/project-skill-gen.js';
 
 const frontend = getFrontendSkillGenSkillTemplate();
 const backend = getBackendSkillGenSkillTemplate();
 const projectInit = getProjectInitSkillTemplate();
+const generic = getProjectSkillGenSkillTemplate();
+const genericBody = generic.instructions;
 const frontendBody = frontend.instructions;
 const backendBody = backend.instructions;
-const initBody = projectInit.instructions;
 
 /** 抽取白名单条目（逗号分隔 + trim），供整条目精确断言 */
 function parseEntries(allowedTools: string): string[] {
@@ -119,7 +121,7 @@ describe('双态注册（独立调用自身注册 / 被委派跳过）', () => {
 
 describe('蒸馏协议共享真源（C1-C6 / 证据判定 / 产物形态）', () => {
     it('C1-C6 六项自检与必需章节清单被两模板引用', () => {
-        for (const body of [frontendBody, backendBody, initBody]) {
+        for (const body of [frontendBody, backendBody, genericBody]) {
             expect(body).toContain('写入前完整性自检 C1-C6');
             expect(body).toContain('全部通过才可写入');
             for (const section of [
@@ -212,10 +214,9 @@ describe('allowedTools 授权面', () => {
 
     it('project-init 白名单含两生成侧委派条目与子代理派发条目', () => {
         const entries = parseEntries(projectInit.allowedTools);
-        expect(entries).toContain('Skill(iagent-frontend-skill-gen)');
-        expect(entries).toContain('Skill(iagent-backend-skill-gen)');
-        expect(entries).toContain('Agent');
-        expect(entries).toContain('Task');
+        expect(entries).toContain('Skill(iagent-project-skill-gen)');
+        expect(entries).not.toContain('Agent');
+        expect(entries).not.toContain('Task');
     });
 });
 

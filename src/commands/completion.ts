@@ -76,15 +76,18 @@ const IAGENT_COMMANDS: {
     },
     {
         name: 'spec',
-        description: '规格驱动工作流（new/status/migrate/validate/conformance/instructions/archive/render/sidecar/fingerprint/sync/retire）',
+        description: '规格驱动工作流（new/status/migrate/validate/conformance/instructions/archive/render/sidecar/fingerprint/sync/retire/run/workspace/context）',
         flags: [],
-        subcommands: ['new', 'status', 'migrate', 'validate', 'conformance', 'instructions', 'archive', 'render', 'sidecar', 'fingerprint', 'sync', 'retire'],
+        subcommands: ['new', 'status', 'migrate', 'validate', 'conformance', 'instructions', 'archive', 'render', 'sidecar', 'fingerprint', 'sync', 'retire', 'run', 'workspace', 'context'],
         subcommandFlags: {
             sync: ['--change', '--dry-run', '--json'],
             retire: ['--change', '--dry-run', '--json'],
             fingerprint: ['--change', '--json'],
             conformance: ['--change', '--strict', '--rules-read', '--rules-skip', '--json'],
             validate: ['--change', '--partial', '--artifact', '--conformance', '--ready', '--json'],
+            run: ['--workflow', '--change', '--profile', '--run', '--stage', '--gate', '--path', '--branch', '--json'],
+            context: ['--change', '--phase', '--unit', '--max-chars', '--json'],
+            workspace: ['--change', '--unit', '--root', '--json'],
         },
     },
     {

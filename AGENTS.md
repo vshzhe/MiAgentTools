@@ -28,7 +28,8 @@ src/
 │   ├── knowledge.ts                  iagent knowledge（项目知识源枚举：README/CLAUDE/AGENTS/docs/project/项目技能）
 │   ├── lessons.ts                    iagent lessons（教训库：add / list / verify）
 │   ├── onboarding.ts                 init 后的引导提示
-│   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar / sync）
+│   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar / sync / run）
+│   ├── spec-run.ts                   iagent spec run（start / show / set-change / enter / complete / gate-check / approve / gate-condition / attach-handoff / attach-branch / exec / cancel）
 │   ├── doctor.ts                     iagent doctor（只读体检：配置/制品/技能/孤立产物/Git/依赖）
 │   ├── codegraph.ts                  iagent codegraph（status / cleanup：锁状态查询与陈旧锁产物清理）
 │   ├── config.ts                     iagent config（交互式 workflow 配置）
@@ -44,6 +45,8 @@ src/
 │   │   ├── registry.ts              模板注册表 + deriveCommandId 派生规则 + 指令白名单回填
 │   │   ├── tool-whitelist.ts        白名单共享常量（CodeGraph MCP 双写 / CodeGraph CLI / 派发条目 / 委派条目生成）
 │   │   ├── codegraph-protocol.ts    CodeGraph 探测顺序 + 锁阶梯单一源（两形态渲染）
+│   │   ├── change-pipeline.ts       变更流水线共享编排正文（guided / auto 策略）
+│   │   ├── run-record-protocol.ts   运行记录命令与阶段门检查的共享渲染
 │   │   ├── command-references.ts    指令引用单一源（规范形 /iagent:<id> + 按工具布局改写 + KNOWN id 派生）
 │   │   ├── derive-command.ts        spec 模板 command 压缩版派生（CMD:SKIP 标记裁剪）
 │   │   ├── prompt-gate.ts          提示门控逻辑
@@ -57,9 +60,10 @@ src/
 │   │   ├── rule-loading-protocol.ts 规则三层加载细则单一源（always/phase/on-demand 共用正文）
 │   │   ├── review-dimensions.ts    审查维度单一源（R1-R9 + P0/P1/P2 分级 + 三阶段阈值 + 适用性判定）
 │   │   ├── lessons-protocol.ts     教训协议单一源（写侧捕获 / 加载指针 / 收尾指针）
+│   │   ├── dimension-skill-gen.ts  维度技能蒸馏模板的唯一生成器（frontend/backend 入口共享）
 │   │   ├── project-grounding.ts    项目现实承接协议单一源（知识源路由 / 复用优先 / 证据表 / 四阶段职责）
-│   │   └── workflows/              技能模板（中文正文）：功能名命名的 *.ts + spec-*.ts 共 23 个模板
-│   │                               （project-init 第 11 步为编排：委派 frontend/backend-skill-gen 两侧生成）
+│   │   └── workflows/              技能模板（中文正文）：功能名命名的 *.ts + spec-*.ts 共 24 个模板
+│   │                               （project-init 第 11 步为编排：委派 project-skill-gen 统一生成）
 │   ├── permissions.ts               会话级权限载体（settings.json 的 permissions.allow 非破坏合并）
 │   ├── command-artifacts.ts         指令产物布局与归属识别单一源（namespace-dir / prefixed-file）
 │   ├── skill-id.ts                  宿主技能 ID 派生单一源（iagent_<name> → iagent-<name>）
@@ -67,6 +71,13 @@ src/
 │   ├── project-skills.ts            项目技能载体（路径解析 / frontmatter / 完整性校验单一源）
 │   ├── project-type.ts              项目类型确定性判定（纯函数：基线 → 类型 / 置信度 / 证据）
 │   ├── skill-coverage.ts            8 维度定义 + 覆盖矩阵 + 覆盖清单读写与复核
+│   ├── skill-generation-plan.ts     项目维度技能的确定性生成计划（--plan）
+│   ├── skill-contract.ts            内置技能能力契约（角色 / 阶段所有权 / 产物）
+│   ├── gate-policy.ts               质量 / 同意 / 安全三类门与自动策略预授权判定
+│   ├── pipeline/
+│   │   ├── run-state.ts             运行记录纯状态机（阶段、门审批、证据、完成/取消）
+│   │   ├── run-store.ts             运行记录落盘、公共根定位、锁与原子更新
+│   │   └── command-evidence.ts      CLI 代执行命令并记录可核对证据
 │   ├── skill-score.ts               维度技能生成后确定性自校验（计数声明 / 锚点内容 / 覆盖矩阵 / 负向断言，评分单一源）
 │   ├── codegraph-state.ts           CodeGraph 锁判定（六态）+ 陈旧锁产物清理内核（纯函数 / 可注入 fs 与存活探测）
 │   ├── command-generation/
@@ -87,7 +98,7 @@ src/
 │   │   ├── delegation-contract.ts   委派契约解析
 │   │   ├── delegation-execution.ts  委派执行策略单一源（默认 inline，fail-safe）
 │   │   ├── receipt-store.ts         阶段回执落盘单一源（pipeline 工作区 receipts/）
-│   │   └── gate-ledger.ts           门台账解析与渲染
+│   │   └── workspace.ts             流程级临时工作区路径
 │   ├── spec/                        规格驱动工作流
 │   │   ├── schema.ts               内置 spec-driven 依赖图（Markdown 输出路径）
 │   │   ├── status.ts               Markdown 状态查询（done/ready/blocked/invalid）
@@ -231,7 +242,7 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
    仍须依次 `pnpm build && pnpm generate:skills`（见第 1 条）
 10. **归档自动提交窄通道**：`iagent_spec_archive` / `iagent_spec_bulk_archive` MAY 在归档收尾自动执行本地 commit，
     但 MUST 同时满足：① 只暂存固定清单（MUST NOT `git add -A` / `git add .` / `git add openspec`）；
-    ② 推送前 MUST 经推送确认门（`destructive-change`，不可豁免、MUST NOT 被 `gate-skip` 跳过）；
+    ② 推送前 MUST 经推送确认门（`destructive-change`，不可豁免、不能被自动策略预授权）；
     ③ 提交失败 MUST NOT 阻断归档。除该窄通道外任何调用方 MUST NOT 自动 `git commit`。
     Git 相关白名单条目统一走 `tool-whitelist.ts` 的 `GIT_CLI`（`Bash(git:*)`），MUST NOT 逐模板手写。
 10.5 **worktree 分支隔离与合并**：实现期写操作落在独立 worktree `.worktrees/<name>` 与工作分支
@@ -381,6 +392,10 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   OpenCode 的指令目录是 `.opencode/commands/`（扁平 `iagent-<id>.md`），
   **MUST NOT** 退回 `.pi/commands/` 子目录；`prefixed-file` 删除只认 `iagent-` 前缀、不删承载目录
 - **宿主原生编排**（`src/core/host-orchestration/`）：共享工作流协议（阶段/回执/门/能力）与宿主适配器分离。
+- **运行记录与门分类**（`src/core/pipeline/`、`src/core/gate-policy.ts`）：阶段状态、审批与证据以 `iagent spec run` 记录为准；门分质量 / 同意 / 安全三类，自动策略只能预授权明确列出的例行同意门（当前仅 `design-confirmation`），质量与安全门不可被策略通过。阶段调用不携带 `gate-skip` / `auto-mode`；命令证据由 `run exec` 产生，执行者断言不能替代质量门证据。
+- **技能能力契约**（`src/core/skill-contract.ts`）：每个内置技能登记角色、拥有阶段与主要产物；工作流阶段的拥有者唯一。新增技能/阶段同步契约并运行 `test/skill-contract.test.ts`。
+- **兼容退出技能正文**：旧 JSON 制品与旧 ID 只由 CLI 入口适配（`legacy-artifacts.ts` / 迁移模块）处理；技能正文不写兼容分支、历史移除说明或跳过参数。需要迁移时提示 `iagent spec migrate`。
+- **变更流水线单一正文**（`src/core/templates/change-pipeline.ts`）：`workflow` / `auto-workflow` 只按策略渲染共享阶段图，不各自复制阶段步骤；阶段细节留在对应技能。
   技能正文 MUST NOT 硬编码 Claude 专属委派机制词（`经 Skill 工具` / `Agent 工具` 等）——机制由生成期按宿主渲染
   （`renderDelegate` / `adaptSkillContentForHost`）。能力缺失时 strict MUST 阻断（`evaluatePhaseTransition`），
   degradation 由 `negotiateCapabilities` 显式标记，MUST NOT 把本地执行伪装为委派完成
@@ -470,8 +485,7 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
   `src/core/skill-coverage.ts`（`domain` / `architecture` / `data-contracts` / `frontend` / `service` /
   `integration` / `testing` / `build-release`）；项目类型由 `src/core/project-type.ts` 确定性判定
   （扫描基线 v3 写入 `projectType`，v2 读取兼容 → `unknown` 回退通用维度集）；覆盖矩阵
-  `resolveCoverage(projectType)` 决定适用性与执行者（`frontend` → frontend-skill-gen、`service` →
-  backend-skill-gen、其余 6 个 → project-init 第 11 步内联；**每维度恰好一个执行者**）；`monorepo-multi-app`
+  `resolveCoverage(projectType)` 决定适用性与执行者（所有维度 `owner=project-skill-gen`；`project-init` 第 11 步只委派统一入口，**每维度恰好一个写入者**；`frontend/backend-skill-gen` 保留为维度筛选入口）；`monorepo-multi-app`
   须传入 `apps` 取各 app 判定的**并集**（任一 app 适用即适用，冲突取较强判定并记 `warnings`；未传时退化静态
   矩阵并记 WARN）；蒸馏落盘 `.iagent/skill-coverage.json`，`iagent skills --json` 输出 `coverage` 使覆盖可核对
   （`missing` WARN 不阻断、存量侧别技能归 `legacy` 不删除）。**归类判据**：以 frontmatter `dimension` 为权威，

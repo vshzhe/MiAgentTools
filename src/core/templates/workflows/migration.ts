@@ -13,6 +13,7 @@ import {
     renderCodegraphProbeOrder,
     renderCodegraphReleaseProtocol,
 } from '../codegraph-protocol.js';
+import { renderRunProtocol } from '../run-record-protocol.js';
 
 export function getMigrationSkillTemplate(): SkillTemplate {
     return {
@@ -30,7 +31,14 @@ ${GATE_PROTOCOL_PREAMBLE}
 
 ${renderGateWhitelistSection()}
 
+${renderRunProtocol()}
+
 ---
+
+**运行记录阶段映射（强制）**：开始迁移时运行 \`iagent spec run start --workflow migration --run <id>\`；Phase 1 确定变更名后运行 \`iagent spec run set-change --run <id> --name <change>\`。
+- **source-scan**（Phase 1–2）：进入前 \`run enter --stage source-scan\`；需求文档、核心功能清单与目标项目提案就绪后 \`run complete --stage source-scan --status passed\`。
+- **implement-and-check**（Phase 3–4）：Phase 3 实现门取得用户确认后运行 \`iagent spec run approve --stage implement-and-check --gate implementation-bridge\`，再 \`run enter --stage implement-and-check\`；实现、复查与修复循环收束后 \`run complete --stage implement-and-check --status passed\`。门未确认或复查未通过不得进入下一阶段。
+- 阶段状态与门以 \`run show\` 为准；现有迁移确认门照常执行，同一确认只记一次。
 
 ## Step 0: 收集迁移输入
 

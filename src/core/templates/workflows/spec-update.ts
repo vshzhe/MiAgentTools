@@ -56,7 +56,7 @@ const UPDATE_PROTOCOL_FULL = `# 修订协议参考（spec-update）
 - 来源：<三方差异定位 | 用户补充证据>
 \`\`\`
 
-- 「回归证据」是修复前后表现的唯一承载位（替代已移除的 capability-comparison.md）
+- 「回归证据」是修复前后表现的唯一承载位
 - 纯文档 / 注释类改动未补测试时，在「回归证据」行注明理由
 
 ## 3. 实现细节探索镜头（偏差定位补充检查）
@@ -97,7 +97,7 @@ ${renderGateWhitelistSection()}
 
 5. **worktree 准入 → 内联修复 → 编译与受影响测试** —— 准入见 \`references/branch-isolation.md\`：运行 \`iagent git worktree --create update-<change> --branch iagent/update-<change> --json\`（幂等；主工作区未提交改动不阻断）；成功后写 handoff \`## 分支状态\`（含 \`worktreePath\`，\`branchMode=worktree\`），后续读写与命令 cwd 以 \`worktreePath\` 为根；无 Git / 非仓库 / detached HEAD 或创建失败 → \`branchMode=none\` + WARN 在主工作区照常。**内联改码**（MUST NOT 委派 \`iagent_spec_apply\`）。验证 = 项目编译命令（\`compileCheck.command\` 优先，否则按构建描述符探测，与 \`iagent-spec-apply\` 同一口径）+ 受影响测试（\`[测试]\` 任务产出 + 变更涉及文件的既有测试）。**修复涉及行为变更时 MUST 补回归测试**（\`tasks.md\` \`[测试]\` 任务 + 测试代码）；纯文档 / 注释类免补并在 \`revision.md\` 说明理由。编译 / 测试失败 → **代码改动保留**、**制品按写前快照回滚**、暂停并报告失败命令与位置；MUST NOT 自动 \`git checkout\` / \`reset --hard\` / \`stash\`。
 
-6. **修订记录 → 自动合并并移除 worktree → 回执** —— 验证 PASS 后向变更目录**追加** \`revision.md\` 一条（问题现象 / 根因 / 修订点 / 影响制品 / 回归证据 / 来源；模板见 \`references/update-protocol.md\`）；MUST NOT 覆盖历史条目。\`branchMode=worktree\` 时验证 PASS 后自动合并并移除 worktree（\`iagent git worktree --merge <name> --into <baseBranch> --json\` → \`iagent git worktree --remove <name> --json\`；见 \`references/branch-isolation.md\`；回执带 \`mergeAuthorized\` / \`mergeResult\`，MUST NOT 写 \`## 已确认门\`；冲突暂停列清单、MUST NOT abort、不构成验证失败）。收束时输出四字段回执 \`phase: spec-update\` / \`status: ok|blocked|failed|incomplete\` / \`artifact: <变更目录>/<revision.md>\` / \`nextAllowed: <下一步允许动作>\`，MUST NOT 以会话小结替代。
+6. **修订记录 → 自动合并并移除 worktree → 回执** —— 验证 PASS 后向变更目录**追加** \`revision.md\` 一条（问题现象 / 根因 / 修订点 / 影响制品 / 回归证据 / 来源；模板见 \`references/update-protocol.md\`）；MUST NOT 覆盖历史条目。\`branchMode=worktree\` 时验证 PASS 后自动合并并移除 worktree（\`iagent git worktree --merge <name> --into <baseBranch> --json\` → \`iagent git worktree --remove <name> --json\`；见 \`references/branch-isolation.md\`；回执带 \`mergeAuthorized\` / \`mergeResult\`，MUST NOT 手改运行记录或审批；冲突暂停列清单、MUST NOT abort、不构成验证失败）。收束时输出四字段回执 \`phase: spec-update\` / \`status: ok|blocked|failed|incomplete\` / \`artifact: <变更目录>/<revision.md>\` / \`nextAllowed: <下一步允许动作>\`，MUST NOT 以会话小结替代。
 
 ## 参考资料
 

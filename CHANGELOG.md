@@ -7,7 +7,7 @@
 
 ## [Unreleased]
 
-## [5.27.0] - 2026-12-31
+## [5.29.0] - 2026-12-31
 
 ### Added
 
@@ -17,20 +17,54 @@
 
 ### Changed
 
-- **探索阶段**：新增 1.1.1.6 项目现实基线检查点；变更触及既有实现时须预读 `implement`-only 项目技能；`## 功能实现细节` 新增「复用与约定」子表与「复用点与约定」要素。
-- **提案阶段**：proposal 增加 `## 项目约束` / `### 已核对未采用`；design 增加 `## 项目约束落实` 与 `## 实现设计细节`，带代码证据或 `待建立` 约束时强制产出 design；tasks 标注 `约定：C<n>`；handoff 新增并列节 `## 项目约束` 与「项目知识要点」子节。
-- **实现与验证阶段**：apply 每批前核对约束与代码锚点并禁止绕过既有封装，记录实际调用点；verify 输出 `## 项目约束落实核对`；D2 口径补充项目约束核对（编号 / 阈值 / 公式不变）。
-- 同步回归测试、`skills/` 快照、项目文档与 AGENTS 守则。
-
-## [5.26.0] - 2026-12-29
-
-### Changed
-
+- **项目现实承接落地**：探索新增 1.1.1.6 项目现实基线检查点；proposal 增加 `## 项目约束` / `### 已核对未采用`，design 增加 `## 项目约束落实` 与 `## 实现设计细节`，tasks 标注 `约定：C<n>`，handoff 新增并列节 `## 项目约束`；apply 每批前核对约束与代码锚点；verify 输出 `## 项目约束落实核对`。
 - **探索指南与当前协议对齐**：重写 `references/exploration-guidance.md`（立场式探索 + 当前规则/技能基线、提示词门、深度分级、CodeGraph 复用、grill ≤2 批与术语批量、产物自检、功能流程图门、聚合门），移除旧 OpenSpec/旧 CodeGraph 探测描述。
 - **协议门规则按需指针**：`exploration-protocol.md` 1.1.2 / 1.5.5 移除内联 `PROMPT_GATE_FULL` / `FLOWCHART_FULL` 全文，改为共享源 + Read `references/prompt-gate.md` / `flowchart-gate.md` 指针；清理「需求发散」旧词为「影响面推理镜头」。
 - **能力级探索记忆注入增强**：多能力匹配（主题关键词 + 变更涉及文件）、要点注入（不整文件粘贴）、过时记忆仅参考、与代码事实冲突入 `## Pending` 待裁决并注明能力名/来源路径。
 - **聚合一致性门扩展**：1.6.6 增加 `## 硬约束` 来源一致性、硬约束互斥与来源决策矛盾检查（默认直通语义不变）。
-- 同步回归测试、`skills/` 快照与规格变更（`spec_explore` 冻结基线 +3 已登记）。
+- 同步回归测试、`skills/` 快照、项目文档与 AGENTS 守则。
+
+## [5.28.0] - 2026-12-30
+
+### Added
+
+- **阶段上下文查询**：新增 `iagent spec context`，按阶段和任务单元返回原文片段、行范围与指纹，超预算明确截断；`spec-propose` / `spec-apply` / `spec-verify` 改用有界上下文。
+- **隔离工作区并行**：新增 `iagent spec workspace create|inspect|integrate|discard`，按任务写集复制当前状态、校验越界与主工作区漂移后再整合，并行派发以隔离能力为前提。
+
+### Changed
+
+- **任务级批调度**：apply 按任务依赖与写集分批，写集冲突进入不同批次；缺写集、通配路径和未知依赖降为独占任务，依赖环与重复编号阻断实现。
+- **验证与审查证据**：硬错误独立于评分，PASS 需可查证据；审查发现按根因合并，未覆盖范围记为未验证。
+
+## [5.27.0] - 2026-12-30
+
+### Added
+
+- **运行记录补强**：新增 `run gate-condition`（阶段事实产生后设置条件门）、`run attach-handoff` / `run attach-branch`（登记引用）、活动阶段命令执行前预检与写入前复核；同一变更拒绝多条活跃运行。
+- **项目技能发布入口**：`iagent skills --register` 复用保序配置写入，`--validate-file` 对候选技能做确定性自校验；生成流程改为候选校验后再发布、登记与评分；`skills --plan` 会识别宿主回退目录中已存在的维度技能，避免重复生成。
+- **apply 质量证据约束**：`run exec --name compile|test` 记录带标签的 CLI 证据；`completeStage(apply, passed)` 缺少必需证据时拒绝通过，`spec-apply` 的编译 / 测试改走该入口。
+
+### Fixed
+
+- **跨阶段指纹变化导致门失效**：阶段退出门只在离开该阶段时检查并消费，进入后续阶段/完成时不再重检历史门。
+- `debug` 的 `fix-option-confirmation` 在进入 fix 前确认，避免顺序错误。
+- 门白名单按同意 / 安全语义展示；删除旧 gate-ledger 模块与 `gate-skip` / `auto-mode` 参数解析，清理相关提示词与过时的项目技能生成入口说明。
+- 引导与自动工作流共享 apply / archive 阶段定义，自动入口只覆盖实现桥门；运行记录拒绝 `auto` 与非 `auto-workflow` 的不匹配组合，并支持运行期条件门。
+
+## [5.26.0] - 2026-12-30
+
+### Added
+
+- **运行记录（`iagent spec run`）**：以版本化记录保存阶段、门审批、命令证据与进度；支持 `start` / `show` / `set-change` / `enter` / `complete` / `gate-check` / `approve` / `exec` / `cancel`，工作流不再靠手写门账本推进。
+- **门分类与技能契约**：新增质量 / 同意 / 安全三类门（自动策略只预授权 `design-confirmation`）与内置技能能力契约，校验阶段唯一所有者。
+- **项目技能生成计划与统一入口**：`iagent skills --plan [--json]` 输出适用维度、关注点、执行者与目标路径；新增 `iagent_project_skill_gen` 统一生成全部维度，`project-init` 只委派该入口，`frontend/backend-skill-gen` 保留为维度筛选入口。
+- **调试与迁移接入运行记录**：`debug` 的 `investigate / fix / verify-close` 与 `migration` 的 `source-scan / implement-and-check` 通过 `iagent spec run` 推进并记录门确认。
+
+### Changed
+
+- `workflow` / `auto-workflow` 改用共享阶段图渲染（`change-pipeline.ts`），策略差异只影响同意门与停顿；阶段步骤留在各自技能，不再互相复述。
+- `spec-apply` 的设计确认改由运行记录授权（`gate-check` / `approve`），移除 `gate-skip` / `auto-mode` 调用参数与门账本分支。
+- 技能正文移除兼容窗、历史 JSON 降级与已移除占位等历史叙述；兼容读取留在 CLI 边界。
 
 ## [5.25.0] - 2026-12-29
 
@@ -2704,7 +2738,9 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.27.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.29.0...HEAD
+[5.29.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.28.0...v5.29.0
+[5.28.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.27.0...v5.28.0
 [5.27.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.26.0...v5.27.0
 [5.26.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.24.0...v5.25.0

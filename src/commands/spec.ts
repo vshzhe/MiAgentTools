@@ -13,6 +13,9 @@
  *   iagent spec sync --change <name> [--dry-run] [--json]  delta → 主规格确定性合并（幂等，失败不写盘）
  *   iagent spec render <type> --change <name>         兼容提示（tasks.md 已是真源，不再写入）
  *   iagent spec sidecar init --change <name> [--type] [--json]  历史 JSON 骨架创建（@deprecated 兼容层）
+ *   iagent spec run <action> ...                        运行记录：阶段推进、门审批、命令证据
+ *   iagent spec context --change <name> --phase ...     按阶段 / 单元选取原文片段（预算受限）
+ *   iagent spec workspace <action> ...                  隔离工作区：create / inspect / integrate / discard
  *
  * skip_specs 语义（对齐 OpenSpec v1.1.20）：
  *   .openspec.yaml 声明 skip_specs: true 时，specs artifact 视为 skipped（满足态）；
@@ -29,6 +32,18 @@ import {
 } from '../core/spec/status.js';
 import type { ArtifactPathMap } from '../core/spec/status.js';
 import { getArtifactInstructions } from '../core/spec/instructions.js';
+import { buildSpecContext, type ContextPhase } from '../core/spec/context-view.js';
+import {
+    createIsolatedWorkspace,
+    deriveIsolatedWorkspaceMetaPath,
+    discardIsolatedWorkspace,
+    inspectIsolatedWorkspace,
+    integrateIsolatedWorkspace,
+    readIsolatedWorkspaceMeta,
+} from '../core/spec/isolated-workspace.js';
+import { deriveBatchPlan } from '../core/spec/task-plan.js';
+export { deriveBatchPlan } from '../core/spec/task-plan.js';
+import type { BatchPlan } from '../core/spec/task-plan.js';
 import { executeArchive, previewArchive } from '../core/spec/archive.js';
 import { listSubdirectories } from '../utils/file-system.js';
 import {
@@ -69,6 +84,7 @@ import {
 } from '../core/spec/retire.js';
 import { collectRuleSources } from './rules.js';
 import { computeChangeFingerprint, resolveChangeRoot } from '../core/spec/fingerprint.js';
+import { buildSpecRunCommand } from './spec-run.js';
 import type { ParsedChange } from '../core/spec/model/artifact-model.js';
 
 /** 变更状态结果类型（从 getChangeStatus 派生） */
@@ -102,6 +118,8 @@ export interface TaskListItem {
     checked: boolean;
     /** 缩进空格数（层级信息） */
     indent: number;
+    /** tasks.md 中的行号（1-based；供按行读取任务片段） */
+    line: number;
     /** 稳定任务编号（如 `1.1`）；解析不出时为 null */
     id: string | null;
     /** 类型标签（无标签时为 null） */
@@ -126,24 +144,7 @@ export interface TaskListItem {
     nodeRefs: string[];
 }
 
-/** 批计划单元 */
-export interface BatchPlanUnit {
-    /** 单元标识（取组标题或首个任务 id） */
-    id: string;
-    /** 该单元包含的任务 id */
-    tasks: string[];
-    /** 批次序号（从 1 开始） */
-    batch: number;
-    /** 是否必须串行（与本批其他单元存在文件交集） */
-    serial: boolean;
-    /** 派生依据 */
-    reason: 'group' | 'dependencies' | 'fileConflict';
-}
-
-/** 确定性批调度计划 */
-export interface BatchPlan {
-    units: BatchPlanUnit[];
-}
+export type { BatchPlan, BatchPlanUnit } from '../core/spec/task-plan.js';
 
 /** apply 阶段动态指导 */
 export interface ApplyInstruction {
@@ -192,7 +193,7 @@ const SIDECAR_INIT_TYPES: readonly string[] = ['change', 'tasks', 'all'];
 /** spec 全部已注册子命令（未知子命令诊断的候选源，与 CLI 注册一致） */
 const SPEC_SUBCOMMANDS = [
     'new', 'status', 'fingerprint', 'migrate', 'validate',
-    'conformance', 'instructions', 'archive', 'sync', 'retire', 'render', 'sidecar',
+    'conformance', 'instructions', 'archive', 'sync', 'retire', 'render', 'sidecar', 'run', 'workspace', 'context',
 ] as const;
 
 /** 按编辑距离取最近子命令（≤2 视为拼写近似；无候选返回 undefined） */
@@ -219,6 +220,169 @@ function suggestSubcommand(input: string): string | undefined {
         }
     }
     return best?.name;
+}
+
+/** 隔离工作区当前允许写入的任务单元（无效 / 独占 / 无写集都不可隔离） */
+function resolveWorkspaceUnit(
+    projectRoot: string,
+    changeName: string,
+    unitId: string,
+): { ok: true; writeSet: string[] } | { ok: false; reason: string } {
+    const result = getApplyInstructions(projectRoot, changeName);
+    if (result.batchPlan === undefined) return { ok: false, reason: '没有可调度的任务计划' };
+    if (!result.batchPlan.valid) {
+        return {
+            ok: false,
+            reason: result.batchPlan.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.message).join('；')
+                || '任务计划无效',
+        };
+    }
+    const unit = result.batchPlan.units.find((item) => item.id === unitId);
+    if (unit === undefined) return { ok: false, reason: `任务计划中不存在单元：${unitId}` };
+    if (unit.serial || unit.writeSet.length === 0) {
+        return { ok: false, reason: `任务 ${unitId} 是独占任务或没有可证明写集，不能放入隔离并行` };
+    }
+    return { ok: true, writeSet: unit.writeSet };
+}
+
+function workspaceRootOf(projectRoot: string, option: string | undefined): string {
+    const raw = option ?? path.join('.worktrees', 'isolation');
+    return path.isAbsolute(raw) ? raw : path.join(projectRoot, raw);
+}
+
+/** 注册 `spec context`：按阶段 / 任务单元选取原文片段，不生成摘要。 */
+function registerContextCommand(spec: Command): void {
+    spec.command('context')
+        .description('按阶段和任务单元返回相关 Markdown 原文片段（路径 + 行范围，受预算限制）')
+        .requiredOption('--change <name>', '变更名')
+        .requiredOption('--phase <phase>', 'propose | apply | verify | review')
+        .option('--unit <id>', '任务单元 id（apply 阶段必填）')
+        .option('--max-chars <n>', '返回片段的内容字符预算', (value) => Number(value))
+        .option('--json', '以 JSON 输出')
+        .action((options: { change: string; phase: string; unit?: string; maxChars?: number; json?: boolean }) => {
+            const phases: readonly ContextPhase[] = ['propose', 'apply', 'verify', 'review'];
+            if (!phases.includes(options.phase as ContextPhase)) {
+                console.error(`未知阶段：${options.phase}（合法值：${phases.join(' / ')}）`);
+                process.exitCode = 1;
+                return;
+            }
+            try {
+                const result = buildSpecContext({
+                    projectRoot: process.cwd(),
+                    changeName: options.change,
+                    phase: options.phase as ContextPhase,
+                    ...(options.unit === undefined ? {} : { unit: options.unit }),
+                    ...(options.maxChars === undefined ? {} : { maxChars: options.maxChars }),
+                });
+                console.log(JSON.stringify(result, null, 2));
+            } catch (error) {
+                console.error((error as Error).message);
+                process.exitCode = 1;
+            }
+        });
+}
+
+/** 注册 `spec workspace`：隔离工作区的创建、检查、整合与丢弃 */
+function registerWorkspaceCommands(spec: Command): void {
+    const workspace = spec.command('workspace')
+        .description('任务单元的隔离工作区（复制当前状态 / 写集检查 / 校验后整合）');
+
+    workspace.command('create')
+        .requiredOption('--change <name>', '变更名')
+        .requiredOption('--unit <id>', '任务单元 id')
+        .option('--root <dir>', '隔离工作区根目录（默认 .worktrees/isolation）')
+        .option('--reuse', '复用已存在且元数据一致的工作区')
+        .option('--json', '以 JSON 输出')
+        .action((options: { change: string; unit: string; root?: string; reuse?: boolean; json?: boolean }) => {
+            const projectRoot = process.cwd();
+            const unit = resolveWorkspaceUnit(projectRoot, options.change, options.unit);
+            if (!unit.ok) {
+                if (options.json) console.log(JSON.stringify({ ok: false, reason: unit.reason }, null, 2));
+                else console.error(unit.reason);
+                process.exitCode = 1;
+                return;
+            }
+            const result = createIsolatedWorkspace({
+                sourceRoot: projectRoot,
+                workspaceRoot: workspaceRootOf(projectRoot, options.root),
+                changeName: options.change,
+                unitId: options.unit,
+                writeSet: unit.writeSet,
+                reuse: options.reuse,
+            });
+            if (options.json) console.log(JSON.stringify(result, null, 2));
+            else if (result.ok) console.log(`隔离工作区：${result.workspacePath}`);
+            else console.error(result.reason ?? '创建失败');
+            if (!result.ok) process.exitCode = 1;
+        });
+
+    workspace.command('inspect')
+        .requiredOption('--change <name>', '变更名')
+        .requiredOption('--unit <id>', '任务单元 id')
+        .option('--root <dir>', '隔离工作区根目录（默认 .worktrees/isolation）')
+        .option('--json', '以 JSON 输出')
+        .action((options: { change: string; unit: string; root?: string; json?: boolean }) => {
+            const projectRoot = process.cwd();
+            const metaPath = deriveIsolatedWorkspaceMetaPath(
+                workspaceRootOf(projectRoot, options.root), options.change, options.unit,
+            );
+            const result = inspectIsolatedWorkspace(metaPath);
+            if (options.json) console.log(JSON.stringify(result, null, 2));
+            else if (result.ok) {
+                console.log(`改动 ${result.changes.length}，写集外 ${result.outsideScope.length}`);
+                for (const change of result.changes) console.log(`  ${change.kind} ${change.path}`);
+            } else console.error(result.reason ?? '检查失败');
+            if (!result.ok) process.exitCode = 1;
+        });
+
+    workspace.command('integrate')
+        .requiredOption('--change <name>', '变更名')
+        .requiredOption('--unit <id>', '任务单元 id')
+        .option('--root <dir>', '隔离工作区根目录（默认 .worktrees/isolation）')
+        .option('--json', '以 JSON 输出')
+        .action((options: { change: string; unit: string; root?: string; json?: boolean }) => {
+            const projectRoot = process.cwd();
+            const metaPath = deriveIsolatedWorkspaceMetaPath(
+                workspaceRootOf(projectRoot, options.root), options.change, options.unit,
+            );
+            const meta = readIsolatedWorkspaceMeta(metaPath);
+            const current = resolveWorkspaceUnit(projectRoot, options.change, options.unit);
+            let result;
+            if (meta === null) {
+                result = { ok: false, integrated: [], conflicts: [], outsideScope: [], reason: '隔离工作区不存在' };
+            } else if (!current.ok) {
+                result = { ok: false, integrated: [], conflicts: [], outsideScope: [], reason: current.reason };
+            } else if (JSON.stringify([...current.writeSet].sort()) !== JSON.stringify([...meta.writeSet].sort())) {
+                result = { ok: false, integrated: [], conflicts: [], outsideScope: [], reason: '任务写集已变化，拒绝整合旧工作区' };
+            } else {
+                result = integrateIsolatedWorkspace(metaPath);
+            }
+            if (options.json) console.log(JSON.stringify(result, null, 2));
+            else if (result.ok) console.log(`已整合 ${result.integrated.length} 个文件`);
+            else {
+                console.error(result.reason ?? '整合失败');
+                for (const file of result.conflicts) console.error(`  漂移：${file}`);
+                for (const file of result.outsideScope) console.error(`  越界：${file}`);
+            }
+            if (!result.ok) process.exitCode = 1;
+        });
+
+    workspace.command('discard')
+        .requiredOption('--change <name>', '变更名')
+        .requiredOption('--unit <id>', '任务单元 id')
+        .option('--root <dir>', '隔离工作区根目录（默认 .worktrees/isolation）')
+        .option('--json', '以 JSON 输出')
+        .action((options: { change: string; unit: string; root?: string; json?: boolean }) => {
+            const projectRoot = process.cwd();
+            const metaPath = deriveIsolatedWorkspaceMetaPath(
+                workspaceRootOf(projectRoot, options.root), options.change, options.unit,
+            );
+            const result = discardIsolatedWorkspace(metaPath);
+            if (options.json) console.log(JSON.stringify(result, null, 2));
+            else if (result.ok) console.log('已丢弃隔离工作区');
+            else console.error(result.reason ?? '丢弃失败');
+            if (!result.ok) process.exitCode = 1;
+        });
 }
 
 /** 构造 spec 子命令组（挂到主 program 上） */
@@ -358,10 +522,13 @@ export function buildSpecCommand(): Command {
         .description('获取 artifact 生成指令与模板（proposal / specs / design / tasks），或 apply 阶段上下文（artifact-id=apply）')
         .requiredOption('--change <name>', '目标变更名')
         .option('--json', '以 JSON 输出（供程序处理）')
-        .action((artifactId: string, options: { change: string; json?: boolean }) => {
+        .option('--brief', 'apply 阶段仅输出进度与批计划，不内联全部任务正文（配合按行读取）')
+        .action((artifactId: string, options: { change: string; json?: boolean; brief?: boolean }) => {
             // apply 分支：返回 apply 阶段上下文（contextFiles / progress / taskList / instruction）
             if (artifactId === 'apply') {
-                const result = getApplyInstructions(process.cwd(), options.change);
+                const result = options.brief === true
+                    ? getApplyBriefInstructions(process.cwd(), options.change)
+                    : getApplyInstructions(process.cwd(), options.change);
                 console.log(JSON.stringify(result, null, 2));
                 return;
             }
@@ -585,6 +752,10 @@ export function buildSpecCommand(): Command {
                 process.exitCode = 1;
             }
         });
+
+    spec.addCommand(buildSpecRunCommand());
+    registerWorkspaceCommands(spec);
+    registerContextCommand(spec);
 
     // 组级兜底：未知 / 缺失子命令 → 统一诊断（带最近候选与 --help 指引），而非 Commander 裸报错。
     // 注意：allowUnknownOption 会让 Commander 把未知子命令当作多余参数吞掉，因此两层都要接：
@@ -1346,6 +1517,9 @@ export function getApplyInstructions(projectRoot: string, changeName: string): A
     if (conflict) {
         state = 'blocked';
         text = '检测到 skip_specs 声明与 specs/ 下文件共存。请先解决冲突（删除 specs/ 下文件 或 移除 skip_specs 声明）后再进入实现。';
+    } else if (batchPlan !== undefined && !batchPlan.valid) {
+        state = 'blocked';
+        text = `任务计划无效：${batchPlan.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.message).join('；') || '存在无法调度的任务'}。请先修正 tasks.md 的依赖后再进入实现。`;
     } else if (missingDeps.length > 0) {
         state = 'blocked';
         text = `依赖未满足：${missingDeps.join('、')}。请先完成对应 artifact（使用 iagent spec instructions <artifact-id> --change ${changeName}）再进入实现。`;
@@ -1380,6 +1554,27 @@ export function getApplyInstructions(projectRoot: string, changeName: string): A
     };
 }
 
+/** apply 阶段精简视图：不内联整份任务正文与制品状态，执行时按 unit.line 读取任务片段。 */
+export interface ApplyInstructionsBrief {
+    changeName: string;
+    changeRoot: string;
+    progress: ApplyInstructionsResult['progress'];
+    batchPlan?: BatchPlan;
+    instruction: ApplyInstruction;
+}
+
+/** 获取 apply 阶段精简上下文（配合 `--brief` 与 tasks.md 按行读取）。 */
+export function getApplyBriefInstructions(projectRoot: string, changeName: string): ApplyInstructionsBrief {
+    const result = getApplyInstructions(projectRoot, changeName);
+    return {
+        changeName: result.changeName,
+        changeRoot: result.changeRoot,
+        progress: result.progress,
+        batchPlan: result.batchPlan,
+        instruction: result.instruction,
+    };
+}
+
 /** 解析 tasks.md 为 apply 阶段任务列表；历史 tasks.json 仅保留读取兼容。 */
 function parseTaskList(changeRoot: string): TaskListItem[] {
     const tasksFile = path.join(changeRoot, 'tasks.md');
@@ -1389,6 +1584,7 @@ function parseTaskList(changeRoot: string): TaskListItem[] {
             text: task.rawLine,
             checked: task.checked,
             indent: task.indent,
+            line: task.line,
             id: task.id,
             kind: normalizeKind(task.kind),
             testLevel: normalizeTestLevel(task.testLevel),
@@ -1411,6 +1607,7 @@ function parseTaskList(changeRoot: string): TaskListItem[] {
             text: `- [${task.status === 'done' ? 'x' : ' '}] [${task.label ?? ''}] ${task.id ?? ''} ${task.description ?? ''}`,
             checked: task.status === 'done',
             indent: 0,
+            line: 1,
             id: task.id ?? null,
             kind: normalizeKind(task.label),
             testLevel: null,
@@ -1443,104 +1640,4 @@ function normalizePriority(priority: string | undefined): TaskListItem['priority
     return priority === 'P0' || priority === 'P1' || priority === 'P2' ? priority : null;
 }
 
-/**
- * 确定性批调度派生（纯函数）。
- *
- * 规则：
- * - 单元聚合按 `group`（无 group 时单任务成单元）；
- * - 批次依据任务 `依赖:` 边（同一单元内取最大批次 + 1）与**文件集合冲突**
- *   （同批两个单元 `files` 有交集 → 串行约束，后者顺延仍同批但标 `serial`）；
- * - 无任何依赖与文件信息时，每个单元单独成批并标 `serial`（不推断并行）。
- *
- * @param taskList - 已解析的结构化任务列表
- * @returns 批计划；无任务时返回 `undefined`（字段缺省）
- */
-export function deriveBatchPlan(taskList: readonly TaskListItem[]): BatchPlan | undefined {
-    const tasks = taskList.filter((task) => task.id !== null);
-    if (tasks.length === 0) return undefined;
 
-    // 1) 按 group 聚合为单元（无 group 的单任务成单元）
-    const unitOfGroup = new Map<string, BatchPlanUnit>();
-    const units: BatchPlanUnit[] = [];
-    for (const task of tasks) {
-        const key = task.group ?? `__task__${task.id}`;
-        let unit = unitOfGroup.get(key);
-        if (unit === undefined) {
-            unit = { id: key, tasks: [], batch: 1, serial: false, reason: task.group !== null ? 'group' : 'dependencies' };
-            unitOfGroup.set(key, unit);
-            units.push(unit);
-        }
-        if (task.id !== null) unit.tasks.push(task.id);
-    }
-
-    const taskBatch = new Map<string, number>();
-    const hasDependencyInfo = tasks.some((task) => task.dependencies.length > 0);
-    const hasFileInfo = tasks.some((task) => task.files.length > 0);
-
-    // 2) 依赖边：不动点迭代（单元声明顺序与依赖方向可能相反，单趟会漏判）。
-    //    第 0 轮只建立基线批次（依赖尚未进入 taskBatch，无法传播），之后逐轮传播
-    //    直至稳定；上限为 units.length 轮（循环依赖时批次有界，不无限增长）。
-    for (let pass = 0; pass < units.length; pass += 1) {
-        // 快照本轮开始时的 taskBatch，避免同轮内后处理单元污染先处理单元的判定
-        const snapshot = new Map(taskBatch);
-        let changed = false;
-        for (const unit of units) {
-            let batch = 1;
-            for (const id of unit.tasks) {
-                const task = tasks.find((item) => item.id === id);
-                for (const dep of task?.dependencies ?? []) {
-                    batch = Math.max(batch, (snapshot.get(dep) ?? 0) + 1);
-                }
-            }
-            if (unit.batch !== batch) {
-                unit.batch = batch;
-                changed = true;
-            }
-            for (const id of unit.tasks) taskBatch.set(id, batch);
-        }
-        // 第 0 轮仅为基线，不能据「无变化」提前退出（传播尚未开始）
-        if (pass > 0 && !changed) break;
-    }
-
-    // 3) 文件冲突：同批单元文件交集 → 标 serial
-    if (hasFileInfo) {
-        const byBatch = new Map<number, BatchPlanUnit[]>();
-        for (const unit of units) {
-            const list = byBatch.get(unit.batch) ?? [];
-            list.push(unit);
-            byBatch.set(unit.batch, list);
-        }
-        for (const list of byBatch.values()) {
-            const fileSets = list.map((unit) => {
-                const files = new Set<string>();
-                for (const id of unit.tasks) {
-                    const task = tasks.find((item) => item.id === id);
-                    for (const file of task?.files ?? []) files.add(file.replaceAll('\\', '/'));
-                }
-                return files;
-            });
-            for (let i = 0; i < list.length; i += 1) {
-                for (let j = i + 1; j < list.length; j += 1) {
-                    const overlap = [...fileSets[i]].some((file) => fileSets[j].has(file));
-                    if (overlap) {
-                        list[i].serial = true;
-                        list[j].serial = true;
-                        if (list[i].reason === 'group') list[i].reason = 'fileConflict';
-                        if (list[j].reason === 'group') list[j].reason = 'fileConflict';
-                    }
-                }
-            }
-        }
-    }
-
-    // 4) 无任何依赖与文件信息：每单元单独成批并标串行（不推断并行）
-    if (!hasDependencyInfo && !hasFileInfo) {
-        units.forEach((unit, index) => {
-            unit.batch = index + 1;
-            unit.serial = true;
-            if (unit.reason === 'group') unit.reason = 'dependencies';
-        });
-    }
-
-    return { units };
-}

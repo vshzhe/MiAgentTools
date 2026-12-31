@@ -110,11 +110,8 @@ export const ORCHESTRATION_DELEGATIONS: Readonly<Record<string, readonly string[
  * `allowedTools` 只承载「委派目标」，不承载参数；参数表 MUST 与模板正文的委派语句
  * 同源同值，未声明的目标 MUST NOT 被填充任何模式参数。
  *
- * **门账本通道（变更 improve-delegation-gate-ledger / D6）**：父级确认门后把门承载 id
- * 写入 handoff 包的 `## 已确认门` 段，被委派方在 `gate-skip` 丢失时据此兜底。账本路径由
- * change-name 确定性派生（`gateLedgerPath(changeName)` = `.openspec-tmp/pipeline-<change>/handoff-pack.md`），
- * MUST NOT 作为委派参数键传入 —— 参数表仍只有 `mode` / `gate-skip` 两轴（`auto-mode` 为兼容写法），
- * `resolveDelegationContract` 的 `KNOWN_PARAMS` MUST NOT 新增账本键。
+ * 门授权归运行记录，不再作为委派参数传递。参数表只保留执行归属（`mode`）；
+ * 旧参数解析器仅用于入口兼容，不出现在新模板的委派表中。
  */
 export const DELEGATION_PARAMETERS: Readonly<
     Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>
@@ -122,12 +119,12 @@ export const DELEGATION_PARAMETERS: Readonly<
     workflow: {
         'spec-explore': { mode: 'delegated' },
         'spec-propose': { mode: 'delegated' },
-        'spec-apply': { 'gate-skip': 'design-confirmation' },
+        'spec-apply': { mode: 'delegated' },
     },
     'auto-workflow': {
         'spec-explore': { mode: 'delegated' },
         'spec-propose': { mode: 'delegated' },
-        'spec-apply': { 'gate-skip': 'design-confirmation' },
+        'spec-apply': { mode: 'delegated' },
     },
 };
 
@@ -168,7 +165,7 @@ export const CONDITIONAL_DELEGATIONS: Readonly<Record<string, readonly string[]>
     // 故既无无条件委派也无条件委派缺口
     // project-init：委派 feature-doc 生成文档，不可得时正文已声明自行扫描（降级路径）；
     // 委派两侧生成侧技能蒸馏，派发失败重试仍失败时正文已声明该侧内联降级（降级路径）。
-    'project-init': ['feature-doc', 'frontend-skill-gen', 'backend-skill-gen'],
+    'project-init': ['feature-doc', 'project-skill-gen'],
     migration: [],
 };
 

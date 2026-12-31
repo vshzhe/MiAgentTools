@@ -181,9 +181,9 @@ describe('4. debug 排查期 grill 纸迹纪律（N7 / N9）', () => {
 });
 
 describe('5. CONTEXT.md 多写入者漂移防护（N7 / N16）', () => {
-    const WRITERS = [EXPLORE, DEBUG, ARCHIVE, BULK, WORKFLOW, PROPOSE];
+    const WRITERS = [EXPLORE, DEBUG, ARCHIVE, BULK, PROPOSE];
 
-    it('六处写入者均先读 CONTEXT.md 再写', () => {
+    it('各处写入者均先读 CONTEXT.md 再写', () => {
         for (const name of WRITERS) {
             const text = corpus(name);
             expect(text, `${name} 缺先读后写`).toContain('先读');
@@ -270,8 +270,6 @@ describe('6. 决策可追溯（D<n>）与 handoff 硬约束（N14 / N15）', () 
 
 describe('7. spec-bulk-archive a.5 / a.6（N16）', () => {
     const bulk = body(BULK);
-    const a6Start = bulk.indexOf('a.6 **（已移除）**');
-    const a6 = bulk.slice(a6Start, bulk.indexOf('b. **执行归档**'));
 
     it('a.5 取词口径收窄：只同步 exploration.md 术语表', () => {
         expect(bulk).toContain('只同步');
@@ -294,12 +292,10 @@ describe('7. spec-bulk-archive a.5 / a.6（N16）', () => {
         expect(bulk).toContain('MUST NOT 从制品正文创建');
     });
 
-    it('a.6 已移除：无只读报告、无需求文档分支', () => {
-        expect(a6Start).toBeGreaterThanOrEqual(0);
-        expect(a6).toContain('整体移除');
-        expect(a6).toContain('不再读取');
-        expect(a6).not.toContain('需求文档：已存在');
-        expect(a6).not.toContain('需求文档：缺失');
+    it('不保留 a.6 历史占位或需求文档分支', () => {
+        expect(bulk).not.toContain('a.6 **（已移除）**');
+        expect(bulk).not.toContain('需求文档：已存在');
+        expect(bulk).not.toContain('需求文档：缺失');
     });
 });
 

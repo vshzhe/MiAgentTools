@@ -66,7 +66,8 @@ describe('编排技能消费测试与一致性证据', () => {
         expect(body).toContain('.openspec-tmp/pipeline-<change-name>/test-report.md');
         expect(body).toContain('.openspec-tmp/pipeline-<change-name>/conformance-report.md');
         expect(body).toContain('.openspec-tmp/pipeline-<change-name>/review-report.md');
-        expect(body).toContain('MUST NOT 自动归档');
+        expect(body).toContain('归档确认门是安全门');
+        expect(body).toContain('阻断归档');
     });
 
     it('workflow 归档桥读取三证据', () => {

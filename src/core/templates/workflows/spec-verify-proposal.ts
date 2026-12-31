@@ -190,7 +190,6 @@ const IMPACT_CONSISTENCY_FULL = `# 影响范围一致性检查细则（提案验
 
 - 判定以**小节标题锚点**为准；语义等价标题（不同措辞指向同一内容）MAY 计为存在，MUST 能指出对应之处，拿不准标「待验证」且 MUST NOT 据此判 FAIL
 - 生成侧来源：三制品由 workflow / auto-workflow 影响分析产出；独立 \`iagent-spec-propose\` 路径可能无影响面小节 —— 属「影响分析未触发」，合法 SKIP
-- 存量 JSON-only 降级（Markdown 缺失且仅有历史 \`change.json\` / \`tasks.json\`）→ SKIP + WARN，不阻断评分，验证报告注明
 
 ## 2. 对齐核查规则（N5）
 
@@ -210,7 +209,6 @@ const IMPACT_CONSISTENCY_FULL = `# 影响范围一致性检查细则（提案验
 | 三制品均存在且全部对齐 | 影响范围一致性 PASS；D2/D3 评分计入该结论（报告标注各制品对齐状态） |
 | 三制品均存在但任一脱节 | 计入评分 **FAIL**，逐条列出偏差模块 |
 | 任一制品缺失（影响分析未触发） | 检查点 **SKIP**，从总分分母排除（不计入 triggered_count），MUST NOT 按 0 分拉低总分、MUST NOT 判 FAIL |
-| 存量 JSON-only 降级 | **SKIP + WARN**（注明降级原因），验证报告注明该处置 |
 
 - 缺失处置与 D10 缺失处理（SKIP 排除分母）同构：缺失向后兼容，脱节才惩罚
 - 本检查点为**只读评分**（本技能无 Write/Edit），修复建议仅呈现给调用方，由 propose 阶段或用户处置
@@ -241,7 +239,6 @@ ${renderGateWhitelistSection()}
 ## 执行方式与复验（强制）
 
 - 默认由**主 agent 内联**执行，回执声明 executionMode=inline / independence=self（self 记 WARN；可信度由逐项检查清单 + 每条 \`文件:行\` 证据 + 报告落盘承担，MUST NOT 要求非作者）。**无证据的结论 MUST NOT 计入通过**。
-- 兼容窗内旧的 subagent 回执记 deprecation WARN 并允许推进（下个 major 收紧为仅 inline）。
 - 回执 SHALL 含 executionMode / independence / readScope / dependsOn；inline 阶段不要求 delegate。
 - **增量复验**：FAIL 修复后在同一主上下文按 fixDiff + 上轮 reportPath + 检查清单增量重跑；禁止新开验证代理或全量重读；禁止以 resume 充当复验（contextReplay=true 记 WARN）。
 
@@ -268,7 +265,6 @@ ${renderGateWhitelistSection()}
 - \`specs/**/*.md\`：Requirement（\`### Requirement:\`）+ Scenario（\`#### Scenario:\` / WHEN / THEN）
 - \`tasks.md\`（变更目录根）—— 带 \`specRef\` 与流程图节点标注的任务条目
 
-**存量 JSON 降级（WARN，仅存量 / 已归档变更）**：若 Markdown 制品缺失且仅有历史 \`change.json\` / \`tasks.json\`，记录 WARN（"Markdown 制品缺失 —— 降级为历史 JSON 解析"）并只读读取。对新变更而言，Markdown 是唯一真源。降级非阻断，但 MUST 在验证报告中注明。
 
 ---
 
