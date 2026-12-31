@@ -210,7 +210,7 @@ describe('就绪门第 5 判定（影响承接）', () => {
     it('Scenario: 判定 id 保持稳定', () => {
         const result = buildReadiness(model(proposal(IMPACT_OK)), { created: '2099-01-01' });
         expect(result.checks.map((item) => item.id)).toEqual([
-            'structure', 'coverage', 'anchors', 'capabilities', 'divergence',
+            'structure', 'coverage', 'anchors', 'capabilities', 'divergence', 'project-grounding',
         ]);
         expect(result.checks.find((item) => item.id === 'divergence')?.label).toBe('影响承接');
     });

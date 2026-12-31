@@ -231,8 +231,9 @@ describe('6. 决策可追溯（D<n>）与 handoff 硬约束（N14 / N15）', () 
         expect(text).toContain('重排');
     });
 
-    it('spec / design 在约束处标注 (D<n>)', () => {
-        expect(body(PROPOSE)).toContain('(D<n>)');
+    it('spec 标注 (探索 D<n>)、design 标注 (DD<n>)', () => {
+        expect(body(PROPOSE)).toContain('(探索 D<n>)');
+        expect(body(PROPOSE)).toContain('(DD<n>)');
     });
 
     it('[测试] 任务覆盖相关硬约束', () => {
@@ -482,5 +483,23 @@ describe('12. 探索分析精炼2：深度分级触发与决策证据链（impro
         expect(text).toContain('硬约束来源');
         expect(text).toContain('Pending 呈现');
         expect(text).toContain('流程图-实现细节一致性');
+    });
+});
+
+describe('13. 探索分析精炼3：能力记忆冲突与硬约束聚合门（improve-explore-analysis-refine3）', () => {
+    it('过时记忆仅参考、与代码冲突入 Pending 不静默采信', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('标有 `已过时（由 <change-name> 取代）` 的段落仅作历史参考');
+        expect(text).toContain('历史结论与当前代码事实冲突时，MUST 写入 `## Pending > ### Unresolved Decisions` 待用户裁决');
+        expect(text).toContain('MUST NOT 静默采信');
+    });
+
+    it('聚合门检查硬约束来源/互斥/与决策矛盾且硬冲突暂停', () => {
+        const text = corpus(EXPLORE);
+        expect(text).toContain('硬约束一致性检查（扩展）');
+        expect(text).toContain('每条 `source: D<n>` MUST 指向存在且语义一致的 `## Decisions` 条目');
+        expect(text).toContain('检查硬约束之间是否互斥');
+        expect(text).toContain('硬约束与来源决策是否矛盾');
+        expect(text).toContain('发现硬冲突按第 5 条处理（暂停呈现）');
     });
 });

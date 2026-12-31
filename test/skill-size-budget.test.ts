@@ -194,27 +194,33 @@ describe('字符预算的密度护栏定位（skill-size-budget-relax）', () =>
         //     与 enhance-review-stack-adaptation 合并后 auto_workflow 实测 17817、spec_propose 20738
         //   - 2026-12-29 improve-explore-analysis-followup：spec_propose +175（Step 0.7 增加 Exploration Depth
         //     最小只读消费指针；来自 tasks 2.3 的规格依据功能新增，主文件最小增量）
-        //   - 2026-12-31 worktree-create-recovery：iagent_debug +356 / iagent_spec_apply +345
+        //   - 2026-12-29 improve-explore-analysis-refine3：spec_explore +3（清理旧词「需求发散」为「影响面推理镜头」；
+        //     来自 tasks 2.1 的规格依据功能新增，主文件最小增量）
+        //   - 2026-12-31 add-project-grounding：spec_explore +13 / spec_propose +956 /
+        //     spec_verify +485 / spec_verify_proposal +241 / auto_workflow +34
+        //     （项目现实承接：知识源路由、约束表、handoff 传播与 D2 约束核对；
+        //     来自新增能力规格，细节下沉 references/project-grounding.md 后主文件最小增量）
+        //   - 2026-12-31 worktree-create-recovery：iagent_debug +390 / iagent_spec_apply +422
         //     （worktree 准入：失败 MUST 输出 code/reason/hint、状态字段判定、工作根优先
         //     worktreeAbsolutePath；来自 worktree 创建失败加固的规格依据功能新增，主文件最小增量）
         const FROZEN: Record<string, number> = {
-            iagent_debug: 21303,
-            iagent_spec_apply: 20701,
+            iagent_debug: 21337,
+            iagent_spec_apply: 20778,
             iagent_project_init: 22419,
-            iagent_spec_propose: 20913,
+            iagent_spec_propose: 21927,
             iagent_spec_archive: 21213,
             iagent_spec_bulk_archive: 20069,
             iagent_workflow: 19838,
-            iagent_auto_workflow: 17817,
-            iagent_spec_verify_proposal: 14363,
+            iagent_auto_workflow: 17851,
+            iagent_spec_verify_proposal: 14613,
             iagent_feature_doc: 12737,
             iagent_migration: 12796,
             iagent_proposal_review: 12961,
-            iagent_spec_verify: 11077,
+            iagent_spec_verify: 11562,
             iagent_migration_check: 10560,
             iagent_requirement_doc: 10302,
             iagent_svn_commit: 9401,
-            iagent_spec_explore: 9357,
+            iagent_spec_explore: 9373,
             iagent_test: 10717,
             iagent_review: 8607,
             iagent_frontend_skill_gen: 7450,
@@ -310,7 +316,7 @@ describe('探索协议渐进披露拆分（improve-explore-analysis-refine2）',
         expect(refs.get('references/exploration-codegraph.md')).toContain('1.2.2.5 探索深度分级');
         expect(refs.get('references/exploration-codegraph.md')).toContain('### 1.2.3 CodeGraph 深度分析');
         expect(explore.instructions.split('\n').length).toBe(164);
-        expect(explore.instructions.length).toBe(8482);
+        expect(explore.instructions.length).toBe(8498);
         const content = generateSkillContent(explore, 'snapshot').fileContent;
         expect(content.split('\n').length).toBeLessThanOrEqual(250);
     });

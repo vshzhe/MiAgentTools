@@ -1,7 +1,7 @@
 /**
  * 提案就绪门（`spec-readiness-gate`）。
  *
- * 确定性组合校验（纯函数、无 I/O —— 证据由调用方注入），五类判定：
+ * 确定性组合校验（纯函数、无 I/O —— 证据由调用方注入），六类判定：
  *   1. 结构完整：四类制品存在且无 error 级诊断；
  *   2. 覆盖完整：每个 Requirement 有承接任务、每个 Scenario 有 [测试] 任务；
  *   3. 锚点齐备：影响面三锚点存在且非空；
@@ -24,14 +24,22 @@ import { VERIFY_ANCHORS, ANCHOR_ARTIFACTS } from './anchors.js';
 import { IMPACT_FILES_ANCHOR, IMPACT_HANDOFF_ANCHOR } from '../../templates/divergence.js';
 import { findImpactHandoffGaps } from './divergence-check.js';
 import { indexUntestedList, parseUntestedList } from '../parser/untested-list-parser.js';
+import {
+    validateProjectGrounding,
+    type ProjectGroundingAnchorProbe,
+    type ProjectGroundingKnowledgeSource,
+} from './project-grounding.js';
 
 /** 就绪门能力生效日期（此日之后创建的变更按新变更严格度判定） */
 export const READINESS_EFFECTIVE_DATE = '2026-11-22';
 
+/** 项目现实承接判定生效日期（独立于既有五类判定，避免追溯阻断在途变更） */
+export const PROJECT_GROUNDING_EFFECTIVE_DATE = '2026-12-31';
+
 /** 单类判定结果 */
 export interface ReadinessCheck {
-    /** 判定名：structure / coverage / anchors / capabilities / divergence（`divergence` 历史字面量，语义为「影响承接」） */
-    id: 'structure' | 'coverage' | 'anchors' | 'capabilities' | 'divergence';
+    /** 判定名：structure / coverage / anchors / capabilities / divergence（`divergence` 历史字面量，语义为「影响承接」）/ project-grounding */
+    id: 'structure' | 'coverage' | 'anchors' | 'capabilities' | 'divergence' | 'project-grounding';
     /** 判定标题（用于输出） */
     label: string;
     /** pass / fail / skipped */
@@ -48,6 +56,10 @@ export interface ReadinessOptions {
     skipSpecs?: boolean;
     /** 历史 JSON-only 变更：只读降级（锚点判定跳过） */
     legacyJson?: boolean;
+    /** 项目已存在知识源（由命令层枚举注入；本模块不做 I/O） */
+    knowledgeSources?: readonly ProjectGroundingKnowledgeSource[];
+    /** 代码锚点存在性探针（由命令层注入） */
+    anchorExists?: ProjectGroundingAnchorProbe;
 }
 
 /** 就绪门结果 */
@@ -112,6 +124,11 @@ export function buildReadiness(change: ParsedChange, options: ReadinessOptions =
     const divergence = checkDivergence(change, newChange, diagnostics, legacyWarnings);
     checks.push(divergence);
     if (divergence.status === 'skipped') skipped.push(divergence.id);
+
+    // ── 6. 项目约束承接（知识源 → 约束 → 代码证据 → 任务 / 设计） ──────
+    const grounding = checkProjectGrounding(change, options, diagnostics, legacyWarnings);
+    checks.push(grounding);
+    if (grounding.status === 'skipped') skipped.push(grounding.id);
 
     return {
         valid: checks.every((check) => check.status !== 'fail'),
@@ -387,5 +404,60 @@ function checkDivergence(
         label: '影响承接',
         status: 'skipped',
         skipReason: `存量变更影响承接不完整（记 WARN，不阻断）：${gaps.join('；')}`,
+    };
+}
+
+/**
+ * 判定 6：项目约束承接（知识源 → 约束 → 代码证据 → 任务 / 设计）。
+ *
+ * 无知识源 / 历史 JSON 变更 / 存量变更缺失时 skipped（存量补 WARN，不阻断）；
+ * 新变更缺项记 error 并 fail。
+ */
+function checkProjectGrounding(
+    change: ParsedChange,
+    options: ReadinessOptions,
+    diagnostics: ArtifactDiagnostic[],
+    legacyWarnings: ArtifactDiagnostic[],
+): ReadinessCheck {
+    if (options.legacyJson === true) {
+        return {
+            id: 'project-grounding',
+            label: '项目约束承接',
+            status: 'skipped',
+            skipReason: '历史 JSON-only 变更，无 Markdown 约束段可判',
+        };
+    }
+    const result = validateProjectGrounding(change, {
+        knowledgeSources: options.knowledgeSources,
+        anchorExists: options.anchorExists,
+    });
+    const groundingNewChange = isNewChange(options.created, PROJECT_GROUNDING_EFFECTIVE_DATE);
+    if (result.status === 'skipped') {
+        return {
+            id: 'project-grounding',
+            label: '项目约束承接',
+            status: 'skipped',
+            skipReason: result.skipReason,
+        };
+    }
+    if (result.status === 'pass') {
+        return { id: 'project-grounding', label: '项目约束承接', status: 'pass' };
+    }
+    if (groundingNewChange) {
+        diagnostics.push(...result.diagnostics);
+        return { id: 'project-grounding', label: '项目约束承接', status: 'fail' };
+    }
+    legacyWarnings.push(
+        ...result.diagnostics.map((item) => ({
+            ...item,
+            severity: 'warning' as const,
+            code: item.code === undefined ? 'project-grounding-legacy' : `${item.code}-legacy`,
+        })),
+    );
+    return {
+        id: 'project-grounding',
+        label: '项目约束承接',
+        status: 'skipped',
+        skipReason: `存量变更项目约束承接不完整（记 WARN，不阻断）：${result.diagnostics.length} 项`,
     };
 }

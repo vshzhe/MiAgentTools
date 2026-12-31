@@ -186,7 +186,7 @@ describe('isNewChange 判定', () => {
     });
 });
 
-describe('就绪门：五类判定', () => {
+describe('就绪门：六类判定', () => {
     afterEach(() => {
         // 每个用例自建 fixture，统一在 finally 清理见各用例
     });
@@ -202,9 +202,10 @@ describe('就绪门：五类判定', () => {
             const result = buildReadiness(toModel(fixture), NEW_CHANGE);
             expect(result.valid).toBe(true);
             expect(result.checks.map((check) => check.id)).toEqual([
-                'structure', 'coverage', 'anchors', 'capabilities', 'divergence',
+                'structure', 'coverage', 'anchors', 'capabilities', 'divergence', 'project-grounding',
             ]);
-            expect(result.checks.every((check) => check.status === 'pass')).toBe(true);
+            expect(result.checks.filter((check) => check.id !== 'project-grounding').every((check) => check.status === 'pass')).toBe(true);
+            expect(result.checks.find((check) => check.id === 'project-grounding')?.status).toBe('skipped');
             expect(result.diagnostics).toHaveLength(0);
         } finally {
             fs.rmSync(fixture.dir, { recursive: true, force: true });

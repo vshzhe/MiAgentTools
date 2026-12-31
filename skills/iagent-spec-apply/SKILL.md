@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:d630afb137485302f1134fdd6da260826a6a0dff1bf7496a5ab04b778a35d3ae"
+  generatedFingerprint: "sha256:65e303cb8f0832942abf4f89d0df9a492de10a19fcbbec7418a710e1e11d1ec4"
 ---
 
 **实现前按三层读取规则与技能（MUST NOT 全量读取）：① `iagent rules --json --type impl` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`coding-rules.md`）MUST 读、`onDemand` 层与本次实现相关时读；② `iagent skills --json --phase implement` → 读取筛选结果（design-only 不要求；可加 `--scope`/`--dimension`）。逐源记录未读声明（相关性 / 读取 / 理由）；源缺失显式记「不存在」，读取失败记 WARN 并计入未读；`validation.status=incomplete` 记 WARN 并列入回执 `skillsIncomplete`；回执携带 `rulesRead` / `rulesSkipped` / `skillsRead` / `skillsReadDimensions` / `skillsSkipped`。细则见 `references/rule-loading.md`。** 禁止猜测数据库字段、API 参数或业务规则 —— 标 **[待确认]** 并询问用户。
@@ -49,7 +49,7 @@ metadata:
 
 - 本阶段由主 agent 内联执行，回执声明 `executionMode=inline` / `independence=self` / `readScope` / `skillsRead` / `skillsReadDimensions` / `skillsIncomplete`；MUST NOT 派发 `Agent` / `Task` 子代理；兼容窗内旧 `subagent` 回执记 deprecation WARN。`iagent-test` 子阶段以内联技能调用执行。
 - 子代理 MUST FIRST 读 handoff 包「## 制品清单」，按锚点增量读取；回执写 readScope。
-- handoff 包内并列节 `## 硬约束` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。
+- handoff 包内并列节 `## 硬约束` 与 `## 项目约束` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。实现须遵循 `## 项目约束` 的既有封装与调用方式（细则 `references/project-grounding.md`）。
 - 增量复验：验证 FAIL 修复后新开只读代理，传 fixDiff + 上轮 reportPath；只验证增量并对未覆盖范围输出 residual 清单；禁止 resume 充当复验（contextReplay=true 记 WARN）。
 - 「## 阶段结论」使用 5 列（含 tokens），不可得填 —；指纹优先 iagent spec fingerprint --change <name>。
 

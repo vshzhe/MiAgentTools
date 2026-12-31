@@ -56,6 +56,7 @@ const IAGENT_COMMANDS: {
         flags: ['--tools', '--force', '--no-deps', '--no-scan', '--no-scan-ignore', '--no-migrate', '--onboarding'],
     },
     { name: 'list', description: '列出已安装技能', flags: ['--json'] },
+    { name: 'knowledge', description: '枚举项目知识源（README / CLAUDE / AGENTS / docs/project / 项目技能）', flags: ['--json'] },
     { name: 'validate', description: '校验技能规范符合性', flags: ['--json'] },
     { name: 'update', description: '更新技能到最新版', flags: ['--tools', '--force', '--no-migrate'] },
     {

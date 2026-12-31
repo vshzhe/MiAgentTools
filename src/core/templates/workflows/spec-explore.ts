@@ -6,6 +6,7 @@ import { deriveCommandContent } from '../derive-command.js';
 import { buildPromptGateBlock, buildPromptGateCompact, GATE_PROTOCOL_PREAMBLE, renderGateWhitelistSection, REQUIREMENT_DIMENSIONS } from '../prompt-gate.js';
 import { buildFlowchartBlock, buildFlowchartCompact, REQUIREMENT_FLOW_COLUMNS } from '../flowchart-gate.js';
 import { DYNAMIC_RULE_LOADING_FULL } from '../rule-loading-protocol.js';
+import { PROJECT_GROUNDING_FULL } from '../project-grounding.js';
 import { DIVERGENCE_ANALYSIS_FULL, renderDivergenceSection } from '../divergence.js';
 import { IMPL_DETAIL_LENS_FULL, renderImplDetailSectionTemplate } from '../grill-impl-detail.js';
 import {
@@ -106,9 +107,9 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
 - [ ] Phase 1: 完成检测与确认
 \`\`\`
 
-### 1.1.1 / 1.1.1.5 项目规则基线与项目技能基线（强制检查点）
+### 1.1.1 / 1.1.1.5 / 1.1.1.6 项目规则基线、项目技能基线与项目现实基线（强制检查点）
 
-> 完整步骤见 \`references/exploration-baseline.md\`（执行本步前 MUST 先 Read）；三层读取细则见 \`references/dynamic-rule-loading.md\`。
+> 完整步骤见 \`references/exploration-baseline.md\`（执行本步前 MUST 先 Read）；三层读取细则见 \`references/dynamic-rule-loading.md\`；项目知识源路由、代码事实核对与复用护栏见 \`references/project-grounding.md\`（1.1.1.6 执行前 MUST 先 Read）。
 
 ### 1.1.2 提示词校验门（强制检查点）
 
@@ -116,9 +117,7 @@ const EXPLORATION_PROTOCOL_FULL = `## 强制检查点体系（delegated 模式�
 
 **门的校验对象是用户最终提供的需求描述**：调用未携带主题时，先交互收集主题描述，再以收集后的描述执行本门，MUST NOT 对空输入执行校验。
 
-> 门细则单一源：\`src/core/templates/prompt-gate.ts\`（以下为共享 \`PROMPT_GATE_FULL\`，与 \`references/prompt-gate.md\` 同源；MUST NOT 在协议正文另写第二份副本）。
-
-${PROMPT_GATE_FULL}
+> 门细则单一源：\`src/core/templates/prompt-gate.ts\`（\`PROMPT_GATE_FULL\`，与 \`references/prompt-gate.md\` 同源）；**执行本门时 MUST 先 Read \`references/prompt-gate.md\`**，本协议不再内联全文。
 
 **本技能内的执行要求**：
 
@@ -150,17 +149,19 @@ ${PROMPT_GATE_FULL}
 
 结构化格式初始化之后：
 
-1. 从用户主题**推断涉及的能力**
-   - 用 Glob 工具扫描 \`openspec/specs/\` 目录获取模块名
-   - 把主题关键词与模块名匹配（与变更命名时的模块识别同一逻辑）
+1. 从用户主题与变更涉及文件**推断涉及能力**（允许多个命中）
+   - 用 Glob 工具扫描 \`openspec/specs/\` 获取模块名，主题关键词与模块名匹配
+   - 若已知变更涉及文件路径，同时匹配其所属能力目录（\`openspec/specs/<capability>/\`）
+   - 无匹配能力时记录「未匹配到能力记忆索引 — 全新探索」并继续
 
 2. **检测能力记忆文件**
    - 对每个涉及的能力 \`<capability>\`，检查 \`openspec/specs/<capability>/explorations.md\` 是否存在（用 \`path.join()\`）
 
 3. **注入记忆（文件存在时）**
-   - 读取该文件，把历史 Decisions、术语 与 边界场景 注入探索上下文
-   - 把摘要写入 exploration.md 的 \`## Codebase Findings\` 段下 "### Capability Exploration Memory (injected)" 子段
+   - 读取命中能力的 \`explorations.md\`，**只提取**相关 Decisions / 术语 / 边界场景 / Codebase Findings 要点（MUST NOT 整文件粘贴或注入过程性内容）
    - 标有 \`已过时（由 <change-name> 取代）\` 的段落仅作历史参考 — 取代它的变更的决策才是当前有效决策
+   - 历史结论与当前代码事实冲突时，MUST 写入 \`## Pending > ### Unresolved Decisions\` 待用户裁决，MUST NOT 静默采信
+   - 把摘要写入 exploration.md 的 \`## Codebase Findings\` 段下 \`### Capability Exploration Memory (injected)\` 子段，逐条注明能力名与来源路径 \`openspec/specs/<capability>/explorations.md\`
 
 4. **无记忆文件时**
    - 记录："无能力级探索记忆 — 全新探索"
@@ -229,9 +230,7 @@ ${renderExploreSelfCheckRules()}
 - 存量探索文件不含 \`D<n>\` / \`## 硬约束\` 字段契约时（边界 B3）：记 WARN 并视作「无硬约束」，只对本次及之后新产出的探索文件强制，MUST NOT 阻塞存量变更
 - 用户提前结束（边界 B1）：未覆盖的 L4-L5 层级 MUST 在本门内显式列出，并记 \`user-shortened\` 合法终态，MUST NOT 判定为失败或纸迹缺失
 
-> 功能流程图规则单一源：\`src/core/templates/flowchart-gate.ts\`（以下为共享 \`FLOWCHART_FULL\`，与 \`references/flowchart-gate.md\` 同源；MUST NOT 在协议正文另写第二份副本）。
-
-${FLOWCHART_FULL}
+> 功能流程图规则单一源：\`src/core/templates/flowchart-gate.ts\`（\`FLOWCHART_FULL\`，与 \`references/flowchart-gate.md\` 同源）；**执行本步前 MUST 先 Read \`references/flowchart-gate.md\`**，本协议不再内联全文。
 
 ${renderDivergenceSection()}
 
@@ -241,7 +240,7 @@ ${renderReviewSection('design')}
 
 > 设计阶段审查前 MUST 读取 \`.iagent/scan-baseline.json\` 的 \`projectType\`、\`signals.languages\` 与 \`build[].facts\`（缺失时读 \`.iagent/config.yaml\` 的 \`context\` 文本），按 \`resolveReviewPlan()\` 同一规则解析「审查适用性计划」（维度适用性 + 技术栈审查档案），并按 \`references/review-dimensions.md\` 的逐栈附加检查项检查适用维度的设计面（数据库表 / 事务 / 索引设计、API 契约、MVC 分层、鉴权与安全设计、依赖选型）；技术栈无法判定时回退通用 R1-R9 并记 WARN，MUST NOT 误判维度 \`not-applicable\`。
 >
-> 设计阶段审查结论并入既有容器（\`## Decisions\` / \`## 边界场景\` / \`## Pending\`），与流程图、需求发散**同一轮呈现**，不新增停点 / 不新增确认门；MUST NOT 新增第二次用户停顿（门预算保持一个流程级阻塞门）。审查维度定义只在 \`src/core/templates/review-dimensions.ts\` 维护，技术栈附加检查项只在 \`src/core/templates/review-stacks.ts\` 与 \`references/review-dimensions.md\` 维护，MUST NOT 在本正文另写副本。
+> 设计阶段审查结论并入既有容器（\`## Decisions\` / \`## 边界场景\` / \`## Pending\`），与流程图、影响面推理镜头**同一轮呈现**，不新增停点 / 不新增确认门；MUST NOT 新增第二次用户停顿（门预算保持一个流程级阻塞门）。审查维度定义只在 \`src/core/templates/review-dimensions.ts\` 维护，技术栈附加检查项只在 \`src/core/templates/review-stacks.ts\` 与 \`references/review-dimensions.md\` 维护，MUST NOT 在本正文另写副本。
 
 > **完整流程图细则**见 references/flowchart-gate.md。**仅在流程浮现时**读取全文细则。
 
@@ -314,12 +313,17 @@ ${renderReviewSection('design')}
    - **依赖方向冲突**：如 Decision A 依赖 B 的产出，而 Decision B 又依赖 A 的产出（循环）
    - **约束互斥**：如 Decision A 要求兼容 IE（不用 ES6+），Decision B 要求 ES6+ 语法
 
-4. **发现硬冲突时**：
+4. **硬约束一致性检查（扩展）**：同时读取 \`## 硬约束\` 段：
+   - 每条 \`source: D<n>\` MUST 指向存在且语义一致的 \`## Decisions\` 条目
+   - 检查硬约束之间是否互斥（顺序保证 / 否定式需求 / 数值型默认值冲突），以及硬约束与来源决策是否矛盾
+   - 发现硬冲突按第 5 条处理（暂停呈现）；软不一致仅记录
+
+5. **发现硬冲突时**：
    - 暂停并向用户呈现冲突："Decision A <X> 与 Decision B <Y> 冲突 — 按哪个方向走？"
    - MUST NOT 自动裁决或静默继续
    - 把裁决结果记入 exploration.md 的 \`## Scope Changes\` / \`## Decisions\`
 
-5. **无硬冲突时**：记录"聚合一致性门通过 — 扫描 <N> 个决策，0 个硬冲突"，并进入 Phase 2
+6. **无硬冲突时**：记录"聚合一致性门通过 — 扫描 <N> 个决策，0 个硬冲突"，并进入 Phase 2
 
 **强制检查点**：
 - 系统 MUST 在 1.6.5 之后、1.7 / Phase 2 之前执行本门
@@ -379,7 +383,7 @@ const EXPLORATION_BASELINE_FULL = `## 探索基线（项目规则基线 / 项目
 
 **⚠️ 强制：规则基线之后、提示词校验门与任何追问之前执行。**
 
-1. 运行 \`iagent skills --json --phase design\` 枚举**按阶段筛选**后的技能（\`design\` 匹配 \`phases\` 含 \`design\` 或 \`both\`；\`implement\`-only 技能不进入设计约束）
+1. 运行 \`iagent skills --json --phase design\` 枚举**按阶段筛选**后的技能（\`design\` 匹配 \`phases\` 含 \`design\` 或 \`both\`）。\`implement\`-only 技能不作为设计约束源，但**变更会修改既有实现时** MUST 按 1.1.1.6 读取相关维度的实现约定（SQL / 事务 / 鉴权 / 错误处理等），MUST NOT 以「设计阶段」为由跳过
 2. 读取筛选结果中 \`exists=true\` 的技能，把结果写入探索文件 \`## 项目技能基线\`（与 \`## 项目规则基线\` 并列、互不替代）：
 
 \`\`\`markdown
@@ -394,7 +398,35 @@ const EXPLORATION_BASELINE_FULL = `## 探索基线（项目规则基线 / 项目
 4. **失败处置**：配置为空 / 全部缺失 → 记「无技能配置」并继续；读取失败 → WARN 且标「未读」；\`validation.status=incomplete\` → WARN 并列出缺失章节 / 占位符 / 无证据规则数，MUST NOT 当作完整规范使用
 5. 技能基线 MUST 在 grill 与功能流程图之前建立；设计与排查方案以其为约束，技能与代码冲突时显式呈现（代码事实优先）
 
-**强制检查点**：没有技能基线段时 MUST NOT 进入 1.3 追问；配置为空不阻断探索。`;
+**强制检查点**：没有技能基线段时 MUST NOT 进入 1.3 追问；配置为空不阻断探索。
+
+### 1.1.1.6 项目现实基线（强制检查点）
+
+**⚠️ 强制：规则 / 技能基线之后、提示词校验门与任何追问之前执行。**
+
+1. 运行 \`iagent knowledge --json\` 枚举项目知识源（\`README.md\`、\`CLAUDE.md\`、\`AGENTS.md\`、\`docs/project/README.md\` 与五类文档、项目技能）
+2. 按 \`references/project-grounding.md\` 第 1 节路由读取：先读索引 / 目录，再按变更主题、影响路径与维度选读相关章节；**变更会修改既有实现时，MUST 读取相关维度 \`phases\` 含 \`implement\` 或 \`both\` 的项目技能**（如 SQL 查询封装、事务模板、鉴权 / 错误码约定）
+3. 每条候选约定用 \`codegraph_explore\`（不可用时 \`Read\` / \`Grep\`）核对代码事实，记录 \`文件:行\`；文档与代码冲突时以代码为准并记「文档漂移」；有既有统一封装的关注点按「复用优先」处理（绕过或新建封装必须有理由）
+4. 把结果写入探索文件 \`## 项目现实基线\`：
+
+\`\`\`markdown
+## 项目现实基线
+
+| id | 约束 | 类别 | 文档来源 | 代码证据 | 状态 | 落点 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| C1 | 查询统一走 XxxQueryHelper，禁止直接拼接 SQL | 数据访问 / 复用 | docs/project/database/数据库.md#查询封装 | src/.../XxxQueryHelper.java:42 | 已落实 | D3 / 功能点 |
+
+### 已核对未采用
+- \`docs/project/security/安全规范.md\` — 本次不涉及敏感数据与鉴权
+
+### 文档漂移
+- 无（或逐条列文档路径 / 代码锚点 / 差异）
+\`\`\`
+
+5. **失败处置**：无知识文档 → 仍读代码并从代码推断约定，记「无文档知识源」并继续；源读取失败 → WARN 并标「未读」；索引解析失败不阻断；确无相关约束时写固定字面量 \`无相关约束\` 并保留 \`### 已核对未采用\` 清单
+6. C 编号在本次变更内稳定（C1、C2…）；被采纳的项目约束 MUST 进入 \`## Decisions\`（\`D<n>\`）或 \`## 硬约束\`，下游 proposal / design / tasks 按 C 编号承接
+
+**强制检查点**：没有项目现实基线段时 MUST NOT 进入 1.3 追问；旧探索文件缺失该段时，propose 自行补做并记 WARN。\`;`;
 
 const EXPLORATION_STRUCTURE_FULL = `## 探索产物结构化模板
 
@@ -424,6 +456,21 @@ const EXPLORATION_STRUCTURE_FULL = `## 探索产物结构化模板
 | 源 | 存在 | 读取 | 完整性 | 关键约束摘要 |
 | :--- | :--- | :--- | :--- | :--- |
 | <.iagent/skills/...> | <是/否> | <已读/未读> | <ok/incomplete/null> | <摘要> |
+
+## 项目现实基线
+
+<!-- 1.1.1.6 强制产出：README / CLAUDE / AGENTS / docs/project/** / 项目技能（含 implement 约定） -->
+<!-- 每条约束须有文档来源与代码证据；无知识文档时写「无文档知识源」并保留代码推断结论 -->
+
+| id | 约束 | 类别 | 文档来源 | 代码证据 | 状态 | 落点 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| C1 | <项目既有约定 / 复用要求> | <数据访问 / 复用 / 契约 / 安全> | <path#标题> | <path:line> | <已落实 / 代码优先 / 待建立 / 不适用> | <D<n> / 功能点> |
+
+### 已核对未采用
+- <path> — <理由>
+
+### 文档漂移
+- <无，或逐条列文档路径 / 代码锚点 / 差异>
 
 ## 提示词基线 (Prompt Baseline)
 **原始提示词**: <用户最初提供的原文，未经改写>
@@ -991,13 +1038,13 @@ Semgrep MCP 为可选增强：仅当宿主**暴露 Semgrep MCP 工具**时使用
 
 
 
-const EXPLORATION_GUIDANCE = `> 探索指南（派生自上游 OpenSpec \`openspec-explore\`，供探索阶段参考；iagent 专有门控见主 SKILL.md）
+const EXPLORATION_GUIDANCE = `> 探索指南（当前 iagent 适配版；delegated 协议细则见 \`references/exploration-protocol.md\`，交互式探索仍保持立场式、无固定步骤）
 
 ## 立场
 
 - **好奇，而非规定** —— 提问应自然浮现，不照脚本走
-- **展开线索，而非审问** —— 浮现多个有意思的方向，让用户跟随有共鸣的那个。不要把它们挤进单一路径的问题串。
-- **可视化** —— 有助于厘清思路时，多加使用 ASCII 图
+- **展开线索，而非审问** —— 浮现多个有意思的方向，让用户跟随有共鸣的那个
+- **可视化** —— 有助于厘清思路时多加使用 ASCII 图
 - **自适应** —— 跟随有意思的线索，新信息出现时及时转向
 - **耐心** —— 不急于下结论，让问题的轮廓自然浮现
 - **落地** —— 相关时就去探查真实代码库，不要只做空想
@@ -1006,276 +1053,44 @@ const EXPLORATION_GUIDANCE = `> 探索指南（派生自上游 OpenSpec \`opensp
 
 ## 可以做的事
 
-视用户带来的内容而定，你可能：
-
-**探索问题空间**
-- 顺着用户所说，提出澄清性问题
-- 挑战假设
-- 重新表述问题
-- 寻找类比
-
-**调研代码库**
-- 运行 CodeGraph 基础扫描（以 \`codegraph_explore\` 主通道一次广查询；宿主暴露 \`codegraph_files\` / \`codegraph_search\` 时 MAY 追加）以理解项目结构
-- 先按能力探测顺序确认可用性（MCP 具名工具 → codegraph_explore 时效横幅 → CLI status --json，任一成功即可用；见 delegated 模式的探测段）；三通道全部不可用才用 Glob/Grep 降级（最后手段）
-- 梳理与讨论相关的既有架构
-- 寻找集成点
-- 识别已在使用的模式
-- 揭示隐藏的复杂度
-- Grep/Glob 是最后手段，**只有**在能力探测三通道全部失败后才使用
-- **考虑保存发现**：扫描之后，可提议把结果保存到 \`openspec/explorations/\`，供后续工作流使用
-
-**理解设计理由（深度分析）**
-修改既有代码时，要超越表层分析：
-
-| 维度 | 主要来源 | 备用来源 |
-|-----------|---------------|---------------|
-| 设计理由 | 代码注释、JavaDoc/docstring | ADR 文档、README、设计文档 |
-| 约束 | package.json engines、tsconfig、linter 配置 | .browserslistrc、CI 配置 |
-| 权衡取舍 | TODO/FIXME/HACK 注释 | 代码评审记录、基准测试 |
-| 模式使用 | 类/接口结构、命名约定 | 设计模式库匹配 |
-| 历史背景 | \`git log --follow\`、\`git blame\` | CHANGELOG.md、版本标签 |
-| 隐含假设 | 类型守卫、默认值、缺失的空值检查 | 环境变量依赖、魔法数字 |
-
-- **置信度标记**：HIGH（有明确记载）、MEDIUM（由 git / 模式推断）、LOW（AI 推断 —— MUST 确认）
-- 把 LOW 置信度的发现标上 ⚠ 并生成跟进问题
-
-**比较方案**
-- 头脑风暴多种方案
-- 构建对比表
-- 勾画取舍
-- 推荐一条路径（被要求时）
-
-**可视化**
-\`\`\`
-┌─────────────────────────────────────────┐
-│     Use ASCII diagrams liberally        │
-├─────────────────────────────────────────┤
-│                                         │
-│      ┌────────┐         ┌────────┐      │
-│      │ State  │────────▶│ State  │      │
-│      │   A    │         │   B    │      │
-│      └────────┘         └────────┘      │
-│                                         │
-│   System diagrams, state machines,      │
-│   data flows, architecture sketches,    │
-│   dependency graphs, comparison tables  │
-│                                         │
-└─────────────────────────────────────────┘
-\`\`\`
-
-**揭示风险与未知**
-- 识别可能出问题的地方
-- 找出理解上的缺口
-- 建议做技术预研或调查
-
-## OpenSpec 感知
-
-你完整掌握 OpenSpec 体系。自然使用它，不要硬套。
-
-### 检查上下文
-
-开始时，快速查看现有什么：
-\`\`\`bash
-iagent spec status --json
-\`\`\`
-
-### 检查历史（能力级探索记忆文件）
-
-探索某个能力时，读取能力级探索记忆文件获取历史上下文（唯一通道，跨变更索引已退役）：
-- 用 Glob 定位 \`openspec/specs/<capability>/explorations.md\`
-- 文件存在 → 读取其中既往决策 / 术语 / 边界场景；标为 \`已过时（由 <change-name> 取代）\` 的段落仅作历史参考
-- 文件缺失 → 记录「无能力级探索记忆 — 全新探索」，按常规探索继续（MUST NOT 因此阻塞）
-- 把找到的历史决策 / 术语注入探索上下文
-
-这能告诉你：
-- 是否有活跃变更
-- 它们的名称、schema 与状态
-- 用户可能正在做的事
-
-用户提到具体变更名时，读取其制品作为上下文。
-
-### 无变更时
-
-自由思考。当认识逐渐清晰时，你可以提议：
-
-- "这听起来已经足够扎实，可以开始一个变更了。要我创建提案吗？"
-- 或继续探索 —— 不必急于形式化
-
-### 有变更时
-
-用户提到某个变更，或你发现某个变更相关时：
-
-1. **定位并读取既有制品作为上下文**
-   - 运行 \`iagent spec status --change "<name>" --json\`。
-   - 使用状态 JSON 中的 \`changeRoot\` 与 \`artifactPaths\`（路径 MUST 取自 CLI 字段，不得臆断或自行拼接）。
-   - 从 \`artifactPaths.<artifact>.existingOutputPaths\` 读取既有文件。
-
-2. **在对话中自然地引用它们**
-   - "你的设计里提到用 Redis，但我们刚意识到 SQLite 更合适……"
-   - "提案把范围限定在付费用户，但我们现在想覆盖所有人……"
-
-3. **在决策形成时提议落地**
-
-    | 洞察类型                   | 落地位置                           |
-    |----------------------------|------------------------------------|
-    | 发现新需求                 | \`specs/<capability>/spec.md\`      |
-    | 需求变更                   | \`specs/<capability>/spec.md\`      |
-    | 形成设计决策               | \`design.md\` 的 Decisions 段        |
-    | 范围变更                   | \`proposal.md\` 的 What Changes 段   |
-    | 识别出新工作               | \`tasks.md\`                        |
-    | 假设被推翻                 | 相关制品                           |
-
-   示例提议：
-   - "这是一个设计决策。记到 \`design.md\` 的 Decisions 段？"
-   - "这是一条新需求。加到 specs 里？"
-   - "这改变了范围。更新提案？"
-
-4. **由用户决定** —— 提议后就此打住。不要施压。不要自动落地。
+- **探索问题空间**：提出澄清性问题、挑战假设、重新表述问题、寻找类比
+- **调研代码库**：以 \`codegraph_explore\` 主通道一次广查询理解项目结构；宿主暴露 \`codegraph_files\` / \`codegraph_search\` 等具名工具时 MAY 追加；三通道全部不可用才降级 Glob/Grep（最后手段）；梳理既有架构、集成点与模式
+- **理解设计理由**：修改既有代码时覆盖 6 维度（设计理由 / 约束 / 权衡取舍 / 模式使用 / 历史背景 / 隐含假设），标 HIGH / MEDIUM / LOW 置信度，LOW 置信度须生成跟进问题
+- **比较方案与可视化**：构建对比表、勾画取舍；需要时用 ASCII 图说明状态机 / 数据流 / 架构草图
+- **揭示风险与未知**：识别可能出问题的地方与理解缺口，建议预研或调查
+- **考虑保存发现**：扫描后可提议把结果写入探索文件，由用户决定（MUST NOT 自动落盘）
 
 ---
 
-## 不必做的事
+## 当前 iagent 流程要点
 
-- 照脚本走
-- 每次问同样的问题
-- 产出某个指定制品
-- 得出结论
-- 有价值的岔路出现时仍死守原题
-- 保持简短（这是思考时间）
+- **规则 / 技能基线**：按三层读取（always / phase / on-demand），缺失记「不存在」不阻断
+- **项目现实基线**：\`iagent knowledge --json\` 枚举 README / CLAUDE / AGENTS / docs/project / 项目技能；实现约定（含 implement-only 技能）必须核对代码事实，既有封装复用优先
+- **复用与约定**：每个功能点在 \`## 功能实现细节 > ### 复用与约定\` 写明既有封装、允许调用方式与禁止的绕过方式
+- **提示词校验门**：清晰输入直通；不明确时优化并等待确认
+- **探索深度分级**：轻量 / 标准 / 深度；轻量路径跳过重复深潜但保留基线、纸迹校验与流程最终确认门
+- **CodeGraph 查询**：主通道 \`codegraph_explore\`（一次广查询、结果复用、同一符号不重复查询）；缺失 / busy / 锁冲突按统一出口降级并留痕
+- **Grill 追问**：批量 1（L1-L3）与批量 2（L4-L5）至多 2 批；术语随批确认后立即写入 \`CONTEXT.md\`；未决项与 \`For Phase 2 Impact Analysis\` 符号清单区分
+- **探索产物**：Decisions（\`D<n>\` + 证据链）/ 术语表 / ADR / 边界场景 / 硬约束 / \`## 功能实现细节\` / \`## 功能流程图\`
+- **收尾门**：1.5.5 纸迹与产物自检并入流程最终确认门；1.6.6 聚合一致性门默认直通（硬冲突含硬约束冲突才暂停）
 
 ---
 
 ## 处理不同入口形态
 
-**用户带来一个模糊想法：**
-\`\`\`
-User: I'm thinking about adding real-time collaboration
-
-You: Real-time collab is a big space. Let me think about this...
-
-      COLLABORATION SPECTRUM
-      ════════════════════════════════════════════
-
-      Awareness          Coordination         Sync
-          │                   │                 │
-          ▼                   ▼                 ▼
-      ┌────────┐         ┌────────┐        ┌────────┐
-      │Presence│         │Cursors │        │  CRDT  │
-      │  "3    │         │ Multi  │        │Conflict│
-      │ online"│         │ select │        │  free  │
-      └────────┘         └────────┘        └────────┘
-          │                   │                 │
-       trivial            moderate           complex
-
-      Where's your head at?
-\`\`\`
-
-**用户带来一个具体问题：**
-\`\`\`
-User: The auth system is a mess
-
-You: [reads codebase]
-
-     ┌─────────────────────────────────────────────┐
-     │              CURRENT AUTH FLOW              │
-     └─────────────────────────────────────────────┘
-                        │
-          ┌─────────────┼─────────────┐
-          ▼             ▼             ▼
-     ┌─────────┐  ┌─────────┐  ┌─────────┐
-     │ Google  │  │  GitHub │  │  Email  │
-     │  OAuth  │  │  OAuth  │  │  Magic  │
-     └────┬────┘  └────┬────┘  └────┬────┘
-          │             │             │
-          └─────────────┼─────────────┘
-                        ▼
-                  ┌───────────┐
-                  │  Session  │
-                  └─────┬─────┘
-                        │
-                        ▼
-                  ┌───────────┐
-                  │   Perms   │
-                  └───────────┘
-
-     I see three tangles. Which one's burning?
-\`\`\`
-
-**用户卡在实现中途：**
-\`\`\`
-User: /iagent:spec-explore add-auth-system
-      The OAuth integration is more complex than expected
-
-You: [reads change artifacts]
-
-     You're on task 4: "Implement OAuth flow"
-
-     Let me trace what's involved...
-
-     [draws diagram, explores options, suggests paths]
-
-     Want to update the design to reflect this?
-     Or add a spike task to investigate?
-\`\`\`
-
-**用户想比较方案：**
-\`\`\`
-User: Should we use Postgres or SQLite?
-
-You: Generic answer is boring. What's the context?
-
-User: A CLI tool that tracks local dev environments
-
-You: That changes everything.
-
-     ┌─────────────────────────────────────────────────┐
-     │          CLI TOOL DATA STORAGE                  │
-     └─────────────────────────────────────────────────┘
-
-     Key constraints:
-     • No daemon running
-     • Must work offline
-     • Single user
-
-                  SQLite          Postgres
-     Deployment   embedded ✓      needs server ✗
-     Offline      yes ✓           no ✗
-     Single file  yes ✓           no ✗
-
-     SQLite. Not even close.
-
-     Unless... is there a sync component?
-\`\`\`
+- **模糊想法**：展开线索与可能方向，让用户选择共鸣点
+- **具体问题**：先读相关代码，再指出关键矛盾与可能根因
+- **变更名**：如 \`/iagent:spec-explore add-dark-mode\`，读取既有变更制品作为上下文，基于事实讨论
+- **比较方案**：先询问上下文与约束，再做对比与建议
+- **无输入**：直接进入思考伙伴模式，MUST NOT 要求用户先提供提示词
 
 ---
 
 ## 结束探索
 
-没有强制的收尾方式。探索可能：
-
-- **流入提案**："可以开始了吗？我来创建一个变更提案。"
-- **落到制品更新**："已把这些决策更新到 \`design.md\` 的 Decisions 段"
-- **只提供清晰度**：用户拿到了所需的答案，继续往前走
-- **以后再继续**："随时都可以接着聊"
-
-当感觉一切正在凝练时，你可以做个小结：
-
-\`\`\`
-## What We Figured Out
-
-**The problem**: [crystallized understanding]
-
-**The approach**: [if one emerged]
-
-**Open questions**: [if any remain]
-
-**Next steps** (if ready):
-- Create a change proposal
-- Keep exploring: just keep talking
-\`\`\`
-
-但这个小结是可选的。有时思考本身就是价值。
-`;
+- 所有歧义消解：\`## Pending\` 未决项清空（\`### For Phase 2 Impact Analysis\` 是交接输入，不算未决项），且用户确认已清晰或表示「够了」
+- 可提议保存发现或进入提案，但由用户决定；MUST NOT 自动进入提案 / 设计 / 实现模式
+- 用户拒绝或表示"that's enough"时记录状态后继续，不陷入确认死锁`;
 
 export function getSpecExploreSkillTemplate(): SkillTemplate {
     return {
@@ -1363,13 +1178,13 @@ ${FLOWCHART}
 
 ${renderDivergenceSection()}
 
-> 完整镜头细则见 \`references/divergence-analysis.md\`。**设计阶段审查镜头**（与流程图、需求发散同轮，不新增停点）：按 R1-R9 复核需求 / 契约 / 数据安全面（单一源 \`review-dimensions.ts\`，细则 \`references/review-dimensions.md\`）；P0 进入实现前 MUST 修复，结论并入 \`## Decisions\` / \`## 边界场景\`。
+> 完整镜头细则见 \`references/divergence-analysis.md\`。**设计阶段审查镜头**（与流程图、影响面推理镜头同轮，不新增停点）：按 R1-R9 复核需求 / 契约 / 数据安全面（单一源 \`review-dimensions.ts\`，细则 \`references/review-dimensions.md\`）；P0 进入实现前 MUST 修复，结论并入 \`## Decisions\` / \`## 边界场景\`。
 
 ---
 
 ## 强制检查点体系（delegated 模式）
 
-**delegated 模式**（编排器传入 \`${renderDelegationModeOption('delegated')}\`）SHALL 执行强制检查点体系（不可跳过）：调用即强制创建探索文件 → **项目规则基线** → **项目技能基线** → 提示词校验门 → CONTEXT.md 检查 → CodeGraph 基础扫描（含多项目串行扫描与深度分析）→ L1-L5 grill 追问 → 功能流程图与流程最终确认门 → 聚合一致性门 → 探索完成检测。**完整协议见 \`references/exploration-protocol.md\`——执行 delegated 探索前 MUST 先 \`Read\` 该文件并逐步执行。**
+**delegated 模式**（编排器传入 \`${renderDelegationModeOption('delegated')}\`）SHALL 执行强制检查点体系（不可跳过）：调用即强制创建探索文件 → **项目规则基线** → **项目技能基线** → **项目现实基线** → 提示词校验门 → CONTEXT.md 检查 → CodeGraph 基础扫描（含多项目串行扫描与深度分析）→ L1-L5 grill 追问 → 功能流程图与流程最终确认门 → 聚合一致性门 → 探索完成检测。**完整协议见 \`references/exploration-protocol.md\`——执行 delegated 探索前 MUST 先 \`Read\` 该文件并逐步执行。**
 
 （interactive 模式保持立场式，不强制上述序列。）
 
@@ -1411,6 +1226,7 @@ ${renderDivergenceSection()}
         references: [
             { path: 'references/prompt-gate.md', content: PROMPT_GATE_FULL },
             { path: 'references/dynamic-rule-loading.md', content: DYNAMIC_RULE_LOADING_FULL },
+            { path: 'references/project-grounding.md', content: PROJECT_GROUNDING_FULL },
             { path: 'references/flowchart-gate.md', content: FLOWCHART_FULL },
             {
                 path: 'references/exploration-protocol.md',

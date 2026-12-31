@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: impl
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:03b434af912432e60ca79926af3ff2dd5820a0f8a1c4bdfdcfba32f09bdccab7"
+  generatedFingerprint: "sha256:322ffc59641c25f0cc09127d4f3c3eb273b03e7dcb431131003d2310f612267f"
 ---
 
 
@@ -313,7 +313,7 @@ Markdown 是唯一真源，直接更新，不得创建 JSON 镜像：**proposal*
 验证 PASS 后：① 主 agent 内联深度复查（合并清单，每条结论带 `文件:行`）：**固定清单（D1-D10 核心维度 + B1-B7 边界）**：
 
 1. **D1: 需求覆盖** — Decisions → 规格需求
-2. **D2: 技术一致性** — 技术选型 → `design.md`（design 缺失时从 specs / proposal 取证据，双无则 SKIP）
+2. **D2: 技术一致性** — 技术选型 → `design.md`（design 缺失时从 specs / proposal 取证据，双无则 SKIP）；含项目约束 C<n> → DD<n> → 任务 → 实现调用点核对
 3. **D3: 任务完整性** — 规格需求 → 任务（优先消费结构化解析结论）
 4. **D4: 边界覆盖** — 问题 / 边界场景 → 规格 Scenario
 5. **D5: Pending 解决** — Pending 事项 → 已解决

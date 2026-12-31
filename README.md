@@ -15,14 +15,14 @@ npm install -g mi-agent-tools
 验证安装：
 
 ```bash
-iagent --version    # 输出 5.25.0
+iagent --version    # 输出 5.27.0
 iagent --help       # 查看全部命令
 ```
 
 免全局安装、临时试用（版本号亦可省略，默认取 `latest`）：
 
 ```bash
-npx mi-agent-tools@5.25.0 --version
+npx mi-agent-tools@5.27.0 --version
 npx mi-agent-tools init
 ```
 
@@ -73,7 +73,7 @@ node bin/iagent.js <command>     # 效果与 iagent <command> 完全一致
 
 ```bash
 # 从 npm 安装固定版本
-npm install --save-dev mi-agent-tools@5.25.0
+npm install --save-dev mi-agent-tools@5.27.0
 npx iagent init
 
 # 或从本地仓库路径安装（开发联调用）
@@ -269,6 +269,7 @@ your-project/
 | `iagent show <query>` | 查看技能详情（frontmatter / 类型 / 白名单 / 正文预览） | `--json` |
 | `iagent validate` | 校验已安装技能规范符合性（frontmatter / 类型 / 命名，多工具间去重） | `--json` |
 | `iagent rules` | 枚举项目规则源（`config.yaml` / `rules/*.md` / `CLAUDE.md` / `AGENTS.md`） | `--json` |
+| `iagent knowledge` | 枚举项目知识源（`README.md` / `CLAUDE.md` / `AGENTS.md` / `docs/project/**` / 项目技能）及标题大纲 | `--json` |
 | `iagent codegraph` | 查询 CodeGraph 锁状态并清理已死 PID 的陈旧锁产物（`status` / `cleanup`） | `--json`、`--dry-run` |
 | `iagent lessons` | 教训库：记录使用中发现的问题，后续技能按类型自动加载（`add` / `list` / `verify`） | `--topic`、`--type`、`--scope`、`--json` |
 | `iagent skills` | 枚举项目技能并校验完整性与维度覆盖（`.iagent` 优先、宿主目录回退） | `--json`、`--phase`、`--scope`、`--dimension` |

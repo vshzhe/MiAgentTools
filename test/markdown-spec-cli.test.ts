@@ -390,12 +390,12 @@ describe('validate --ready：就绪门 CLI 契约', () => {
         vi.restoreAllMocks();
     });
 
-    it('Scenario: runSpecValidate --ready 输出五类判定', () => {
+    it('Scenario: runSpecValidate --ready 输出六类判定', () => {
         makeChange(root);
         const result = runSpecValidate(root, 'demo', { ready: true });
         expect(result.mode).toBe('ready');
         expect(result.checks?.map((check) => check.id)).toEqual([
-            'structure', 'coverage', 'anchors', 'capabilities', 'divergence',
+            'structure', 'coverage', 'anchors', 'capabilities', 'divergence', 'project-grounding',
         ]);
     });
 

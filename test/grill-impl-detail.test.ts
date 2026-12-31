@@ -19,7 +19,7 @@ import {
 } from '../src/core/templates/grill-impl-detail.js';
 
 describe('共享探索镜头单一源（grill-impl-detail）', () => {
-    it('维度清单单一源：业务维度 5 项 / 逻辑维度 6 项 / 实现细节 11 要素', () => {
+    it('维度清单单一源：业务维度 5 项 / 逻辑维度 6 项 / 实现细节 12 要素', () => {
         expect(IMPL_DETAIL_BUSINESS_DIMENSIONS.map((item) => item.label)).toEqual([
             '业务目标与规则约束',
             '角色与权限',
@@ -35,7 +35,7 @@ describe('共享探索镜头单一源（grill-impl-detail）', () => {
             '并发与幂等、事务与时序',
             '性能与容量边界',
         ]);
-        expect(IMPL_DETAIL_ELEMENTS).toHaveLength(11);
+        expect(IMPL_DETAIL_ELEMENTS).toHaveLength(12);
         expect(IMPL_DETAIL_ELEMENTS.map((item) => item.label)).toContain('失败处理 / 错误码');
         expect(IMPL_DETAIL_ELEMENTS.map((item) => item.label)).toContain('测试要点');
     });

@@ -25,6 +25,7 @@ src/
 │   ├── skills.ts                     iagent skills（项目技能枚举 + 完整性校验）
 │   ├── git.ts                        iagent git（status / init / branch / merge / worktree）
 │   ├── rules.ts                      iagent rules（项目规则源枚举）
+│   ├── knowledge.ts                  iagent knowledge（项目知识源枚举：README/CLAUDE/AGENTS/docs/project/项目技能）
 │   ├── lessons.ts                    iagent lessons（教训库：add / list / verify）
 │   ├── onboarding.ts                 init 后的引导提示
 │   ├── spec.ts                       iagent spec 子命令组（new / status / fingerprint / migrate / validate / conformance / instructions / archive / render / sidecar / sync）
@@ -36,6 +37,7 @@ src/
 │   ├── config.ts                     常量中心：SKILL_PREFIX、9 类 SKILL_TYPES、AI_TOOLS
 │   ├── project-config.ts             .iagent/ 配置读写（config.yaml + rules/）
 │   ├── rule-selection.ts             规则三层归类内核（always/phase/on-demand + 技能阶段/范围筛选，纯函数）
+│   ├── project-knowledge.ts          项目知识源枚举内核（README / CLAUDE / AGENTS / docs/project 五类 / 项目技能，只读）
 │   ├── git-capability.ts             Git 能力内核（检测只读 / 执行注入 runner：安装、init、精确暂存提交、推送、分支创建/合并/删除、worktree 创建/合并/移除与种子化）
 │   ├── templates/
 │   │   ├── types.ts                 SkillTemplate / CommandTemplate 接口
@@ -55,6 +57,7 @@ src/
 │   │   ├── rule-loading-protocol.ts 规则三层加载细则单一源（always/phase/on-demand 共用正文）
 │   │   ├── review-dimensions.ts    审查维度单一源（R1-R9 + P0/P1/P2 分级 + 三阶段阈值 + 适用性判定）
 │   │   ├── lessons-protocol.ts     教训协议单一源（写侧捕获 / 加载指针 / 收尾指针）
+│   │   ├── project-grounding.ts    项目现实承接协议单一源（知识源路由 / 复用优先 / 证据表 / 四阶段职责）
 │   │   └── workflows/              技能模板（中文正文）：功能名命名的 *.ts + spec-*.ts 共 23 个模板
 │   │                               （project-init 第 11 步为编排：委派 frontend/backend-skill-gen 两侧生成）
 │   ├── permissions.ts               会话级权限载体（settings.json 的 permissions.allow 非破坏合并）
@@ -321,6 +324,15 @@ node bin/iagent.js version bump  # 递增版本并写回 package.json / CHANGELO
    `stale-recoverable` 执行恰一次；`iagent codegraph cleanup` 只在 `stale-cleanable` 或任务收尾执行恰一次
    （仅删可证明已死 PID 的锁产物，存活 / 不可解析产物保留，不发送终止信号）；`sync` 只在 `no-lock` 按需恰一次；
    `healthy-writer` / `stale-suspect` / `rebuild-in-progress` MUST NOT unlock，也 MUST NOT 删除任何锁产物。
+
+16. **项目现实承接（已落地）**：探索 / 提案 / 实现 / 验证 MUST 消费项目知识源（`README.md` / `CLAUDE.md` / `AGENTS.md` /
+    `docs/project/**` 五类文档 / 项目技能，含 `phases: implement` 的实现约定），入口为 `iagent knowledge --json`
+    与共享协议 `src/core/templates/project-grounding.ts`。文档是声明、代码是事实：每条约束须有 `path:line` 代码证据，
+    漂移以代码为准并记 WARN；项目已有统一入口（SQL 查询封装 / 事务 / 分页 / 鉴权 / 错误码 / 日志等）时 MUST 复用，
+    绕过须在设计决策 `DD<n>` 中写明理由。proposal 的 `## 项目约束`（C 表）→ design `## 项目约束落实` →
+    tasks `约定：C<n>` → handoff `## 项目约束` → 验证报告 `## 项目约束落实核对` 全链路可追溯；
+    就绪门第 6 判定 `project-grounding`（`src/core/spec/validation/project-grounding.ts`）校验来源 / 代码锚点 /
+    任务落点 / DD 映射，无知识源的未初始化项目 skipped，存量变更记 WARN 不阻断。
 
 ## 项目约定
 

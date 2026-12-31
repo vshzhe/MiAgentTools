@@ -285,3 +285,22 @@ describe('探索分析精炼2：决策证据链 / 多项目主通道 / 协议拆
         expect(corpus).toContain('仅对该项目降级到 Glob/Grep');
     });
 });
+
+describe('探索分析精炼3：指引对齐与能力记忆注入（improve-explore-analysis-refine3）', () => {
+    it('指引保持自由探索立场与「提议保存发现、用户决定」纪律', () => {
+        const guidance = exploreCorpus();
+        expect(guidance).toContain('好奇，而非规定');
+        expect(guidance).toContain('考虑保存发现');
+        expect(guidance).toContain('由用户决定');
+        expect(guidance).toContain('无固定步骤');
+    });
+
+    it('能力记忆注入支持多能力匹配与要点注入（注明能力名/来源路径）', () => {
+        const corpus = exploreCorpus();
+        expect(corpus).toContain('推断涉及能力**（允许多个命中）');
+        expect(corpus).toContain('同时匹配其所属能力目录');
+        expect(corpus).toContain('只提取**相关 Decisions / 术语 / 边界场景 / Codebase Findings 要点');
+        expect(corpus).toContain('MUST NOT 整文件粘贴');
+        expect(corpus).toContain('逐条注明能力名与来源路径 `openspec/specs/<capability>/explorations.md`');
+    });
+});

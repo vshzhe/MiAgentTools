@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:922611f6bbfa40af01f9cb104053b16960390769714644bcaf654e56454037c0"
+  generatedFingerprint: "sha256:6974703de0a0a877c83ca9b3c0edc18e6663e3ea37e5af2ca138a1a54fd93343"
 ---
 
 **适用项目护栏（impl 域蒸馏，见 .iagent/rules/coding-rules.md）。** 未定义项标 **[待确认]**，禁止猜测。
@@ -133,13 +133,13 @@ metadata:
 
 **影响面推理镜头（嵌入既有步骤，非独立制品、非独立停点；细则见 `references/divergence-analysis.md`）**：在 grill L4（跨决策一致性）与 L5（边界场景）中按五维追问 —— 直接影响 / 间接影响 / 契约影响 / 同类场景 / 非功能影响；结论**不新建独立段落**，分别写入 `## Decisions`（决策型）/ `## 边界场景`（非功能与边界）/ `### Impact Analysis`（proposal 符号级影响）与探索侧 `## Pending > For Phase 2 Impact Analysis`。每条 MUST 带 `文件:行` 或 `[推断]` / `[新建]`；确认无影响的维度**不必留痕占位**。与功能流程图**同一轮呈现**、不新增用户停顿，改图时 MUST 重新评估受影响维度并写回容器；存量旧发散段与旧承接小节静默忽略，MUST NOT 报错或要求迁移。
 
-> 完整镜头细则见 `references/divergence-analysis.md`。**设计阶段审查镜头**（与流程图、需求发散同轮，不新增停点）：按 R1-R9 复核需求 / 契约 / 数据安全面（单一源 `review-dimensions.ts`，细则 `references/review-dimensions.md`）；P0 进入实现前 MUST 修复，结论并入 `## Decisions` / `## 边界场景`。
+> 完整镜头细则见 `references/divergence-analysis.md`。**设计阶段审查镜头**（与流程图、影响面推理镜头同轮，不新增停点）：按 R1-R9 复核需求 / 契约 / 数据安全面（单一源 `review-dimensions.ts`，细则 `references/review-dimensions.md`）；P0 进入实现前 MUST 修复，结论并入 `## Decisions` / `## 边界场景`。
 
 ---
 
 ## 强制检查点体系（delegated 模式）
 
-**delegated 模式**（编排器传入 `mode=delegated`）SHALL 执行强制检查点体系（不可跳过）：调用即强制创建探索文件 → **项目规则基线** → **项目技能基线** → 提示词校验门 → CONTEXT.md 检查 → CodeGraph 基础扫描（含多项目串行扫描与深度分析）→ L1-L5 grill 追问 → 功能流程图与流程最终确认门 → 聚合一致性门 → 探索完成检测。**完整协议见 `references/exploration-protocol.md`——执行 delegated 探索前 MUST 先 `Read` 该文件并逐步执行。**
+**delegated 模式**（编排器传入 `mode=delegated`）SHALL 执行强制检查点体系（不可跳过）：调用即强制创建探索文件 → **项目规则基线** → **项目技能基线** → **项目现实基线** → 提示词校验门 → CONTEXT.md 检查 → CodeGraph 基础扫描（含多项目串行扫描与深度分析）→ L1-L5 grill 追问 → 功能流程图与流程最终确认门 → 聚合一致性门 → 探索完成检测。**完整协议见 `references/exploration-protocol.md`——执行 delegated 探索前 MUST 先 `Read` 该文件并逐步执行。**
 
 （interactive 模式保持立场式，不强制上述序列。）
 

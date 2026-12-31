@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:a2e4cd2215288662d2f1cd00768e019833b86d7bac374b2add7dbe03f53ff096"
+  generatedFingerprint: "sha256:7f6c708592ca096ee8bc973f22ebf7b34314bb216707894e011b9c7f6e3af004"
 ---
 
 提出新变更 —— 一步创建变更并生成全部制品。
@@ -56,7 +56,6 @@ metadata:
 > 跨变更索引重建类动作已随索引能力退役（DEC-2），不构成任何门或动作。
 
 **Steps**
-
 **Step 0: 探索文件检测**
 
 > **delegated 模式分支**：若以 `mode=delegated` + `exploration-file=<path>` 被编排器委派，**跳过下面的用户选择提示**，直接对该文件执行迁移语义（移入变更目录为 `exploration.md`，成功后删除源文件），并在回执中报告迁移结果；`interactive` 模式保留下面的提示流程。
@@ -91,7 +90,7 @@ metadata:
    - **跳过**：继续正常流程，记「无探索上下文」
 
 0.7. **探索内容传递给提案生成**：Decisions → proposal/design；Analysis → design；Questions →
-   specs；Codebase Findings → tasks。`exploration.md` 的 `## 功能实现细节` 段（若存在）作为只读证据来源供 specs / design / tasks 引用；缺失时记 WARN 并按「无」处理，MUST NOT 改写该段或新增确认门。同时只读读取 `exploration.md` 的 `## Analysis > ### Exploration Depth` 的 `tier`（`light` / `standard` / `deep`）作为提案规模与验证强度参考；该段或 `tier` 缺失时记 WARN 并按 `standard` 处理，MUST NOT 改写该段或新增确认门。
+   specs；Codebase Findings → tasks；`## 项目现实基线`（C 编号）→ proposal `## 项目约束` / design `## 项目约束落实` / tasks `约定：C<n>`。`exploration.md` 的 `## 功能实现细节` 段（若存在）作为只读证据来源供 specs / design / tasks 引用；缺失时记 WARN 并按「无」处理，MUST NOT 改写该段或新增确认门。同时只读读取 `exploration.md` 的 `## Analysis > ### Exploration Depth` 的 `tier`（`light` / `standard` / `deep`）作为提案规模与验证强度参考；该段或 `tier` 缺失时记 WARN 并按 `standard` 处理，MUST NOT 改写该段或新增确认门。
 1. **若未提供清晰输入，询问用户想构建什么**
 
    使用 **用户提问 tool**（开放式、不预设选项）提问：
@@ -166,9 +165,8 @@ metadata:
    MUST NOT 在本阶段以独立的 `iagent spec status --json` 作为起草期状态来源（同一状态集已并入 `instructions apply`）。
 
 4. **按依赖关系起草制品直至 apply-ready**
-
+   **项目现实承接（强制，起草制品前）**：读 `references/project-grounding.md`，运行 `iagent knowledge --json`；消费并独立复核 `exploration.md` 的 `## 项目现实基线`（缺失 → 自行补做 + WARN；代码为准）。产出 proposal `## 项目约束`（C 表 + 已核对未采用）、design `## 项目约束落实` / `## 实现设计细节`、tasks `约定：C<n>（<复用点>）`；每条非 `不适用` 约束至少映射一个任务。无知识源记「无文档知识源」，不阻断。
    使用**宿主待办工具（可用时）**跟踪制品创建进度；无待办工具时以文字清单跟踪。制品顺序由 `artifacts[].requires` 决定（无待办必需依赖的制品优先）：
-
    a. **先生成 proposal**（`status: ready` 时）：
       - `iagent spec instructions proposal --change "<name>" --json` 取 `template` 与 `resolvedOutputPath`
       - **写入 Markdown 真源**：`resolvedOutputPath` 即可直接写入的目标（proposal → proposal.md；specs → specs 目录；design → design.md；tasks → tasks.md），MUST NOT 再做 glob 展开或路径猜测
@@ -182,7 +180,7 @@ metadata:
       - **每次写入后**运行 `iagent spec validate --change "<name>" --partial`：`incomplete` 表示「还没写」，不是错误；已存在但 `invalid` 的制品 MUST 修复而非直接覆盖
       - 并行读取失败时：串行重试该制品的生成
 
-   c. **design 触发判定（确定性，强制先判后写）**：design 可选（`status: optional` 不阻塞 `tasks` 与 apply-ready）；**需要**（任一命中）触及跨模块契约 / 数据迁移 / 性能并发 / 依赖变化，**不需要**纯配置、纯文档、单模块内部改动，判据不可得按「需要」fail-safe；结论 MUST 在报告留痕（产 / 不产 + 依据），不产时不建文件且就绪门跳过 `### 架构影响` 判定。**职责去重**：design 的 `### 架构影响` 只写模块职责 / 本变更影响 / 断裂风险并引用 proposal 的 `### Impact Analysis`，MUST NOT 复制其 `## Why` 背景或符号级影响表
+   c. **design 触发判定（确定性，强制先判后写）**：design 可选（`status: optional` 不阻塞 `tasks` 与 apply-ready）；**需要**（任一命中）触及跨模块契约 / 数据迁移 / 性能并发 / 依赖变化 / **修改既有实现或数据访问（SQL / ORM / 事务 / 鉴权 / 错误码 / 请求封装）** / **存在带代码证据或 `待建立` 的项目约束（C 表）**，**不需要**纯配置、纯文档、单模块内部改动（且无上述约束），判据不可得按「需要」fail-safe；结论 MUST 在报告留痕（产 / 不产 + 依据），不产时不建文件且就绪门跳过 `### 架构影响` 判定。产出时 MUST 含 `## 项目约束落实`（C → 复用点 / 影响文件 / DD → 任务）与 `## 实现设计细节`（按功能点 / 流程图节点），不得只写架构影响与决策。**职责去重**：design 的 `### 架构影响` 只写模块职责 / 本变更影响 / 断裂风险并引用 proposal 的 `### Impact Analysis`，MUST NOT 复制其 `## Why` 背景或符号级影响表
 
    d. **若某制品需要用户输入**（上下文不清晰）：
       - 使用 **用户提问 tool** 澄清
@@ -212,6 +210,7 @@ metadata:
 4. `proposal` 声明的能力 ↔ `specs/<capability>/` 目录逐一对应
 5. 每个任务标注对应的流程图节点 `[N<id>]`（变更含功能流程图时）
 6. 影响承接：`proposal` 的 `## Impact` 下存在非占位承接内容（`### Impact Analysis` 符号级条目或 `### 直接影响的文件` 条目）
+7. 项目约束承接：`proposal` 存在 `## 项目约束`，每条非不适用约束有来源、代码证据（或待建立）与存在的任务落点；需设计承接时 `design` 含 `## 项目约束落实` 且映射 DD<n>
 
 > 本清单由 `src/core/templates/verify-checklist.ts` 的 `propose-selfcheck` 变体渲染。
 > FAIL 时自动修复并重跑（≤3）；超限后走既有三出口，MUST NOT 新增确认门。
@@ -220,7 +219,7 @@ metadata:
    ```bash
    iagent spec validate --change "<name>" --ready
    ```
-   - 五类判定：结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 影响承接；FAIL 时诊断逐条给出 `filePath:line` 与缺失项，按诊断就地修复后重跑（≤3 次）
+   - 六类判定：结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 影响承接 / 项目约束承接；FAIL 时诊断逐条给出 `filePath:line` 与缺失项，按诊断就地修复后重跑（≤3 次）
    - 超限 → 走既有三出口（手动编辑 / 返回探索 / 查看差异），MUST NOT 新增确认门
    - 与 `--partial` 互斥：就绪门 MUST NOT 在起草期模式下调
 
@@ -236,9 +235,10 @@ metadata:
 
 5.5 **产出变更级 handoff 包（供 verify / apply / archive 只读复用）**
 
-   - 在全部 `applyRequires` 制品定稿后，于 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md`（用 `path.join()` 构造）产出**一次**六节 handoff 包：`## 变更摘要` / `## 契约` / `## 规范要点` / `## 文件归属表` / `## Codebase 摘要` / `## 已产出（跨单元可见）`；并在 `## 契约` 之后、`## 规范要点` 之前新增 `## 制品清单`（列：相对路径 / 字节 / sha256 前 12 / 章节锚点；与六节并列、**不计入六节**）；头部固定元信息 `change:` / `producedBy: propose` / `producedAt:` / `sourceFingerprint:`（覆盖 proposal / design / specs / tasks 的内容指纹）
+   - 在全部 `applyRequires` 制品定稿后，于 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md`（用 `path.join()` 构造）产出**一次**六节 handoff 包：`## 变更摘要` / `## 契约` / `## 规范要点` / `## 文件归属表` / `## Codebase 摘要` / `## 已产出（跨单元可见）`；并在 `## 契约` 之后、`## 规范要点` 之前新增 `## 制品清单`（列：相对路径 / 字节 / sha256 前 12 / 章节锚点；与六节并列、**不计入六节**）；新增并列节 `## 项目约束`（原样承接 proposal 的 C 表与「已核对未采用」清单；**不计入六节**）与 `## 硬约束` 并列；头部固定元信息 `change:` / `producedBy: propose` / `producedAt:` / `sourceFingerprint:`（覆盖 proposal / design / specs / tasks 的内容指纹）
    - **`## 规范要点` 按相关性分层蒸馏（强制）**：先用 `iagent rules --json --type <变更主类型>` 分层——`always` 层（`.iagent/config.yaml` 的 context、`CLAUDE.md`、`AGENTS.md`）与 `phase` 层（命中的 `.iagent/rules/<type>.md`）**蒸馏要点**并逐条标注来源路径；其余存在的源（`onDemand` 层）以**「指针 + 一行摘要」**保留（`<path>` — <该规则的适用域>，需要时回读全文）。**MUST NOT 静默丢弃任一存在源** —— 指针即保留，MUST NOT 只蒸馏 `coding-rules.md`。规则源枚举走 `iagent rules --json`；源缺失记「不存在」，不阻断包产出
    - **技能要点子节（强制）**：`## 规范要点` 内 MUST 追加「技能要点」子节，内容取自探索文件 `## 项目技能基线` 中 `phases` 含 `design` 或 `both` 的技能，**按维度分组**（维度名作分组标题，逐条标注来源路径；同一维度拆为 design/implement 时在组内标明适用阶段）；MUST NOT 重新枚举配置（基线缺失时 WARN 并执行一次 `iagent skills --json`）；无技能配置时写「无技能配置」，MUST NOT 留空或编造。技能要点与规则源要点并列，MUST NOT 互相替代
+   - **项目知识要点子节 + `## 项目约束` 并列节（强制）**：按 `references/project-grounding.md` 在 `## 规范要点` 追加「项目知识要点」子节（README / docs/project / 项目技能含 `phases: implement` 的实现约定，逐条标来源；未采用源给指针 + 一行摘要；无源写「无文档知识源」），并将 proposal 的 C 表完整复制到并列节 `## 项目约束`（apply 只读 handoff）
    - **`## 硬约束` 并列节（强制）**：在 `## 制品清单` 之外新增并列节 `## 硬约束` —— 与六节并列、**不计入六节**、MUST NOT 改变六节与 `## 制品清单` 的既有语义：
      - **一行一条**：每行只承载一条不可被散文稀释的硬约束（顺序保证 / 否定式需求 / 数值型默认值等）；**逐字保留**精确片段，MUST NOT 整段复制制品或探索文件
      - **来源锚点**：每行 MUST 带 `source: D<n>`，指向 `exploration.md` 的决策 id；唯一来源是探索文件的 `## 硬约束` 段
@@ -314,9 +314,9 @@ metadata:
 - **可测场景任务配对（强制）**：每个可测 Scenario MUST 同时有实现类任务与 `[测试]` 任务以 `Scenario Ref` 覆盖；仅有实现任务时，提案自检 MUST 报 `scenario-without-test` 并补齐 `[测试]` 任务（或按不测清单留痕），MUST NOT 静默省略
 - **规范要点来源**：handoff `## 规范要点` 的来源清单 MUST 与 `iagent rules --json` 的 `exists=true` 集合一致（缺失源除外）；`always` / `phase` 层为蒸馏要点、`onDemand` 层为指针 + 一行摘要，两者合计 MUST 覆盖全部存在源
 
-**决策可追溯（D<n>）：**
-- `exploration.md` 的 `## Decisions` 每条 MUST 带稳定 id `D<n>`；id 一经分配 MUST NOT 复用、重排或删除后重编号
-- 本技能生成的 `specs/**/spec.md` 与 `design.md` MUST 在受某决策约束的内容处标注 `(D<n>)`；未标注来源的硬约束 SHALL 被判为可追溯性缺失
+**决策可追溯（探索 D<n> / 设计 DD<n> 分域）：**
+- `exploration.md` 的 `## Decisions` 每条 MUST 带稳定 id `D<n>`；设计决策 MUST 用独立前缀 `DD<n>`；id 一经分配 MUST NOT 复用、重排或删除后重编号
+- 本技能生成的 `specs/**/spec.md` 标注 `(探索 D<n>)`，`design.md` 标注 `(DD<n>)`；跨文档引用写全来源；未标注来源的硬约束 SHALL 被判为可追溯性缺失
 
 **影响承接（强制，变更 `skill-divergence-integrate`）：**
 - 本技能 MUST 在 proposal `## Impact` 下产出 `### Impact Analysis` 符号级表（符号 / 位置 / 直接上游影响 / 波及的测试面 / 改动要求）与 `### 直接影响的文件`；两者至少一个含非占位条目

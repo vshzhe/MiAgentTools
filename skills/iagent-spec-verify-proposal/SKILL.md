@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:f80c4a2855529ba7270b6fd2cd0fb03ea6297df223729d8147e52bbee2a717c6"
+  generatedFingerprint: "sha256:e07ba2dfdbf99cd7a18a61fb13d4f5654afe25ab9e1a7489468c910c80a7354a"
 ---
 
 **验证前先阅读 .iagent/rules/coding-rules.md 中的验证标准。**
@@ -118,7 +118,7 @@ Enabled Dimensions: D6 [✓/✗], D7 [✓/✗], D8 [✓/✗], D9 [✓/✗], D10 
 
 | 项 | CLI 命令 | 本技能动作 |
 | :--- | :--- | :--- |
-| 结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 影响承接 | `iagent spec validate --ready --json` | 只读消费结论 |
+| 结构完整 / 覆盖完整 / 锚点齐备 / 能力对齐 / 影响承接 / 项目约束承接 | `iagent spec validate --ready --json` | 只读消费结论 |
 | Requirement → 任务、Scenario → `[测试]` 任务的三层一致性 | `iagent spec conformance --change <name> --json` | 只读消费矩阵与 findings |
 | 影响面三锚点存在性 | 同上 `--ready` 的 `anchors` 判定 | 只读消费，MUST NOT 自写锚点匹配 |
 
@@ -172,6 +172,7 @@ D1 Score = (matched decisions / total decisions) * 100%
 **PASS 条件**：
 - 所有技术决策都出现在 design 中
 - 探索与 design 之间无冲突
+- **项目约束承接完整**（就绪门第 6 判定的语义复核）：proposal `## 项目约束` 的每条 C<n> 已映射到 design `## 项目约束落实` 的 DD<n> 与 tasks.md 中存在的任务；代码证据与当前代码一致（漂移以代码为准）；需设计承接的约束未跳过。缺失 / 绕过既有封装 → D2 扣分并在报告中列出（细则 `references/project-grounding.md`）
 
 **覆盖率计算**：
 ```
@@ -357,6 +358,7 @@ Threshold interpretation (unified 90% — the previous 70%/90% dual-band is remo
 - 特殊功能场景（导出/导入、并发）
 - 页面设计细节（JSP 结构、表单元素）
 - 逻辑实现（业务规则、数据一致性）
+- 项目约束落实复核（C 表 → DD → 任务 → 代码锚点；既有封装是否被遵循）
 - 带 P0/P1/P2 建议的量化评分
 
 ---

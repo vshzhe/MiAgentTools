@@ -46,8 +46,8 @@ describe('验证体系不变', () => {
         expect(VERIFY_BOUNDARY_RULES[6]).toContain('B7');
     });
 
-    it('propose 自检项含六条确定性判据', () => {
-        expect(PROPOSE_SELF_CHECK_ITEMS).toHaveLength(6);
+    it('propose 自检项含七条确定性判据', () => {
+        expect(PROPOSE_SELF_CHECK_ITEMS).toHaveLength(7);
     });
 
     it('两种变体渲染均可调用且含各自标题', () => {

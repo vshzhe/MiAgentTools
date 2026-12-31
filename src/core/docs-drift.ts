@@ -17,6 +17,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getSkillTemplates } from './templates/index.js';
+import { PROJECT_KNOWLEDGE_DOCS } from './project-knowledge.js';
 
 /** 参与对账的机械事实 */
 export interface DocsFacts {
@@ -55,9 +56,9 @@ export interface DocsFactDrift extends DocsFactClaim {
 
 /** 参与对账的四份文档（与归档 docs 对账范围一致） */
 export const DOCS_FACT_TARGETS: readonly string[] = [
-    'docs/project/README.md',
-    'docs/project/architecture/技术框架.md',
-    'docs/project/modules/模块与功能点.md',
+    PROJECT_KNOWLEDGE_DOCS.index,
+    PROJECT_KNOWLEDGE_DOCS.architecture,
+    PROJECT_KNOWLEDGE_DOCS.modules,
     'AGENTS.md',
 ];
 

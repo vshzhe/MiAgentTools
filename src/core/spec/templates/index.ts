@@ -9,6 +9,12 @@
  */
 
 import { VERIFY_ANCHORS, renderAnchorHeading } from '../validation/anchors.js';
+import {
+    NO_RELEVANT_CONSTRAINTS_LITERAL,
+    PROJECT_CONSTRAINTS_HEADING,
+    PROJECT_GROUNDING_DESIGN_HEADING,
+    PROJECT_REVIEWED_SUBHEADING,
+} from '../validation/project-grounding.js';
 
 /** 影响面三锚点的三级标题（由单一源渲染） */
 const IMPACT_ANALYSIS_HEADING = renderAnchorHeading(VERIFY_ANCHORS.impactAnalysis);
@@ -57,6 +63,21 @@ ${IMPACT_ANALYSIS_HEADING}
 ### 向后兼容
 
 <!-- 破坏性变更与迁移策略；无破坏性变更则写"无" -->
+
+${PROJECT_CONSTRAINTS_HEADING}
+
+<!-- 必填（就绪门第 6 判定「项目约束承接」依赖本段）：逐项承接项目知识源
+     （README / CLAUDE.md / AGENTS.md / docs/project/** / 项目技能）中与本次变更相关的约束。
+     每条约束 MUST 有文档来源与代码证据；文档与代码冲突时以代码为准（状态=代码优先）并记漂移。
+     已存在但未产生约束的知识源列入下方「已核对未采用」；确无相关约束时写固定字面量「${NO_RELEVANT_CONSTRAINTS_LITERAL}」。 -->
+
+| id | 约束 | 类别 | 文档来源 | 代码证据 | 状态 | 落点 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| C1 | \`<项目既有约定 / 复用要求>\` | <数据访问 / 复用 / 契约 / 安全> | \`<path#标题>\` | \`<path:line>\` | <已落实 / 代码优先 / 待建立 / 不适用> | <DD<n> / 任务 id> |
+
+${PROJECT_REVIEWED_SUBHEADING}
+
+- \`<path>\` — <已核对但不采用的理由>
 `;
 
 export const SPECS_TEMPLATE = `## ADDED Requirements
@@ -100,10 +121,29 @@ ${ARCHITECTURE_IMPACT_HEADING}
 
 ## Decisions
 
-### D<N>: <!-- 决策点 -->
+### DD<N>: <!-- 决策点（设计决策用独立前缀 DD<n>，与探索 D<n> 分域） -->
 - **选择**: <!-- 方案 -->
 - **理由**: <!-- 为什么这样选 -->
 - **备选**: <!-- 被否决的方案与原因 -->
+
+${PROJECT_GROUNDING_DESIGN_HEADING}
+
+<!-- 存在带代码证据或「待建立」的项目约束时必填（就绪门第 6 判定校验）：
+     每条 C<n> 必须映射到复用点、影响文件、设计决策 DD<n> 与任务 id。
+     不得绕过项目既有封装；确需绕过或新建抽象时在 DD<n> 中写明理由。 -->
+
+| 约束 id | 复用点（symbol / file:line） | 影响文件 | 设计决策 | 任务 id |
+| :--- | :--- | :--- | :--- | :--- |
+| C1 | \`<symbol / path:line>\` | \`<file>\` | DD1 | 1.1 |
+
+## 实现设计细节
+
+<!-- 按功能点 / 功能流程图节点给出可执行细节；纯文档 / 纯配置变更写「不适用」。
+     至少覆盖：调用链、接口与数据结构、复用点、错误与事务、并发/幂等、配置兼容、可观测性、测试策略、实现落点。 -->
+
+| 功能点 / 节点 | 入口 → 出口调用链 | 接口与数据结构 | 复用点 | 错误 / 事务 | 并发 / 幂等 | 配置 / 兼容 | 可观测性 | 测试策略 | 实现落点 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| <功能点 / N1> | <调用链> | <契约> | <既有封装或 [新建]> | <处理> | <处理> | <处理> | <日志/指标> | <测试点> | <file> |
 
 ## Risks / Trade-offs
 
@@ -137,6 +177,7 @@ export const TASKS_TEMPLATE = `# Tasks: <change-name>
 
 - [ ] 1.1 [代码] <任务描述> [N<id>]
   - 文件：\`<file-path>\`
+  - 约定：C1（<复用点>）  <!-- 承接 proposal ## 项目约束 的任务必填；无则省略 -->
   - 验证：<验证方式>
   - Spec Ref：<capability> / <Requirement>
   - Scenario Ref：<Scenario>

@@ -53,6 +53,7 @@ import { parseDesign } from '../core/spec/parser/design-parser.js';
 import { parseSpec } from '../core/spec/parser/spec-parser.js';
 import { validateParsedChange } from '../core/spec/validation/artifact-validator.js';
 import { buildReadiness } from '../core/spec/validation/readiness.js';
+import { collectProjectKnowledge } from '../core/project-knowledge.js';
 import {
     buildConformance,
     renderConformanceText,
@@ -922,10 +923,24 @@ export function runSpecValidate(
     // 就绪门模式：确定性组合校验（结构 + 覆盖 + 锚点 + 能力对齐）
     if (ready) {
         const metadata = readChangeMetadata(changeRoot);
+        const knowledge = collectProjectKnowledge(projectRoot);
         const readiness = buildReadiness(model, {
             created: metadata.created,
             skipSpecs: readSkipSpecs(changeRoot),
             legacyJson: specs.length === 0 && tasks === undefined && fs.existsSync(path.join(changeRoot, 'change.json')),
+            knowledgeSources: knowledge.sources.map((source) => ({ path: source.path, exists: source.exists })),
+            anchorExists: {
+                fileExists: (relativePath: string): boolean => {
+                    const abs = path.join(projectRoot, ...relativePath.split('/'));
+                    return fs.existsSync(abs) && fs.statSync(abs).isFile();
+                },
+                lineExists: (relativePath: string, line: number): boolean => {
+                    const abs = path.join(projectRoot, ...relativePath.split('/'));
+                    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return false;
+                    const lineCount = fs.readFileSync(abs, 'utf8').split('\n').length;
+                    return line >= 1 && line <= lineCount;
+                },
+            },
         });
         return {
             changeName,

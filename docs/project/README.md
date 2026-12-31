@@ -20,7 +20,7 @@
 
 ### API 规范
 
-**依据**：MiAgentTools 为 **CLI 命令行工具**，对外接口为 Commander.js 注册的 **17 个命令**（`iagent --help` 实测顶层命令，不含 `help` 自身；命令实现文件 18 个，`onboarding.ts` 为 `init` 的引导文本而非独立命令），无 REST/HTTP、WebSocket 或 RPC 端点。`src/` 全量检索 `node:http|node:https|node:net|fetch(|createServer|express|fastify|koa` 无代码命中。命令签名、选项与 `--json` 机器可读输出见 [README.md](../../README.md#cli-命令) 与各命令实现（`src/commands/`）。
+**依据**：MiAgentTools 为 **CLI 命令行工具**，对外接口为 Commander.js 注册的 **18 个命令**（`iagent --help` 实测顶层命令，不含 `help` 自身；命令实现文件 19 个，`onboarding.ts` 为 `init` 的引导文本而非独立命令），无 REST/HTTP、WebSocket 或 RPC 端点。`src/` 全量检索 `node:http|node:https|node:net|fetch(|createServer|express|fastify|koa` 无代码命中。命令签名、选项与 `--json` 机器可读输出见 [README.md](../../README.md#cli-命令) 与各命令实现（`src/commands/`）。
 
 ---
 

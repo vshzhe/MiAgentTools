@@ -8,7 +8,7 @@ metadata:
   author: mi-agent-tools
   type: spec
   generatedBy: "snapshot"
-  generatedFingerprint: "sha256:db774866208ca700fb9117d954f2978c1a745b011714d04ce198dbb1d5564fef"
+  generatedFingerprint: "sha256:9e05f2232e33dd647daa34c8f1eef32471eefad122b2aea80399d8b2ec6b8a5d"
 ---
 
 **验证前先读取项目规则基线（`.iagent/config.yaml` / `.iagent/rules/*.md` / `CLAUDE.md` / `AGENTS.md`）中的验证标准。** 重点检查未定义数据字段、架构分层违规、前端 UI 状态覆盖。
@@ -23,7 +23,7 @@ metadata:
 
 **规则基线（强制，三层）**：运行 `iagent rules --json --type spec` → `always` 层（config context / `CLAUDE.md` / `AGENTS.md`）恒读、`phase` 层（`spec.md`）MUST 读、`onDemand` 层与本次验证相关时读；MUST NOT 全量读取。源缺失记「不存在」，存在但未读须声明不需要读理由，否则记 WARN。
 
-**handoff 包（只读消费，不追加）**：若 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md` 存在，本技能**只读**该包（含并列节 `## 硬约束`，只读复用、MUST NOT 写入或改写），MUST NOT 重产整包。包内 `## 已确认门`（门账本）同样**只读** —— MUST NOT 改写、删除或回填父级已写入的条目（账本条目表达门承载语义，取值域 = `GATE_SKIP_IDS`，与六节并列且不计入六节）。**本技能无 `Write` 权限**：`## 阶段结论` MUST NOT 由本技能追加，也 MUST NOT 声称已追加；结论由父编排转交具备 `Write` 权限的 apply / archive 落盘。包缺失时按需直接读取制品（不强制产包）；`sourceFingerprint` 与当前制品不一致时记 WARN，并以磁盘制品为准完成验证。
+**handoff 包（只读消费，不追加）**：若 `.openspec-tmp/pipeline-<change-name>/handoff-pack.md` 存在，本技能**只读**该包（含并列节 `## 硬约束` 与 `## 项目约束`，只读复用、MUST NOT 写入或改写），MUST NOT 重产整包。`## 项目约束` 的 C 表须逐条核对实现（细则见 `references/project-grounding.md`）。包内 `## 已确认门`（门账本）同样**只读** —— MUST NOT 改写、删除或回填父级已写入的条目（账本条目表达门承载语义，取值域 = `GATE_SKIP_IDS`，与六节并列且不计入六节）。**本技能无 `Write` 权限**：`## 阶段结论` MUST NOT 由本技能追加，也 MUST NOT 声称已追加；结论由父编排转交具备 `Write` 权限的 apply / archive 落盘。包缺失时按需直接读取制品（不强制产包）；`sourceFingerprint` 与当前制品不一致时记 WARN，并以磁盘制品为准完成验证。
 
 ## 门白名单与 MUST NOT 确认清单
 
@@ -60,7 +60,7 @@ metadata:
 **固定清单（D1-D10 核心维度 + B1-B7 边界）**：
 
 1. **D1: 需求覆盖** — Decisions → 规格需求
-2. **D2: 技术一致性** — 技术选型 → `design.md`（design 缺失时从 specs / proposal 取证据，双无则 SKIP）
+2. **D2: 技术一致性** — 技术选型 → `design.md`（design 缺失时从 specs / proposal 取证据，双无则 SKIP）；含项目约束 C<n> → DD<n> → 任务 → 实现调用点核对
 3. **D3: 任务完整性** — 规格需求 → 任务（优先消费结构化解析结论）
 4. **D4: 边界覆盖** — 问题 / 边界场景 → 规格 Scenario
 5. **D5: Pending 解决** — Pending 事项 → 已解决
@@ -198,6 +198,12 @@ metadata:
    - 参考 `design.md` 中的数据库表 / 字段映射（历史 JSON-only 变更降级时只读 change.json）
    - 若发现未定义字段：添加 CRITICAL 问题 "数据字段未在 specs 中定义：<field>"
    - 建议："在 specs 中定义字段 <field> 或从实现中移除"
+
+   **项目约束落实核对（强制）**：
+   - 读取 handoff `## 项目约束`（缺失时回退 proposal `## 项目约束`；两者都缺失且项目存在知识源 → 记 WARNING 并检查是否应补写）与 `## 项目约束落实核对` 输出表
+   - 对每条非 `不适用` 约束 C<n>，在实现代码中定位实际调用点（`文件:行`），核对是否走指定复用点 / 入口；直接绕过既有封装（如直接拼接 SQL 而不走查询封装）或找不到调用证据 → 记 CRITICAL「项目约束未落实：C<n>」并判不可归档
+   - 输出表：`| 约束 id | 期望复用点 | 实际调用点 | 结论 |`（结论：已落实 / 未落实 / 不适用）；每条结论带 `文件:行`
+   - 代码锚点失效或文档漂移不作为实现失败，但记 WARNING 并建议同步文档
 
    **项目技能一致性**：
    - 运行 `iagent skills --json`，并读取实现回执的 `skillsRead` / `skillsIncomplete`

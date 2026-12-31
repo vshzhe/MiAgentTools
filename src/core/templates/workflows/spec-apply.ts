@@ -6,6 +6,7 @@ import { deriveCommandContent } from '../derive-command.js';
 import { skillDelegation, SUBAGENT_DISPATCH } from '../tool-whitelist.js';
 import { renderGateWhitelistSection } from '../prompt-gate.js';
 import { DYNAMIC_RULE_LOADING_FULL } from '../rule-loading-protocol.js';
+import { PROJECT_GROUNDING_FULL } from '../project-grounding.js';
 import { REVIEW_DIMENSIONS_REFERENCE, REVIEW_DIMENSIONS_REFERENCE_FULL } from '../review-dimensions.js';
 import {
     LESSONS_PROTOCOL_FULL,
@@ -29,12 +30,12 @@ const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完�
    **变更级 handoff 包（流程级，一次产出、跨阶段复用）：**
 
    - **路径**：项目根下 \`.openspec-tmp/pipeline-<change-name>/handoff-pack.md\`（用 \`path.join()\` 构造；该目录已被 \`.gitignore\` 排除，**不进提交面**）
-   - **跨阶段复用（优先）**：\`iagent_spec_propose\` 在提案定稿时已产出该包 → apply **只读复用**，MUST NOT 重产整包；收尾时仅向 \`## 阶段结论\` 追加一行。包内并列节 \`## 硬约束\` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑
-   - **独立调用时（包不存在）**：按同一六节协议**产出一次**（只在首次派发前产出，不按批重产、也不按单元重产）
+   - **跨阶段复用（优先）**：\`iagent_spec_propose\` 在提案定稿时已产出该包 → apply **只读复用**，MUST NOT 重产整包；收尾时仅向 \`## 阶段结论\` 追加一行。包内并列节 \`## 硬约束\` 与 \`## 项目约束\` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑
+   - **独立调用时（包不存在）**：按同一六节协议**产出一次**（只在首次派发前产出，不按批重产、也不按单元重产）；仅在包不存在、首次产包的这一次读取 proposal 的 \`## 项目约束\` 与 \`### 已核对未采用\` 并复制为并列节 \`## 项目约束\`（缺失记 WARN 并按「无项目约束」继续；包存在时仍只读包），否则独立调用会丢失项目约束
    - **头部固定元信息**：\`change: <name>\` / \`producedBy: propose|apply\` / \`producedAt: <ISO>\` / \`sourceFingerprint: <hash>\`
    - **指纹校验**：阶段入口比对当前制品（proposal / design / specs / tasks）的内容指纹；与 \`sourceFingerprint\` 不一致 → 重建整包并记 WARN，MUST NOT 静默沿用陈旧包
    - handoff 包是实现的**只读输入面**：主 agent 只读该包（+ 任务清单），变更目录中的其他内容一律不读
-   - 包内章节固定为六节 + 制品清单（位于契约节之后、规范要点节之前；**与六节并列、不计入六节**）+ \`## 已确认门\`（门账本，**与六节并列、不计入六节**）+ 并列节 \`## 硬约束\`（只读复用、**不计入六节**）+ 可选 \`## 阶段结论\`（六节顺序如下）：
+   - 包内章节固定为六节 + 制品清单（位于契约节之后、规范要点节之前；**与六节并列、不计入六节**）+ \`## 已确认门\`（门账本，**与六节并列、不计入六节**）+ 并列节 \`## 硬约束\`（只读复用、**不计入六节**）+ 并列节 \`## 项目约束\`（只读复用、**不计入六节**）+ 可选 \`## 阶段结论\`（六节顺序如下）：
      - \`## 变更摘要\` — 从 proposal.md 蒸馏出的变更要点（why/whatChanges）：本变更做什么、为什么
      - \`## 契约\` — 从 specs + design 蒸馏出的接口签名 / 数据结构 / 表字段
      - \`## 规范要点\` — 主 agent 一次性蒸馏出的**全部存在规则源**（\`.iagent/rules/*.md\`、\`CLAUDE.md\`、\`AGENTS.md\`）关键护栏，逐条标注来源路径（绝不由各任务分别蒸馏）
@@ -43,6 +44,7 @@ const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完�
      - \`## 已产出（跨单元可见）\` — 产出登记表：已产出文件 + 公开签名，每批结束后追加
      - \`## 已确认门\`（门账本；**不是第七个内容节**，不改变六节语义与相对顺序）— 每行一个已确认门：Markdown 表格行 \`| <门承载 id> | <确认阶段> |\`（表头 \`| 门 id | 确认阶段 |\` 与分隔行 \`| --- | --- |\` 由解析侧跳过）。门 id 值域收敛到 \`GATE_SKIP_IDS\`（当前仅 \`design-confirmation\`），条目只表达「该门已由父级承载」，MUST NOT 记录业务决策正文、MUST NOT 写入父级阶段门 id；父级在门确认后立即写、委派前校验存在，本技能（及 verify / archive）**只读**该段，MUST NOT 改写既有条目
      - \`## 硬约束\`（并列节，**不是第七个内容节**）— 由 propose 产出，本技能**只读复用**（MUST NOT 写入、改写或回填），也 MUST NOT 据此新增 grill 纸迹校验、术语写入或 ADR 判定逻辑；缺失时按「无硬约束」处理并记 WARN，MUST NOT 判定整包无效
+     - \`## 项目约束\`（并列节，**不是第七个内容节**）— 由 propose 原样承接 proposal 的 C 表与「已核对未采用」清单，本技能**只读复用**（MUST NOT 写入、改写或回填）；缺失时记 WARN 并按「无项目约束」继续，MUST NOT 判定整包无效
      - \`## 阶段结论\`（可选，**只追加不改写**）— 每阶段一条，五列：\`phase\` / \`status\` / \`artifact\` / \`nextAllowed\` / \`tokens\`（可用时填 \`tokens=<数值>\`，不可得填 \`—\`）
    - 产出后编排器 MUST NOT 重产整包 —— 只允许向 \`## 已产出（跨单元可见）\`、\`## 已确认门\`（仅追加新条目，MUST NOT 改写父级既有条目）与 \`## 阶段结论\` **追加**内容（见批后步骤）
 
@@ -59,6 +61,13 @@ const BATCH_SCHEDULING_FULL = `6. **实现任务（批调度循环，直至完�
    - 为 false 时：跳过批后检查并说明「仅做 Step 8 收尾全量检查」
    - 旧位置 \`openspec/config.yaml\` 的 \`apply.incrementalCheck\` 不再生效（仅一次 WARN，见 Step 8 的配置弃用段）
    - 命令判定 / monorepo 归组去重 / 证据口径见 \`references/compile-check.md\`（执行前 MUST 先 Read）
+
+   **批前项目约束核对（强制，每批开始时；细则见 \`references/project-grounding.md\`）：**
+
+   - 读取 handoff 包 \`## 项目约束\` 中与本批任务相关的条目（按任务 id 或 \`约定：C<n>\` 匹配）；逐条打开其中的代码锚点（\`file:line\` / 符号），核对真实签名与调用方式
+   - 实现 MUST 通过约束指定的既有封装 / 入口（如 SQL 必须走既有查询封装，禁止直接拼接 SQL 或新建平行封装）；绕过或新建抽象 MUST 先返回提案修订并在设计决策 \`DD<n>\` 中写明理由，MUST NOT 在本批静默绕过
+   - 代码锚点失效（文件 / 行号 / 符号已变化）→ 以当前代码为准重新核对并在 \`apply-progress.md\` 记 WARN；任务要求与约束冲突 → 停在当前批并报告，不得强行实现
+   - 批后向 \`apply-progress.md\` 追加本批 \`C<n> → 实际调用点 file:line\`；无关联约束的任务记「无」
 
    **批调度循环**（按 \`batchPlan\` 的批次与串行约束逐批执行；默认主 agent 内联，条件满足时按单元派发子代理）：
 
@@ -299,7 +308,7 @@ ${renderDelegationModeContract()}
 
 - 本阶段由主 agent 内联执行，回执声明 \`executionMode=inline\` / \`independence=self\` / \`readScope\` / \`skillsRead\` / \`skillsReadDimensions\` / \`skillsIncomplete\`；MUST NOT 派发 \`Agent\` / \`Task\` 子代理；兼容窗内旧 \`subagent\` 回执记 deprecation WARN。\`iagent_test\` 子阶段以内联技能调用执行。
 - 子代理 MUST FIRST 读 handoff 包「## 制品清单」，按锚点增量读取；回执写 readScope。
-- handoff 包内并列节 \`## 硬约束\` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。
+- handoff 包内并列节 \`## 硬约束\` 与 \`## 项目约束\` 只读复用（MUST NOT 写入或改写）；本技能 MUST NOT 新增 grill 纸迹校验、术语写入或 ADR 判定逻辑。实现须遵循 \`## 项目约束\` 的既有封装与调用方式（细则 \`references/project-grounding.md\`）。
 - 增量复验：验证 FAIL 修复后新开只读代理，传 fixDiff + 上轮 reportPath；只验证增量并对未覆盖范围输出 residual 清单；禁止 resume 充当复验（contextReplay=true 记 WARN）。
 - 「## 阶段结论」使用 5 列（含 tokens），不可得填 —；指纹优先 iagent spec fingerprint --change <name>。
 
@@ -585,6 +594,7 @@ ${renderDelegationModeContract()}
         references: [
             { path: LESSONS_PROTOCOL_REFERENCE, content: LESSONS_PROTOCOL_FULL },
             { path: 'references/rule-loading.md', content: DYNAMIC_RULE_LOADING_FULL },
+            { path: 'references/project-grounding.md', content: PROJECT_GROUNDING_FULL },
             { path: 'references/batch-scheduling.md', content: BATCH_SCHEDULING_FULL },
             { path: 'references/compile-check.md', content: COMPILE_CHECK_DETAIL },
             { path: 'references/branch-isolation.md', content: BRANCH_ISOLATION_FULL },

@@ -13,6 +13,7 @@
  *   iagent completion 安装/卸载 shell 补全
  *   iagent version    按实际实现影响面判定版本等级（version / version bump）
  *   iagent rules      枚举项目规则源（--json --type 供技能三层加载）
+ *   iagent knowledge  枚举项目知识源（README / CLAUDE / AGENTS / docs/project / 项目技能）
  *   iagent skills     枚举项目技能并校验完整性（--json --phase/--scope）
  *   iagent git        Git 能力（status / init / branch / merge）
  *   iagent doctor     项目只读体检（配置 / 变更制品 / 技能 / 孤立产物 / Git / 依赖，只报不修）
@@ -35,6 +36,7 @@ import { runShow } from '../commands/show.js';
 import { renderOnboardingHints } from '../commands/onboarding.js';
 import { buildSpecCommand } from '../commands/spec.js';
 import { buildRulesCommand } from '../commands/rules.js';
+import { buildKnowledgeCommand } from '../commands/knowledge.js';
 import { buildSkillsCommand } from '../commands/skills.js';
 import { buildGitCommand } from '../commands/git.js';
 import { buildDoctorCommand } from '../commands/doctor.js';
@@ -472,6 +474,7 @@ export function buildProgram(): Command {
     // 规格驱动工作流子命令组（iagent spec new / status / instructions / archive）
     program.addCommand(buildSpecCommand());
     program.addCommand(buildRulesCommand());
+    program.addCommand(buildKnowledgeCommand());
     program.addCommand(buildGitCommand());
     program.addCommand(buildSkillsCommand());
     program.addCommand(buildDoctorCommand());

@@ -215,8 +215,11 @@ describe('探索内容分层、门预算与门合并', () => {
         expect(body).toContain('references/exploration-protocol.md');
     });
 
-    it('探索指南标注上游来源', () => {
-        expect(exploreRefContent('references/exploration-guidance.md')).toContain('openspec-explore');
+    it('探索指南与当前 iagent 协议对齐', () => {
+        const guidance = exploreRefContent('references/exploration-guidance.md');
+        expect(guidance).toContain('当前 iagent 适配版');
+        expect(guidance).toContain('references/exploration-protocol.md');
+        expect(guidance).not.toContain('openspec-explore');
     });
 });
 
@@ -678,15 +681,17 @@ describe('探索分析精炼：结构标签与门规则单一源（improve-explo
 
     it('protocol 1.1.2 提示词门引用共享源 PROMPT_GATE_FULL', () => {
         const proto = exploreRefContent('references/exploration-protocol.md');
-        expect(proto).toContain('以下为共享 `PROMPT_GATE_FULL`');
-        expect(proto).toContain('Step 4 — ⛔ GATE: 确认门');
+        expect(proto).toContain('门细则单一源');
+        expect(proto).toContain('references/prompt-gate.md');
+        expect(proto).toContain('本协议不再内联全文');
         expect(proto).not.toContain('**提示词校验门**: 探索前强制自检用户输入');
     });
 
     it('protocol 1.5.5 功能流程图引用共享源 FLOWCHART_FULL 且门预算不变', () => {
         const proto = exploreRefContent('references/exploration-protocol.md');
-        expect(proto).toContain('以下为共享 `FLOWCHART_FULL`');
-        expect(proto).toContain('Step 2 — ⛔ GATE: 流程最终确认门');
+        expect(proto).toContain('功能流程图规则单一源');
+        expect(proto).toContain('references/flowchart-gate.md');
+        expect(proto).toContain('本协议不再内联全文');
         expect(GATE_WHITELIST).toHaveLength(5);
         expect(corpusOf('iagent_spec_explore')).toContain('纸迹三项校验');
     });
@@ -705,5 +710,43 @@ describe('探索分析精炼2：查询复用口径与多项目降级（improve-e
         expect(text).toContain('只有该项目');
         expect(text).toContain('单个项目失败 MUST NOT 影响其他项目');
         expect(text).toContain('仅对该项目降级到 Glob/Grep');
+    });
+});
+
+describe('探索分析精炼3：指引、指针与聚合门（improve-explore-analysis-refine3）', () => {
+    it('指引覆盖当前协议要点且无旧 OpenSpec 探测描述', () => {
+        const guidance = exploreRefContent('references/exploration-guidance.md');
+        expect(guidance).toContain('规则 / 技能基线');
+        expect(guidance).toContain('探索深度分级');
+        expect(guidance).toContain('Grill 追问');
+        expect(guidance).toContain('1.5.5 纸迹与产物自检');
+        expect(guidance).toContain('CodeGraph 查询');
+        expect(guidance).not.toContain('OpenSpec 感知');
+        expect(guidance).not.toContain('codegraph_files + codegraph_search');
+    });
+
+    it('protocol 提示词门只保留指针与本地要求，不再内联 full gate', () => {
+        const proto = exploreRefContent('references/exploration-protocol.md');
+        expect(proto).toContain('门细则单一源');
+        expect(proto).toContain('`PROMPT_GATE_FULL`');
+        expect(proto).toContain('执行本门时 MUST 先 Read `references/prompt-gate.md`');
+        expect(proto).not.toContain('Step 4 — ⛔ GATE: 确认门');
+    });
+
+    it('protocol 功能流程图门只保留指针且无旧词「需求发散」', () => {
+        const proto = exploreRefContent('references/exploration-protocol.md');
+        expect(proto).toContain('功能流程图规则单一源');
+        expect(proto).toContain('执行本步前 MUST 先 Read `references/flowchart-gate.md`');
+        expect(proto).not.toContain('Step 2 — ⛔ GATE: 流程最终确认门');
+        expect(proto).not.toContain('需求发散');
+    });
+
+    it('无硬冲突默认直通且门预算 / 三类硬冲突口径不变', () => {
+        expect(GATE_WHITELIST).toHaveLength(5);
+        const proto = exploreRefContent('references/exploration-protocol.md');
+        expect(proto).toContain('默认直通语义');
+        expect(proto).toContain('三类硬冲突');
+        expect(proto).toContain('0 个硬冲突');
+        expect(proto).toContain('软不一致（风格、命名）不阻塞');
     });
 });

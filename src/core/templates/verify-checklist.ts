@@ -23,7 +23,7 @@ export interface VerifyChecklistOptions {
 /** 核心维度与条件维度的定义（D1-D10） */
 export const VERIFY_DIMENSIONS = [
     { id: 'D1', label: '需求覆盖', description: 'Decisions → 规格需求' },
-    { id: 'D2', label: '技术一致性', description: '技术选型 → `design.md`（design 缺失时从 specs / proposal 取证据，双无则 SKIP）' },
+    { id: 'D2', label: '技术一致性', description: '技术选型 → `design.md`（design 缺失时从 specs / proposal 取证据，双无则 SKIP）；含项目约束 C<n> → DD<n> → 任务 → 实现调用点核对' },
     { id: 'D3', label: '任务完整性', description: '规格需求 → 任务（优先消费结构化解析结论）' },
     { id: 'D4', label: '边界覆盖', description: '问题 / 边界场景 → 规格 Scenario' },
     { id: 'D5', label: 'Pending 解决', description: 'Pending 事项 → 已解决' },
@@ -72,6 +72,7 @@ export const PROPOSE_SELF_CHECK_ITEMS = [
     '`proposal` 声明的能力 ↔ `specs/<capability>/` 目录逐一对应',
     '每个任务标注对应的流程图节点 `[N<id>]`（变更含功能流程图时）',
     '影响承接：`proposal` 的 `## Impact` 下存在非占位承接内容（`### Impact Analysis` 符号级条目或 `### 直接影响的文件` 条目）',
+    '项目约束承接：`proposal` 存在 `## 项目约束`，每条非不适用约束有来源、代码证据（或待建立）与存在的任务落点；需设计承接时 `design` 含 `## 项目约束落实` 且映射 DD<n>',
 ] as const;
 
 /**

@@ -54,10 +54,10 @@ export function parseDesign(filePath: string): ParsedDesign {
     const decisionSection = sections.get('Decisions');
     if (decisionSection !== undefined) {
         const decisionBlocks = parseSections(document).filter(
-            (section) => section.heading.level === 3 && /^D\d+(?::|\s)/.test(section.heading.text),
+            (section) => section.heading.level === 3 && /^(?:DD|D)\d+(?::|\s)/.test(section.heading.text),
         );
         for (const block of decisionBlocks) {
-            const match = /^(D\d+)(?::|\s+)(.*)$/.exec(block.heading.text);
+            const match = /^((?:DD|D)\d+)(?::|\s+)(.*)$/.exec(block.heading.text);
             decisions.push({
                 id: match?.[1],
                 title: match?.[2]?.trim() || block.heading.text,
@@ -69,7 +69,7 @@ export function parseDesign(filePath: string): ParsedDesign {
             diagnostics.push({
                 severity: 'warning',
                 code: 'unstructured-decisions',
-                message: 'design 的 Decisions 章节未包含 ### D<N> 决策标题',
+                message: 'design 的 Decisions 章节未包含 ### D<N> / DD<N> 决策标题',
                 filePath,
                 line: decisionSection.heading.line,
             });

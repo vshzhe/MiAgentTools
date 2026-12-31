@@ -196,7 +196,7 @@ describe('validate --ready 第 5 判定（影响承接）CLI 端到端', () => {
         const payload = JSON.parse(lastLog()) as { valid: boolean; checks: Array<{ id: string; label: string }> };
         expect(payload.valid).toBe(true);
         expect(payload.checks.map((item) => item.id)).toEqual([
-            'structure', 'coverage', 'anchors', 'capabilities', 'divergence',
+            'structure', 'coverage', 'anchors', 'capabilities', 'divergence', 'project-grounding',
         ]);
         expect(payload.checks[4].label).toBe('影响承接');
     });

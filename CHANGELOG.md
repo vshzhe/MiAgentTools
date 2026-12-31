@@ -7,6 +7,31 @@
 
 ## [Unreleased]
 
+## [5.27.0] - 2026-12-31
+
+### Added
+
+- **`iagent knowledge` 项目知识枚举命令**：只读枚举 `README.md` / `CLAUDE.md` / `AGENTS.md` / `docs/project/**` 五类文档与项目技能（含 `phases: implement` 的实现约定），输出标题大纲与索引用性状态（`--json` 供程序消费）。
+- **项目现实承接协议**（`src/core/templates/project-grounding.ts`）：统一知识源路由、代码事实核对、复用优先（SQL 查询封装 / 事务 / 分页 / 鉴权 / 错误码 / 日志等）与 C 编号证据表，渲染为探索 / 提案 / 实现 / 验证共用的 `references/project-grounding.md`。
+- **就绪门第 6 判定 `project-grounding`**：校验 proposal `## 项目约束` 的来源声明、代码锚点、任务落点，以及 design `## 项目约束落实` 到 `DD<n>` 的映射；无知识源项目 skipped，存量变更记 WARN 不阻断。
+
+### Changed
+
+- **探索阶段**：新增 1.1.1.6 项目现实基线检查点；变更触及既有实现时须预读 `implement`-only 项目技能；`## 功能实现细节` 新增「复用与约定」子表与「复用点与约定」要素。
+- **提案阶段**：proposal 增加 `## 项目约束` / `### 已核对未采用`；design 增加 `## 项目约束落实` 与 `## 实现设计细节`，带代码证据或 `待建立` 约束时强制产出 design；tasks 标注 `约定：C<n>`；handoff 新增并列节 `## 项目约束` 与「项目知识要点」子节。
+- **实现与验证阶段**：apply 每批前核对约束与代码锚点并禁止绕过既有封装，记录实际调用点；verify 输出 `## 项目约束落实核对`；D2 口径补充项目约束核对（编号 / 阈值 / 公式不变）。
+- 同步回归测试、`skills/` 快照、项目文档与 AGENTS 守则。
+
+## [5.26.0] - 2026-12-29
+
+### Changed
+
+- **探索指南与当前协议对齐**：重写 `references/exploration-guidance.md`（立场式探索 + 当前规则/技能基线、提示词门、深度分级、CodeGraph 复用、grill ≤2 批与术语批量、产物自检、功能流程图门、聚合门），移除旧 OpenSpec/旧 CodeGraph 探测描述。
+- **协议门规则按需指针**：`exploration-protocol.md` 1.1.2 / 1.5.5 移除内联 `PROMPT_GATE_FULL` / `FLOWCHART_FULL` 全文，改为共享源 + Read `references/prompt-gate.md` / `flowchart-gate.md` 指针；清理「需求发散」旧词为「影响面推理镜头」。
+- **能力级探索记忆注入增强**：多能力匹配（主题关键词 + 变更涉及文件）、要点注入（不整文件粘贴）、过时记忆仅参考、与代码事实冲突入 `## Pending` 待裁决并注明能力名/来源路径。
+- **聚合一致性门扩展**：1.6.6 增加 `## 硬约束` 来源一致性、硬约束互斥与来源决策矛盾检查（默认直通语义不变）。
+- 同步回归测试、`skills/` 快照与规格变更（`spec_explore` 冻结基线 +3 已登记）。
+
 ## [5.25.0] - 2026-12-29
 
 ### Changed
@@ -2679,7 +2704,9 @@ npm 公开首发版本。版本号自此重新起算为 1.0.0（此前 8.x 为�
 [2.1.0]: https://github.com/mi-agent-tools/compare/v2.0.0...v2.1.0
 [1.18.1]: https://github.com/mi-agent-tools/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/mi-agent-tools/compare/v1.17.0...v1.18.0
-[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.25.0...HEAD
+[Unreleased]: https://github.com/vshzhe/MiAgentTools/compare/v5.27.0...HEAD
+[5.27.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.26.0...v5.27.0
+[5.26.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/vshzhe/MiAgentTools/compare/v5.22.0...v5.23.0
